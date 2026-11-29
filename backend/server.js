@@ -12,7 +12,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const DATA_DIR = '/app/data';
+// Default matches the container's bind mount; DATA_DIR lets the backend run
+// against a scratch directory outside Docker for checks.
+const DATA_DIR = process.env.DATA_DIR || '/app/data';
 const PHOTOS_DIR = path.join(DATA_DIR, 'photos');
 const PEOPLE_PHOTOS_DIR = path.join(DATA_DIR, 'people-photos');
 
