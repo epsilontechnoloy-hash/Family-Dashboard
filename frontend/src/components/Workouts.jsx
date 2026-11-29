@@ -42,7 +42,10 @@ export default function Workouts() {
   const [library, setLibrary] = useState(null);
   const [data, setData] = useState(null);
   const [addTarget, setAddTarget] = useState(null); // dateKey
-  const { isMobile } = useScreenSize();
+  const { isMobile, isLarge } = useScreenSize();
+  // A whole week is seven cards, but seven across only works with room for a
+  // readable exercise entry in each; below that the week folds to two rows.
+  const columns = isMobile ? 1 : isLarge ? 7 : 4;
 
   const today = new Date();
   const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -129,6 +132,7 @@ export default function Workouts() {
             personId={personId}
             library={library}
             isMobile={isMobile}
+            columns={columns}
             onToggle={toggleEntry}
             onDelete={deleteEntry}
             onAddClick={dateKey => setAddTarget(dateKey)}
@@ -148,7 +152,7 @@ export default function Workouts() {
   );
 }
 
-function WeekSection({ week, todayMidnight, days, personId, library, isMobile, onToggle, onDelete, onAddClick }) {
+function WeekSection({ week, todayMidnight, days, personId, library, isMobile, columns, onToggle, onDelete, onAddClick }) {
   const dayDates = Array.from({ length: 7 }, (_, i) => addDays(week.start, i));
   const equipmentById = {};
   library.exercises.forEach(ex => { equipmentById[ex.id] = ex.equipment; });
@@ -156,7 +160,7 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, o
   return (
     <div style={s.weekSection}>
       <div style={s.weekHeading}>{week.label} · {formatDateRange(week.start, week.end)}</div>
-      <div style={{ ...s.grid, ...(isMobile ? s.gridMobile : {}) }}>
+      <div style={{ ...s.grid, gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
         {dayDates.map((date, i) => {
           const dateKey = toDateStr(date);
           const entries = days[dateKey]?.[personId] || [];
@@ -322,13 +326,14 @@ const s = {
   subNavActive: { color: 'var(--blue)', background: 'var(--bg)' },
 
   wrap: { padding: rem(20), overflowY: 'auto', height: '100%', display: 'flex', flexDirection: 'column', gap: rem(22) },
-  weekSection: { display: 'flex', flexDirection: 'column', minHeight: 0 },
+  // flexShrink: 0 matters once a week wraps to two rows — without it the
+  // sections shrink below their content and overlap the next week's heading.
+  weekSection: { display: 'flex', flexDirection: 'column', minHeight: 0, flexShrink: 0 },
   weekHeading: {
     fontWeight: 600, color: 'var(--text-2)', marginBottom: rem(14), letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: rem(13),
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: rem(8) },
-  gridMobile: { gridTemplateColumns: '1fr', gap: rem(8) },
+  grid: { display: 'grid', gap: rem(8) },
   dayCard: { background: 'var(--surface)', borderRadius: 16, padding: rem(14), border: '0.5px solid var(--border)', minHeight: 130, boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' },
   dayCardMobile: { minHeight: 0 },
   dayLabel: { fontSize: rem(13), fontWeight: 700, letterSpacing: '0.07em', marginBottom: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) },

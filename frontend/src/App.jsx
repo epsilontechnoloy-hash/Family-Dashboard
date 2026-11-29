@@ -12,6 +12,7 @@ import EditTab from './components/EditTab';
 import ShoppingList from './components/ShoppingList';
 import Homeschool from './components/Homeschool';
 import Beach from './components/Beach';
+import Workouts from './components/Workouts';
 import Timer from './components/Timer';
 import Screensaver from './components/Screensaver';
 import AddEventModal from './components/AddEventModal';
@@ -310,6 +311,14 @@ export default function App() {
             <div style={paneOuterStyle}>
               <div style={paneLayoutStyle}>
                 <Beach />
+              </div>
+            </div>
+          )}
+
+          {tab === 'workouts' && (
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
+                <Workouts />
               </div>
             </div>
           )}

@@ -264,10 +264,10 @@ const DEFAULT_PHOTO_SETTINGS = { inactivityMinutes: 5, transitionSeconds: 6, bri
 
 // Sidebar nav items the household can hide from the "General" editor tab.
 // Anything not in this list (home, calendar, chores, etc.) always shows.
-const TOGGLEABLE_NAV_ITEMS = ['chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'timer'];
+const TOGGLEABLE_NAV_ITEMS = ['chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'workouts', 'timer'];
 // Every sidebar nav item id, including the always-shown ones — used to
 // validate custom label overrides, which apply regardless of hideability.
-const ALL_NAV_ITEMS = ['home', 'calendar', 'chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'timer', 'edit'];
+const ALL_NAV_ITEMS = ['home', 'calendar', 'chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'workouts', 'timer', 'edit'];
 // The Home page's swipeable side panel (Chores/Routines/Tasks) — which of
 // those panels the household can hide entirely from that carousel.
 const HOME_PANEL_IDS = ['chores', 'routines', 'tasks'];
