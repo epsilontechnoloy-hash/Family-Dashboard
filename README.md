@@ -11,7 +11,7 @@ Everything runs in two small Docker containers (React frontend + Express backend
 - **Meals** — weekly meal planner, recipe search (Spoonacular) with a self-hosted [Mealie](https://mealie.io/) fallback, recipe URL scraping, a saved meal library with ratings
 - **Shopping list** — generated from planned meals' ingredients
 - **Tasks & routines** — multiple task lists, daily routines with steps, morning/evening checklists
-- **Homeschool planner** — per-kid, per-day activity schedules with themed days
+- **Homeschool planner** — per-kid, per-day activity schedules with themed days. Save a real week as that child's "typical week" once, then apply it to the weeks ahead for one child or all of them — the default only fills days that are still empty, leaving anything you hand-entered alone
 - **Workouts** — exercise library and per-person workout logging
 - **Extras** — weather, NOAA tide/beach conditions, countdown timers, recurring reminders, and a photo screensaver for idle time
 
