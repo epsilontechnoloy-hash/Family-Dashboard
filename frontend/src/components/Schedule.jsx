@@ -89,7 +89,7 @@ export default function Schedule() {
     api.reorderSchedule(arr).catch(err => console.error('Reorder failed:', err));
   }
 
-  if (!data) return <div style={{ padding: 16, color: 'var(--text-3)', fontSize: rem(15) }}>Loading schedule…</div>;
+  if (!data) return <div style={{ padding: rem(16), color: 'var(--text-3)', fontSize: rem(15) }}>Loading schedule…</div>;
 
   return (
     <div style={s.wrap}>
@@ -158,31 +158,31 @@ export default function Schedule() {
 }
 
 const s = {
-  wrap: { padding: '16px 12px', overflowY: 'auto', height: '100%' },
-  label: { fontSize: rem(13), fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 14, fontFamily: 'var(--font-heading)', fontStyle: 'italic' },
-  list: { display: 'flex', flexDirection: 'column', gap: 0 },
+  wrap: { padding: rem('16px 12px'), overflowY: 'auto', height: '100%' },
+  label: { fontSize: rem(13), fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: rem(14), fontFamily: 'var(--font-heading)', fontStyle: 'italic' },
+  list: { display: 'flex', flexDirection: 'column', gap: rem(0) },
   slotWrapper: { display: 'flex', flexDirection: 'column' },
-  slot: { display: 'flex', alignItems: 'flex-start', gap: 6, paddingBottom: 12, transition: 'opacity 0.15s' },
+  slot: { display: 'flex', alignItems: 'flex-start', gap: rem(6), paddingBottom: rem(12), transition: 'opacity 0.15s' },
   handle: {
-    width: 14, flexShrink: 0, paddingTop: 5, textAlign: 'center',
+    width: 14, flexShrink: 0, paddingTop: rem(5), textAlign: 'center',
     fontSize: rem(16), lineHeight: 1, color: 'var(--text-3)', cursor: 'grab',
     userSelect: 'none', transition: 'opacity 0.15s',
   },
-  time: { fontSize: rem(13), color: 'var(--text-3)', minWidth: 48, paddingTop: 6, textAlign: 'right', fontWeight: 600 },
-  timeline: { display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 6, width: 16, flexShrink: 0 },
+  time: { fontSize: rem(13), color: 'var(--text-3)', minWidth: 48, paddingTop: rem(6), textAlign: 'right', fontWeight: 600 },
+  timeline: { display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: rem(6), width: 16, flexShrink: 0 },
   dot: { width: 8, height: 8, borderRadius: '50%', background: 'var(--border-md)', flexShrink: 0 },
-  line: { width: 2, flex: 1, background: 'var(--border)', minHeight: 20, marginTop: 2 },
-  items: { display: 'flex', flexDirection: 'column', gap: 4, flex: 1, paddingBottom: 4 },
+  line: { width: 2, flex: 1, background: 'var(--border)', minHeight: 20, marginTop: rem(2) },
+  items: { display: 'flex', flexDirection: 'column', gap: rem(4), flex: 1, paddingBottom: rem(4) },
   item: {
-    fontSize: rem(14), padding: '5px 10px', borderRadius: 8,
-    fontWeight: 500, display: 'flex', alignItems: 'center', gap: 7,
+    fontSize: rem(14), padding: rem('5px 10px'), borderRadius: 8,
+    fontWeight: 500, display: 'flex', alignItems: 'center', gap: rem(7),
     boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
   },
   icon: { fontSize: rem(17), flexShrink: 0 },
   itemLabel: { flex: 1 },
   placeholder: {
     height: 3, borderRadius: 2, background: 'var(--blue)',
-    margin: '0 0 8px 22px', opacity: 0.6,
+    margin: rem('0 0 8px 22px'), opacity: 0.6,
   },
   trailingDrop: { minHeight: 10 },
 };

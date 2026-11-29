@@ -1,4 +1,4 @@
-import { rem } from '../ui/scale';
+import { rem, toDesignPx } from '../ui/scale';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Calendar from './Calendar';
 import Routines from './Routines';
@@ -63,7 +63,9 @@ export default function HomeTab({ view, filters, onNavigate, hiddenPanels = [], 
   const updateWidthFromClientX = useCallback((clientX) => {
     if (!wrapRef.current) return;
     const wrapRight = wrapRef.current.getBoundingClientRect().right;
-    const next = Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, wrapRight - clientX));
+    // Real px -> design px, so the panel follows the pointer exactly at any
+    // root scale (the column is rendered with rem(panelWidth)).
+    const next = Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, toDesignPx(wrapRight - clientX)));
     setPanelWidth(next);
   }, []);
 
@@ -127,7 +129,7 @@ export default function HomeTab({ view, filters, onNavigate, hiddenPanels = [], 
         ref={wrapRef}
         style={{
           ...s.wrap,
-          ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `1fr 8px ${panelWidth}px` }),
+          ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `1fr ${rem(8)} ${rem(panelWidth)}` }),
         }}
       >
         <div style={s.calSide}>
@@ -201,16 +203,16 @@ const s = {
     display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, overflow: 'hidden',
   },
   wrap: {
-    display: 'grid', gridTemplateColumns: `1fr 8px ${DEFAULT_PANEL_WIDTH}px`, flex: 1, minHeight: 0,
-    padding: 13,
+    display: 'grid', gridTemplateColumns: `1fr ${rem(8)} ${rem(DEFAULT_PANEL_WIDTH)}`, flex: 1, minHeight: 0,
+    padding: rem(13),
   },
   wrapMobile: {
     gridTemplateColumns: '1fr', gridTemplateRows: '1fr 360px',
-    gap: 9, padding: 7,
+    gap: rem(9), padding: rem(7),
   },
   // 8px to match the divider column's width — the same visual gap the
   // calendar/panel split uses.
-  calSide: { display: 'flex', flexDirection: 'column', gap: 8, overflow: 'hidden', minHeight: 0 },
+  calSide: { display: 'flex', flexDirection: 'column', gap: rem(8), overflow: 'hidden', minHeight: 0 },
   calBody: { flex: 1, minHeight: 0, overflow: 'hidden' },
   // Visible grip stays the actual 8px grid column width, but the div's own
   // hit area (where onMouseDown/onTouchStart fire) is widened with negative
@@ -219,13 +221,13 @@ const s = {
   divider: {
     position: 'relative', zIndex: 2,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
-    marginLeft: -16, marginRight: -16, paddingLeft: 16, paddingRight: 16,
+    marginLeft: rem(-16), marginRight: rem(-16), paddingLeft: rem(16), paddingRight: rem(16),
     boxSizing: 'content-box',
     cursor: 'col-resize', touchAction: 'none',
   },
   dividerGrip: {
-    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
-    width: 4, padding: '10px 0', borderRadius: 3,
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: rem(3),
+    width: 4, padding: rem('10px 0'), borderRadius: 3,
   },
   dividerDot: {
     width: 3, height: 3, borderRadius: '50%', background: 'var(--border-md)',
@@ -237,7 +239,7 @@ const s = {
   },
   panelHeader: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '12px 14px', borderBottom: '0.5px solid var(--border)', flexShrink: 0,
+    padding: rem('12px 14px'), borderBottom: '0.5px solid var(--border)', flexShrink: 0,
   },
   panelTitle: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
   panelTitleLink: { cursor: 'pointer' },
@@ -248,8 +250,8 @@ const s = {
   },
   panelBody: { flex: 1, overflow: 'hidden', touchAction: 'pan-y' },
   dots: {
-    display: 'flex', justifyContent: 'center', gap: 6,
-    padding: '10px 0', flexShrink: 0,
+    display: 'flex', justifyContent: 'center', gap: rem(6),
+    padding: rem('10px 0'), flexShrink: 0,
   },
   dot: {
     width: 6, height: 6, borderRadius: '50%', background: 'var(--border-md)', cursor: 'pointer',

@@ -77,29 +77,29 @@ function BeachCard({ beach }) {
 }
 
 const s = {
-  loading: { padding: 20, color: 'var(--text-3)' },
-  wrap: { padding: 20, overflowY: 'auto', height: '100%', boxSizing: 'border-box' },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14 },
+  loading: { padding: rem(20), color: 'var(--text-3)' },
+  wrap: { padding: rem(20), overflowY: 'auto', height: '100%', boxSizing: 'border-box' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: rem(14) },
   gridMobile: { gridTemplateColumns: '1fr' },
 
   card: {
     background: 'var(--bg)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)',
-    padding: 16, boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: 12,
+    padding: rem(16), boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: rem(12),
   },
-  cardHead: { display: 'flex', alignItems: 'center', gap: 8 },
+  cardHead: { display: 'flex', alignItems: 'center', gap: rem(8) },
   name: { fontSize: rem(16), fontWeight: 600, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
 
-  stateRow: { display: 'flex', alignItems: 'center', gap: 6 },
+  stateRow: { display: 'flex', alignItems: 'center', gap: rem(6) },
   stateLabel: { fontSize: rem(22), fontWeight: 600, lineHeight: 1, fontFamily: 'var(--font-heading)' },
 
-  events: { display: 'flex', flexDirection: 'column', gap: 6 },
+  events: { display: 'flex', flexDirection: 'column', gap: rem(6) },
   eventRow: {
-    display: 'flex', alignItems: 'center', gap: 10, fontSize: rem(14),
-    padding: '6px 10px', borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)',
+    display: 'flex', alignItems: 'center', gap: rem(10), fontSize: rem(14),
+    padding: rem('6px 10px'), borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)',
   },
   eventBadge: {
     fontSize: rem(11), fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
-    padding: '2px 7px', borderRadius: 20, flexShrink: 0,
+    padding: rem('2px 7px'), borderRadius: 20, flexShrink: 0,
   },
   eventBadgeHigh: { background: RISING_COLOR + '22', color: RISING_COLOR },
   eventBadgeLow: { background: FALLING_COLOR + '22', color: FALLING_COLOR },

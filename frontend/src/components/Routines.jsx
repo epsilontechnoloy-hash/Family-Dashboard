@@ -246,16 +246,16 @@ export default function Routines() {
 }
 
 const s = {
-  wrap: { padding: '14px 12px', overflowY: 'auto', height: '100%', display: 'flex', flexDirection: 'column', gap: 16 },
-  empty: { padding: 20, color: 'var(--text-3)', fontSize: rem(15) },
+  wrap: { padding: rem('14px 12px'), overflowY: 'auto', height: '100%', display: 'flex', flexDirection: 'column', gap: rem(16) },
+  empty: { padding: rem(20), color: 'var(--text-3)', fontSize: rem(15) },
 
-  section: { display: 'flex', flexDirection: 'column', gap: 8 },
+  section: { display: 'flex', flexDirection: 'column', gap: rem(8) },
   sectionLabel: {
     fontSize: rem(13), fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.1em',
     textTransform: 'uppercase', fontFamily: 'var(--font-heading)', fontStyle: 'italic',
-    display: 'flex', alignItems: 'center', gap: 7,
+    display: 'flex', alignItems: 'center', gap: rem(7),
   },
-  list: { display: 'flex', flexDirection: 'column', gap: 8 },
+  list: { display: 'flex', flexDirection: 'column', gap: rem(8) },
 
   bubble: {
     background: 'var(--bg)', borderRadius: 12, overflow: 'hidden',
@@ -269,7 +269,7 @@ const s = {
     background: 'var(--red-bg)', borderColor: 'var(--red)',
   },
   bubbleHead: {
-    display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', cursor: 'pointer',
+    display: 'flex', alignItems: 'center', gap: rem(8), padding: rem('10px 12px'), cursor: 'pointer',
   },
   bubbleTitle: {
     flex: 1, fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', minWidth: 0,
@@ -292,7 +292,7 @@ const s = {
     justifyContent: 'center', fontSize: rem(14), background: 'var(--surface2)', flexShrink: 0,
   },
 
-  progressWrap: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
+  progressWrap: { display: 'flex', alignItems: 'center', gap: rem(6), flexShrink: 0 },
   progressTrack: {
     width: 44, height: 6, borderRadius: 99, background: 'var(--border-md)', overflow: 'hidden',
   },
@@ -305,9 +305,9 @@ const s = {
   },
 
   stepsOuter: { overflow: 'hidden', transition: 'max-height 0.25s ease' },
-  stepsList: { display: 'flex', flexDirection: 'column', gap: 2, padding: '0 12px 10px 12px' },
+  stepsList: { display: 'flex', flexDirection: 'column', gap: rem(2), padding: rem('0 12px 10px 12px') },
   stepRow: {
-    display: 'flex', alignItems: 'center', gap: 10, padding: '6px 4px', cursor: 'pointer', borderRadius: 8,
+    display: 'flex', alignItems: 'center', gap: rem(10), padding: rem('6px 4px'), cursor: 'pointer', borderRadius: 8,
   },
   stepCircle: {
     width: 24, height: 24, borderRadius: '50%', border: '2px solid var(--border-md)', flexShrink: 0,
@@ -328,5 +328,5 @@ const s = {
   stepName: { fontSize: rem(15), color: 'var(--text-1)', flex: 1 },
   stepNameDone: { color: 'var(--text-3)', textDecoration: 'line-through' },
   stepNameOverdue: { color: 'var(--red-text)' },
-  noSteps: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 4px' },
+  noSteps: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 4px') },
 };

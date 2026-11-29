@@ -28,7 +28,7 @@ export default function ReminderPopup() {
     <div style={styles.popup}>
       {visible.map(r => (
         <div key={r.id} style={styles.card}>
-          <span style={styles.message}><Icon name="bell" size={15} style={{ color: 'var(--accent)', marginTop: 1 }} /> {r.message}</span>
+          <span style={styles.message}><Icon name="bell" size={15} style={{ color: 'var(--accent)', marginTop: rem(1) }} /> {r.message}</span>
           <button style={styles.dismissBtn} onClick={() => dismiss(r.id)} title="Dismiss" aria-label="Dismiss"><Icon name="x" size={15} /></button>
         </div>
       ))}
@@ -38,18 +38,18 @@ export default function ReminderPopup() {
 
 const styles = {
   popup: {
-    position: 'absolute', top: '100%', right: 0, marginTop: 8,
-    display: 'flex', flexDirection: 'column', gap: 6, zIndex: 50, minWidth: 220,
+    position: 'absolute', top: '100%', right: 0, marginTop: rem(8),
+    display: 'flex', flexDirection: 'column', gap: rem(6), zIndex: 50, minWidth: 220,
   },
   card: {
-    display: 'flex', alignItems: 'flex-start', gap: 8,
+    display: 'flex', alignItems: 'flex-start', gap: rem(8),
     background: 'var(--surface)', borderRadius: 'var(--radius-md)',
     border: '0.5px solid var(--border)', boxShadow: 'var(--shadow-sm)',
-    padding: '10px 12px',
+    padding: rem('10px 12px'),
   },
-  message: { flex: 1, fontSize: rem(14), color: 'var(--text-1)', fontWeight: 500, lineHeight: 1.4, display: 'flex', gap: 6, alignItems: 'flex-start' },
+  message: { flex: 1, fontSize: rem(14), color: 'var(--text-1)', fontWeight: 500, lineHeight: 1.4, display: 'flex', gap: rem(6), alignItems: 'flex-start' },
   dismissBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer',
-    color: 'var(--text-3)', padding: 0, flexShrink: 0, display: 'flex', alignItems: 'center',
+    color: 'var(--text-3)', padding: rem(0), flexShrink: 0, display: 'flex', alignItems: 'center',
   },
 };

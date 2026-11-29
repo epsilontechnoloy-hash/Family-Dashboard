@@ -478,14 +478,14 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                   >
                     <div style={{ ...styles.dayNum, ...(isToday ? styles.todayNum : {}) }}>{cell.day}</div>
                     {isMobile ? (
-                      <div style={{ ...styles.dotsRow, marginTop: topOffset - 28 }}>
+                      <div style={{ ...styles.dotsRow, marginTop: rem(topOffset - 28) }}>
                         {singleEvts.slice(0, 6).map((ev, j) => (
                           <span key={j} style={{ ...styles.evDot, background: ev.color }} />
                         ))}
                         {singleEvts.length > 6 && <span style={styles.dotsMore}>+{singleEvts.length - 6}</span>}
                       </div>
                     ) : (
-                      <div style={{ ...styles.pills, marginTop: topOffset - 28 }}>
+                      <div style={{ ...styles.pills, marginTop: rem(topOffset - 28) }}>
                         {singleEvts.slice(0, Math.max(0, 3 - slotCount)).map((ev, j) => (
                           <div key={j} style={{ ...styles.pill, background: eventBackground(ev), color: ev.color, borderLeft: `4px solid ${ev.color}` }}>
                             {!ev.allDay && ev.start && ev.start.includes('T') && (
@@ -525,7 +525,7 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                       color: seg.ev.color,
                       fontSize: rem(13),
                       fontWeight: 600,
-                      padding: '2px 6px',
+                      padding: rem('2px 6px'),
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -771,43 +771,43 @@ function WeekGrid({ start, numDays, eventsForDate, today, onChanged }) {
 
 const styles = {
   wrap: { display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--surface)', borderRadius: 'var(--radius-lg)', border: '0.5px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 22px', borderBottom: '0.5px solid var(--border)', flexShrink: 0 },
+  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: rem('16px 22px'), borderBottom: '0.5px solid var(--border)', flexShrink: 0 },
   monthTitle: { fontSize: rem(21), fontWeight: 600, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
   monthTitleMobile: { fontSize: rem(16) },
   loading: { fontSize: rem(16), color: 'var(--text-3)' },
   navBtn: { width: 42, height: 42, borderRadius: 'var(--radius-sm)', background: 'var(--bg)', fontSize: rem(24), color: 'var(--text-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '0.5px solid var(--border)', cursor: 'pointer' },
   dowRow: { display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', padding: '0 0', flexShrink: 0 },
-  dow: { textAlign: 'center', fontSize: rem(13), fontWeight: 600, color: 'var(--text-3)', padding: '6px 0', letterSpacing: '0.06em', borderBottom: '0.5px solid var(--border)' },
+  dow: { textAlign: 'center', fontSize: rem(13), fontWeight: 600, color: 'var(--text-3)', padding: rem('6px 0'), letterSpacing: '0.06em', borderBottom: '0.5px solid var(--border)' },
   gridWrap: { flex: 1, minHeight: 0, overflow: 'hidden' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', height: '100%' },
-  cell: { padding: '4px 4px 2px', borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)', cursor: 'pointer', transition: 'background 0.12s', overflow: 'hidden', position: 'relative' },
+  cell: { padding: rem('4px 4px 2px'), borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)', cursor: 'pointer', transition: 'background 0.12s', overflow: 'hidden', position: 'relative' },
   otherMonth: { background: 'var(--surface2)', opacity: 0.5 },
   // Same subtle accent blend as the week/2-week view's today column
   // (weekStyles.colToday) — a flat var(--accent) fill here was much more
   // saturated than that, so the "today" cue looked inconsistent across views.
   todayCell: { background: 'color-mix(in srgb, var(--accent) 22%, var(--surface))' },
   selectedCell: { background: 'rgba(60,126,195,0.15)', outline: '2px solid var(--accent-blue)', outlineOffset: -2 },
-  dayNum: { fontSize: rem(14), fontWeight: 500, color: 'var(--text-2)', width: 26, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', marginBottom: 2 },
+  dayNum: { fontSize: rem(14), fontWeight: 500, color: 'var(--text-2)', width: 26, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', marginBottom: rem(2) },
   // Solid white + a fixed dark ink (not a theme variable) so the number stays
   // legible regardless of how bright/dark --accent is in either theme.
   todayNum: { background: 'white', color: '#0a1620', fontWeight: 700 },
-  pills: { display: 'flex', flexDirection: 'column', gap: 2 },
+  pills: { display: 'flex', flexDirection: 'column', gap: rem(2) },
   // Matches weekStyles.pill's font size so event text reads the same size
   // across the month, week, and 2-week views.
-  pill: { fontSize: rem(11), padding: '3px 6px', borderRadius: 4, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 2 },
+  pill: { fontSize: rem(11), padding: rem('3px 6px'), borderRadius: 4, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: rem(2) },
   // Time prefix shared by the month pill and the week/2-week pill (title
   // text there runs as small as 11px, so this has to undercut that) — white,
   // regular weight, and a size down from the title so it reads as a label,
   // not competing with the event name for attention.
   pillTime: { fontSize: rem(10), fontWeight: 400, color: 'var(--event-time-text)', flexShrink: 0 },
-  dotsRow: { display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center' },
+  dotsRow: { display: 'flex', flexWrap: 'wrap', gap: rem(3), alignItems: 'center' },
   evDot: { width: 6, height: 6, borderRadius: '50%', flexShrink: 0 },
   dotsMore: { fontSize: rem(9), color: 'var(--text-3)', fontWeight: 600 },
-  legend: { display: 'flex', gap: 14, padding: '8px 16px', borderTop: '0.5px solid var(--border)', flexWrap: 'wrap', flexShrink: 0 },
-  legendMobile: { flexWrap: 'nowrap', overflowX: 'auto', gap: 10, padding: '6px 12px' },
+  legend: { display: 'flex', gap: rem(14), padding: rem('8px 16px'), borderTop: '0.5px solid var(--border)', flexWrap: 'wrap', flexShrink: 0 },
+  legendMobile: { flexWrap: 'nowrap', overflowX: 'auto', gap: rem(10), padding: rem('6px 12px') },
   lgItem: {
-    display: 'flex', alignItems: 'center', gap: 6, fontSize: rem(13), color: 'var(--text-2)', fontWeight: 500,
-    border: 'none', background: 'transparent', padding: 0, cursor: 'pointer',
+    display: 'flex', alignItems: 'center', gap: rem(6), fontSize: rem(13), color: 'var(--text-2)', fontWeight: 500,
+    border: 'none', background: 'transparent', padding: rem(0), cursor: 'pointer',
     // Holding an item to solo it would otherwise trigger the browser's
     // native text-selection/callout instead of (or alongside) the gesture.
     userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
@@ -819,16 +819,16 @@ const styles = {
 
 const dayStyles = {
   wrap: { flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
-  allDayRow: { display: 'flex', gap: 6, flexWrap: 'wrap', padding: '8px 16px', borderBottom: '0.5px solid var(--border)' },
-  allDayPill: { fontSize: rem(14), fontWeight: 600, padding: '4px 10px', borderRadius: 6 },
+  allDayRow: { display: 'flex', gap: rem(6), flexWrap: 'wrap', padding: rem('8px 16px'), borderBottom: '0.5px solid var(--border)' },
+  allDayPill: { fontSize: rem(14), fontWeight: 600, padding: rem('4px 10px'), borderRadius: 6 },
   gridScroll: { flex: 1, overflowY: 'auto' },
   grid: { display: 'flex', position: 'relative', minHeight: '100%' },
   hourCol: { width: 64, flexShrink: 0 },
-  hourLabel: { height: 48, fontSize: rem(13), color: 'var(--text-3)', textAlign: 'right', paddingRight: 10, paddingTop: 2, fontWeight: 500 },
+  hourLabel: { height: 48, fontSize: rem(13), color: 'var(--text-3)', textAlign: 'right', paddingRight: rem(10), paddingTop: rem(2), fontWeight: 500 },
   eventsCol: { flex: 1, position: 'relative', borderLeft: '1px solid var(--border)' },
   hourLine: { height: 48, borderBottom: '1px solid var(--border)' },
   eventBlock: {
-    position: 'absolute', borderRadius: 6, padding: '4px 8px',
+    position: 'absolute', borderRadius: 6, padding: rem('4px 8px'),
     fontSize: rem(14), fontWeight: 600, overflow: 'hidden', cursor: 'pointer',
     boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
   },
@@ -836,11 +836,11 @@ const dayStyles = {
   // so a short event still shows both — a two-line stack meant a very short
   // block could run out of height before the title ever rendered.
   eventTitle: {},
-  eventTime: { fontSize: rem(11), fontWeight: 400, color: 'var(--event-time-text)', marginRight: 5 },
+  eventTime: { fontSize: rem(11), fontWeight: 400, color: 'var(--event-time-text)', marginRight: rem(5) },
 };
 
 const weekStyles = {
-  wrap: { flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', gap: 1 },
+  wrap: { flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', gap: rem(1) },
   // gridAutoRows:'1fr' (not the 'auto' default) makes the row's single
   // implicit track exactly fill this container's own resolved height,
   // instead of sizing to its tallest column's content — which is what let
@@ -848,7 +848,7 @@ const weekStyles = {
   row: { display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gridAutoRows: '1fr', flex: 1, minHeight: 160 },
   col: {
     borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)',
-    padding: '8px 6px', cursor: 'pointer', overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: 6,
+    padding: rem('8px 6px'), cursor: 'pointer', overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: rem(6),
     minHeight: 0,
   },
   // A flat var(--accent) wash was too saturated at this size (a whole day
@@ -857,7 +857,7 @@ const weekStyles = {
   // the surface color keeps the "this is today" cue without drowning out
   // whatever's inside the column.
   colToday: { background: 'color-mix(in srgb, var(--accent) 22%, var(--surface))' },
-  colHead: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
+  colHead: { display: 'flex', alignItems: 'center', gap: rem(6), flexShrink: 0 },
   dow: { fontSize: rem(12), fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.05em' },
   dowToday: { color: 'var(--text-1)' },
   dayNum: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%' },
@@ -866,9 +866,9 @@ const weekStyles = {
   // has left (rather than the day's events getting hard-clipped by col's
   // own overflow:hidden when there isn't room to show them all); the
   // no-scrollbar class keeps that scroll invisible across 7 narrow columns.
-  pills: { display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minHeight: 0, overflowY: 'auto' },
+  pills: { display: 'flex', flexDirection: 'column', gap: rem(3), flex: 1, minHeight: 0, overflowY: 'auto' },
   pill: {
-    fontSize: rem(11), fontWeight: 500, padding: '3px 6px', borderRadius: 4, lineHeight: 1.3,
+    fontSize: rem(11), fontWeight: 500, padding: rem('3px 6px'), borderRadius: 4, lineHeight: 1.3,
     whiteSpace: 'normal', overflow: 'hidden', textOverflow: 'ellipsis',
     display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical',
     // Without this, flex's default shrink-to-fit squeezed every pill down
@@ -883,39 +883,39 @@ const weekStyles = {
 const modal = {
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 },
   box: { background: 'var(--surface)', borderRadius: 'var(--radius-xl)', width: 480, maxHeight: '70vh', overflow: 'auto', boxShadow: 'var(--shadow-md)' },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px', borderBottom: '0.5px solid var(--border)' },
+  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: rem('18px 20px'), borderBottom: '0.5px solid var(--border)' },
   dateLabel: { fontSize: rem(18), fontWeight: 600, color: 'var(--text-1)' },
   close: { width: 34, height: 34, borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text-2)', fontSize: rem(16), display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: '0.5px solid var(--border)' },
-  empty: { padding: '32px 20px', textAlign: 'center', color: 'var(--text-3)', fontSize: rem(16) },
-  list: { padding: 16, display: 'flex', flexDirection: 'column', gap: 10 },
-  eventCard: { display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', borderRadius: 'var(--radius-md)', background: 'var(--bg)' },
-  eventCardTop: { display: 'flex', alignItems: 'flex-start', gap: 12 },
+  empty: { padding: rem('32px 20px'), textAlign: 'center', color: 'var(--text-3)', fontSize: rem(16) },
+  list: { padding: rem(16), display: 'flex', flexDirection: 'column', gap: rem(10) },
+  eventCard: { display: 'flex', flexDirection: 'column', gap: rem(8), padding: rem('12px 14px'), borderRadius: 'var(--radius-md)', background: 'var(--bg)' },
+  eventCardTop: { display: 'flex', alignItems: 'flex-start', gap: rem(12) },
   eventInfo: { flex: 1 },
-  eventTitle: { fontSize: rem(17), fontWeight: 600, color: 'var(--text-1)', marginBottom: 3 },
+  eventTitle: { fontSize: rem(17), fontWeight: 600, color: 'var(--text-1)', marginBottom: rem(3) },
   eventTime: { fontSize: rem(15), color: 'var(--text-2)' },
-  eventLocation: { fontSize: rem(14), color: 'var(--text-3)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 5 },
-  eventDesc: { fontSize: rem(14), color: 'var(--text-2)', marginTop: 5, lineHeight: 1.5 },
-  calBadge: { fontSize: rem(13), padding: '3px 8px', borderRadius: 20, fontWeight: 600, textTransform: 'capitalize', alignSelf: 'flex-start' },
+  eventLocation: { fontSize: rem(14), color: 'var(--text-3)', marginTop: rem(3), display: 'flex', alignItems: 'center', gap: rem(5) },
+  eventDesc: { fontSize: rem(14), color: 'var(--text-2)', marginTop: rem(5), lineHeight: 1.5 },
+  calBadge: { fontSize: rem(13), padding: rem('3px 8px'), borderRadius: 20, fontWeight: 600, textTransform: 'capitalize', alignSelf: 'flex-start' },
   readOnlyNote: { fontSize: rem(12), color: 'var(--text-3)', fontStyle: 'italic' },
-  eventActions: { display: 'flex', gap: 8 },
+  eventActions: { display: 'flex', gap: rem(8) },
   editBtn: {
-    display: 'flex', alignItems: 'center', gap: 6,
-    padding: '6px 12px', borderRadius: 8, border: '0.5px solid var(--border-md)',
+    display: 'flex', alignItems: 'center', gap: rem(6),
+    padding: rem('6px 12px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
     background: 'var(--surface)', color: 'var(--text-1)', fontSize: rem(14), fontWeight: 600, cursor: 'pointer',
   },
   deleteBtn: {
-    display: 'flex', alignItems: 'center', gap: 6,
-    padding: '6px 12px', borderRadius: 8, border: '0.5px solid var(--border-md)',
+    display: 'flex', alignItems: 'center', gap: rem(6),
+    padding: rem('6px 12px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
     background: 'var(--surface)', color: '#dc2626', fontSize: rem(14), fontWeight: 600, cursor: 'pointer',
   },
-  confirmRow: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  confirmRow: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: rem(8) },
   confirmText: { fontSize: rem(13), color: 'var(--text-2)', flex: '1 1 100%' },
   confirmBtn: {
-    padding: '6px 12px', borderRadius: 8, border: 'none',
+    padding: rem('6px 12px'), borderRadius: 8, border: 'none',
     background: '#dc2626', color: 'white', fontSize: rem(14), fontWeight: 600, cursor: 'pointer',
   },
   cancelActionBtn: {
-    padding: '6px 12px', borderRadius: 8, border: '0.5px solid var(--border-md)',
+    padding: rem('6px 12px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
     background: 'var(--surface)', color: 'var(--text-2)', fontSize: rem(14), fontWeight: 600, cursor: 'pointer',
   },
 };

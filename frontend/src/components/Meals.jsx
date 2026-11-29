@@ -94,7 +94,7 @@ function WeekSection({
                         onPointerCancel={onDragPointerUp}
                         onClick={e => { e.stopPropagation(); onMealClick(dateKey, m, isPast); }}
                       >
-                        <span style={s.mealPillText}><Icon name="utensils" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 5 }} />{m}</span>
+                        <span style={s.mealPillText}><Icon name="utensils" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: rem(5) }} />{m}</span>
                       </div>
                     );
                   })
@@ -274,7 +274,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     api.updateMeal(toDate, newToMeals).catch(console.error);
   }
 
-  if (!data) return <div style={{ padding: 20, color: 'var(--text-3)' }}>Loading meals…</div>;
+  if (!data) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Loading meals…</div>;
 
   return (
     <div style={s.wrap}>
@@ -298,7 +298,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
 
       {dragMeal && dragPos && (
         <div style={{ ...s.dragGhost, left: dragPos.x, top: dragPos.y }}>
-          <Icon name="utensils" size={13} style={{ marginRight: 5, flexShrink: 0 }} />
+          <Icon name="utensils" size={13} style={{ marginRight: rem(5), flexShrink: 0 }} />
           {dragMeal.mealName}
           {dragMeal.isPast && <span style={s.dragGhostCopyTag}>copy</span>}
         </div>
@@ -328,7 +328,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
 
 const s = {
   tabWrap: { display: 'flex', flexDirection: 'column', height: '100%' },
-  subNav: { display: 'flex', gap: 4, padding: '10px 16px 0 16px', flexShrink: 0 },
+  subNav: { display: 'flex', gap: rem(4), padding: rem('10px 16px 0 16px'), flexShrink: 0 },
   // Every side is its own longhand — NEVER the `border` shorthand — so that
   // borderBottom (the one border property that differs between states) is
   // never silently reset by an unrelated shorthand assignment. React skips
@@ -339,7 +339,7 @@ const s = {
   // tab receding under the raised active tab/panel in front of it, like a
   // stack of physical index cards.
   subNavTab: {
-    padding: '9px 18px', fontSize: rem(15), fontWeight: 500,
+    padding: rem('9px 18px'), fontSize: rem(15), fontWeight: 500,
     color: 'var(--text-3)', background: 'var(--bg)',
     borderTop: '0.5px solid var(--border)', borderLeft: '0.5px solid var(--border)', borderRight: '0.5px solid var(--border)',
     borderBottom: '0.5px solid var(--border)',
@@ -361,30 +361,30 @@ const s = {
   },
   tabBody: { flex: 1, overflow: 'hidden' },
 
-  wrap: { padding: 20, overflowY: 'auto', height: '100%', display: 'flex', flexDirection: 'column' },
+  wrap: { padding: rem(20), overflowY: 'auto', height: '100%', display: 'flex', flexDirection: 'column' },
   // marginTop (not flex gap) separates sections — margins can't be squeezed by
   // a sibling that renders taller than expected at odd zoom levels the way a
   // flex gap can, so this is the harder guarantee against row/heading overlap.
-  weekSection: { display: 'flex', flexDirection: 'column', flexShrink: 0, marginTop: 14 },
+  weekSection: { display: 'flex', flexDirection: 'column', flexShrink: 0, marginTop: rem(14) },
   weekHeading: {
-    fontWeight: 600, color: 'var(--text-2)', marginBottom: 6, letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: rem(13),
+    fontWeight: 600, color: 'var(--text-2)', marginBottom: rem(6), letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: rem(13),
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
     // Belt-and-suspenders: sits above and paints over anything behind it, so
     // even if a taller row bleeds upward the label stays fully legible.
     position: 'relative', zIndex: 1, background: 'var(--surface)',
   },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8, alignItems: 'stretch' },
-  gridMobile: { gridTemplateColumns: '1fr', gap: 8 },
-  dayCard: { background: 'var(--surface)', borderRadius: 16, padding: 14, border: '0.5px solid var(--border)', minHeight: 130, boxShadow: 'var(--shadow-sm)', cursor: 'pointer' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: rem(8), alignItems: 'stretch' },
+  gridMobile: { gridTemplateColumns: '1fr', gap: rem(8) },
+  dayCard: { background: 'var(--surface)', borderRadius: 16, padding: rem(14), border: '0.5px solid var(--border)', minHeight: 130, boxShadow: 'var(--shadow-sm)', cursor: 'pointer' },
   dayCardMobile: { minHeight: 0 },
   dayCardDragOver: { outline: '2px dashed var(--blue)', outlineOffset: -2, background: 'rgba(60,126,195,0.12)' },
   dayCardPast: { opacity: 0.55 },
-  dayLabel: { fontSize: rem(13), fontWeight: 700, letterSpacing: '0.07em', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 },
-  todayBadge: { fontSize: rem(10), padding: '2px 6px', borderRadius: 20, fontWeight: 700 },
-  mealContent: { display: 'flex', flexDirection: 'column', gap: 5 },
+  dayLabel: { fontSize: rem(13), fontWeight: 700, letterSpacing: '0.07em', marginBottom: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) },
+  todayBadge: { fontSize: rem(10), padding: rem('2px 6px'), borderRadius: 20, fontWeight: 700 },
+  mealContent: { display: 'flex', flexDirection: 'column', gap: rem(5) },
   mealPill: {
-    fontSize: rem(13), padding: '4px 7px', borderRadius: 5, fontWeight: 500, lineHeight: 1.3,
-    display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4,
+    fontSize: rem(13), padding: rem('4px 7px'), borderRadius: 5, fontWeight: 500, lineHeight: 1.3,
+    display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: rem(4),
     cursor: 'pointer', touchAction: 'none',
     userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
     transition: 'transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease',
@@ -396,14 +396,14 @@ const s = {
   dragGhost: {
     position: 'fixed', zIndex: 2000, pointerEvents: 'none',
     transform: 'translate(-50%, -130%)', background: 'var(--surface)', color: 'var(--text-1)',
-    padding: '6px 10px', borderRadius: 8, fontSize: rem(13), fontWeight: 600,
+    padding: rem('6px 10px'), borderRadius: 8, fontSize: rem(13), fontWeight: 600,
     boxShadow: '0 8px 24px rgba(0,0,0,0.25)', border: '0.5px solid var(--border)',
     display: 'flex', alignItems: 'center', whiteSpace: 'nowrap',
   },
   dragGhostCopyTag: {
-    marginLeft: 7, fontSize: rem(10), fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
-    color: 'var(--blue)', border: '1px solid var(--blue)', borderRadius: 4, padding: '1px 4px',
+    marginLeft: rem(7), fontSize: rem(10), fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
+    color: 'var(--blue)', border: '1px solid var(--blue)', borderRadius: 4, padding: rem('1px 4px'),
   },
   mealPillText: { flex: 1 },
-  emptyMeal: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', paddingTop: 4, cursor: 'pointer' },
+  emptyMeal: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', paddingTop: rem(4), cursor: 'pointer' },
 };

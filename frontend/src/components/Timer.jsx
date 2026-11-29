@@ -216,7 +216,7 @@ export default function Timer() {
 const s = {
   wrap: {
     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-    height: '100%', gap: 28, padding: 24, boxSizing: 'border-box',
+    height: '100%', gap: rem(28), padding: rem(24), boxSizing: 'border-box',
     background: 'var(--surface)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-sm)',
     transition: 'background-color 0.3s ease',
   },
@@ -225,36 +225,37 @@ const s = {
   },
   title: {
     fontSize: rem(28), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)',
-    display: 'flex', alignItems: 'center', gap: 10,
+    display: 'flex', alignItems: 'center', gap: rem(10),
   },
 
   presetGrid: {
-    display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16,
-    width: '100%', maxWidth: 640,
+    display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: rem(16),
+    width: '100%', maxWidth: rem(640),
   },
   presetBtn: {
-    padding: '22px 12px', borderRadius: 16, background: 'var(--bg)',
+    padding: rem('22px 12px'), borderRadius: 16, background: 'var(--bg)',
     border: '0.5px solid var(--border)', fontSize: rem(22), fontWeight: 700,
     color: 'var(--text-1)', boxShadow: 'var(--shadow-sm)', cursor: 'pointer',
   },
 
   customRow: {
-    display: 'flex', alignItems: 'center', gap: 10,
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    gap: rem(10), flexWrap: 'wrap', width: '100%',
   },
   customInput: {
-    width: 84, padding: '14px 10px', borderRadius: 12, textAlign: 'center',
+    width: 84, padding: rem('14px 10px'), borderRadius: 12, textAlign: 'center',
     border: '0.5px solid var(--border-md)', background: 'var(--bg)', fontSize: rem(20), fontWeight: 600,
     color: 'var(--text-1)',
   },
   customColon: { fontSize: rem(24), fontWeight: 700, color: 'var(--text-2)' },
   customStartBtn: {
-    padding: '16px 28px', borderRadius: 12, background: 'var(--accent-blue)',
+    padding: rem('16px 28px'), borderRadius: 12, background: 'var(--accent-blue)',
     color: 'white', fontSize: rem(18), fontWeight: 700, cursor: 'pointer',
   },
 
   ringOuter: {
     position: 'relative', width: 'min(52vh, 60vw)', height: 'min(52vh, 60vw)',
-    maxWidth: 420, maxHeight: 420, minWidth: 220, minHeight: 220,
+    maxWidth: rem(420), maxHeight: rem(420), minWidth: 220, minHeight: 220,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     containerType: 'inline-size',
   },
@@ -279,14 +280,14 @@ const s = {
     animation: 'timer-flash-text 1s ease-in-out infinite',
   },
   dismissBtn: {
-    padding: '20px 48px', borderRadius: 16, background: 'var(--red)',
+    padding: rem('20px 48px'), borderRadius: 16, background: 'var(--red)',
     color: 'white', fontSize: rem(24), fontWeight: 700, cursor: 'pointer', boxShadow: 'var(--shadow-md)',
   },
 
-  controls: { display: 'flex', gap: 18 },
+  controls: { display: 'flex', gap: rem(18) },
   controlBtn: {
-    display: 'flex', alignItems: 'center', gap: 10,
-    padding: '20px 36px', borderRadius: 16, background: 'var(--accent-blue)',
+    display: 'flex', alignItems: 'center', gap: rem(10),
+    padding: rem('20px 36px'), borderRadius: 16, background: 'var(--accent-blue)',
     color: 'white', fontSize: rem(20), fontWeight: 700, cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
   },
   resetBtn: { background: 'var(--bg)', color: 'var(--text-2)', border: '0.5px solid var(--border-md)' },

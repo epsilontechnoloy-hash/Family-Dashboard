@@ -149,38 +149,42 @@ export default function Tasks({ compact = false }) {
 }
 
 const s = {
-  wrap: { display: 'flex', flexDirection: 'column', gap: 16, padding: 16, overflowY: 'auto', height: '100%' },
-  empty: { padding: 20, color: 'var(--text-3)' },
-  addListRow: { display: 'flex', gap: 8 },
+  // Capped so a task list on a wall display stays a readable column instead of
+  // a 2300px-wide input stretched across the screen.
+  wrap: { display: 'flex', flexDirection: 'column', gap: rem(16), padding: rem(16), overflowY: 'auto', height: '100%', maxWidth: rem(1000) },
+  empty: { padding: rem(20), color: 'var(--text-3)' },
+  addListRow: { display: 'flex', gap: rem(8), flexWrap: 'wrap' },
   addListInput: {
-    flex: 1, padding: '10px 12px', borderRadius: 10, border: '0.5px solid var(--border-md)',
+    // minWidth 0 lets the input give up room instead of pushing the button
+    // past the pane's right edge on a phone.
+    flex: 1, minWidth: 0, padding: rem('10px 12px'), borderRadius: 10, border: '0.5px solid var(--border-md)',
     background: 'var(--surface)', fontSize: rem(15),
   },
   addListBtn: {
-    padding: '10px 16px', borderRadius: 10, background: 'var(--blue)', color: 'white',
+    padding: rem('10px 16px'), borderRadius: 10, background: 'var(--blue)', color: 'white',
     fontSize: rem(15), fontWeight: 600, whiteSpace: 'nowrap',
   },
-  lists: { display: 'flex', flexDirection: 'column', gap: 14 },
+  lists: { display: 'flex', flexDirection: 'column', gap: rem(14) },
   list: {
-    background: 'var(--surface)', borderRadius: 16, padding: 16,
+    background: 'var(--surface)', borderRadius: 16, padding: rem(16),
     boxShadow: 'var(--shadow-sm)', border: '0.5px solid var(--border)',
   },
-  listHead: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 },
+  listHead: { display: 'flex', alignItems: 'center', gap: rem(10), marginBottom: rem(10) },
   listTitle: { fontSize: rem(17), fontWeight: 700, flex: 1 },
   listCount: { fontSize: rem(14), color: 'var(--text-3)', fontWeight: 600 },
-  deleteListBtn: { color: 'var(--text-3)', padding: 4, display: 'flex', alignItems: 'center' },
-  taskList: { display: 'flex', flexDirection: 'column', gap: 6 },
+  deleteListBtn: { color: 'var(--text-3)', padding: rem(4), display: 'flex', alignItems: 'center' },
+  taskList: { display: 'flex', flexDirection: 'column', gap: rem(6) },
   taskRow: {
-    display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px',
+    display: 'flex', alignItems: 'center', gap: rem(8), padding: rem('6px 8px'),
     borderRadius: 8, background: 'var(--bg)',
   },
-  taskLabel: { display: 'flex', alignItems: 'center', gap: 8, flex: 1, cursor: 'pointer' },
+  taskLabel: { display: 'flex', alignItems: 'center', gap: rem(8), flex: 1, cursor: 'pointer' },
   taskText: { fontSize: rem(15), color: 'var(--text-1)' },
   taskDone: { textDecoration: 'line-through', color: 'var(--text-3)' },
-  deleteTaskBtn: { color: 'var(--text-3)', padding: 4, display: 'flex', alignItems: 'center' },
-  addTaskRow: { display: 'flex', gap: 6, marginTop: 10 },
+  deleteTaskBtn: { color: 'var(--text-3)', padding: rem(4), display: 'flex', alignItems: 'center' },
+  addTaskRow: { display: 'flex', gap: rem(6), marginTop: rem(10) },
   addTaskInput: {
-    flex: 1, padding: '7px 10px', borderRadius: 8, border: '0.5px solid var(--border-md)',
+    flex: 1, padding: rem('7px 10px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
     background: 'var(--bg)', fontSize: rem(14),
   },
   addTaskBtn: {
@@ -188,15 +192,15 @@ const s = {
     fontSize: rem(17), fontWeight: 600, color: 'var(--text-2)',
   },
 
-  compactWrap: { display: 'flex', flexDirection: 'column', gap: 10, padding: 14, overflowY: 'auto', height: '100%' },
-  compactList: { background: 'var(--bg)', borderRadius: 10, padding: '10px 12px' },
-  compactTitle: { fontSize: rem(14), fontWeight: 700, marginBottom: 6 },
+  compactWrap: { display: 'flex', flexDirection: 'column', gap: rem(10), padding: rem(14), overflowY: 'auto', height: '100%' },
+  compactList: { background: 'var(--bg)', borderRadius: 10, padding: rem('10px 12px') },
+  compactTitle: { fontSize: rem(14), fontWeight: 700, marginBottom: rem(6) },
   compactCount: { fontSize: rem(12), fontWeight: 600, opacity: 0.7 },
   compactItem: {
-    fontSize: rem(14), color: 'var(--text-1)', padding: '3px 0', display: 'flex',
-    alignItems: 'center', gap: 6, cursor: 'pointer',
+    fontSize: rem(14), color: 'var(--text-1)', padding: rem('3px 0'), display: 'flex',
+    alignItems: 'center', gap: rem(6), cursor: 'pointer',
   },
   compactDot: { width: 5, height: 5, borderRadius: '50%', background: 'var(--text-3)', flexShrink: 0 },
   compactDone: { fontSize: rem(14), color: 'var(--text-3)' },
-  compactMore: { fontSize: rem(13), color: 'var(--text-3)', marginTop: 2 },
+  compactMore: { fontSize: rem(13), color: 'var(--text-3)', marginTop: rem(2) },
 };

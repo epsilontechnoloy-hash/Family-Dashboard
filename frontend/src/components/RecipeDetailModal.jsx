@@ -209,26 +209,26 @@ const s = {
     display: 'flex', flexDirection: 'column',
     boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
   },
-  detailModalBody: { overflowY: 'auto', padding: '14px 20px 20px' },
+  detailModalBody: { overflowY: 'auto', padding: rem('14px 20px 20px') },
 
   modalHead: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0,
-    padding: '20px 20px 12px', borderBottom: '0.5px solid var(--border)',
+    padding: rem('20px 20px 12px'), borderBottom: '0.5px solid var(--border)',
   },
   modalTitle: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)' },
   closeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center' },
 
   sourceLinkRow: {
-    display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: rem(14), color: 'var(--blue)', textDecoration: 'none', marginBottom: 14,
+    display: 'inline-flex', alignItems: 'center', gap: rem(6), fontSize: rem(14), color: 'var(--blue)', textDecoration: 'none', marginBottom: rem(14),
   },
 
   // Recipe (ingredients/instructions) is collapsed by default so rating is
   // the first thing visible — same chevron-rotate pattern used elsewhere.
   recipeToggle: {
     width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '10px 14px', borderRadius: 10, fontSize: rem(14), fontWeight: 700,
+    padding: rem('10px 14px'), borderRadius: 10, fontSize: rem(14), fontWeight: 700,
     color: 'var(--text-2)', background: 'var(--bg)', border: '0.5px solid var(--border)',
-    cursor: 'pointer', fontFamily: 'inherit', marginBottom: 14,
+    cursor: 'pointer', fontFamily: 'inherit', marginBottom: rem(14),
   },
   recipeToggleChevron: {
     color: 'var(--text-3)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -236,61 +236,61 @@ const s = {
   },
   recipeBodyOuter: { overflow: 'hidden', transition: 'max-height 0.25s ease' },
 
-  detailSection: { marginBottom: 18 },
+  detailSection: { marginBottom: rem(18) },
   label: {
-    display: 'block', fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8,
+    display: 'block', fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: rem(8),
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
-  ingredientsRow: { display: 'flex', gap: 16, alignItems: 'flex-start' },
-  ingredientList: { flex: 1, minWidth: 0, margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 },
+  ingredientsRow: { display: 'flex', gap: rem(16), alignItems: 'flex-start' },
+  ingredientList: { flex: 1, minWidth: 0, margin: rem(0), paddingLeft: rem(20), display: 'flex', flexDirection: 'column', gap: rem(6) },
   ingredientItem: { fontSize: rem(15), color: 'var(--text-1)', lineHeight: 1.4 },
   recipeImage: { width: 120, height: 120, borderRadius: 10, objectFit: 'cover', flexShrink: 0 },
 
-  instructionsList: { display: 'flex', flexDirection: 'column', gap: 14 },
-  instructionRow: { display: 'flex', gap: 12, alignItems: 'flex-start' },
+  instructionsList: { display: 'flex', flexDirection: 'column', gap: rem(14) },
+  instructionRow: { display: 'flex', gap: rem(12), alignItems: 'flex-start' },
   instructionNumber: {
     width: 28, height: 28, borderRadius: '50%', background: 'var(--blue)', color: 'white',
     fontSize: rem(14), fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
-  instructionText: { fontSize: rem(15), color: 'var(--text-1)', lineHeight: 1.6, paddingTop: 2 },
+  instructionText: { fontSize: rem(15), color: 'var(--text-1)', lineHeight: 1.6, paddingTop: rem(2) },
 
   notAvailable: { fontSize: rem(15), color: 'var(--text-3)', fontStyle: 'italic' },
 
-  ratingSection: { marginTop: 8 },
+  ratingSection: { marginTop: rem(8) },
   // Only shown when there's a Recipe block above to separate from.
-  ratingSectionDivider: { paddingTop: 16, borderTop: '0.5px solid var(--border)' },
-  rateStarsRow: { display: 'flex', gap: 8, marginBottom: 14, justifyContent: 'center' },
+  ratingSectionDivider: { paddingTop: rem(16), borderTop: '0.5px solid var(--border)' },
+  rateStarsRow: { display: 'flex', gap: rem(8), marginBottom: rem(14), justifyContent: 'center' },
   rateStarIcon: { cursor: 'pointer', display: 'flex', transition: 'transform 0.15s' },
   noteTextarea: {
-    width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-md)',
+    width: '100%', padding: rem('8px 10px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(15), background: 'var(--bg)', resize: 'none', fontFamily: 'inherit', boxSizing: 'border-box',
   },
-  noteHelperText: { fontSize: rem(13), color: 'var(--text-3)', marginTop: 5 },
+  noteHelperText: { fontSize: rem(13), color: 'var(--text-3)', marginTop: rem(5) },
   previousNotesBlock: {
-    marginTop: 14, paddingTop: 12, borderTop: '0.5px solid var(--border)',
+    marginTop: rem(14), paddingTop: rem(12), borderTop: '0.5px solid var(--border)',
   },
   previousNotesHeading: {
     fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
-    letterSpacing: '0.04em', marginBottom: 6, fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+    letterSpacing: '0.04em', marginBottom: rem(6), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   previousNoteItem: {
-    display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 8,
+    display: 'flex', alignItems: 'flex-start', gap: rem(8), marginBottom: rem(8),
     fontSize: rem(13), color: 'var(--text-3)', lineHeight: 1.5,
   },
-  previousNoteAvatar: { marginTop: 1 },
+  previousNoteAvatar: { marginTop: rem(1) },
   previousNoteBody: { flex: 1 },
   previousNoteMeta: { fontWeight: 700, color: 'var(--text-2)' },
   rateSubmitBtn: {
-    width: '100%', marginTop: 12, padding: '9px', borderRadius: 8, border: 'none',
+    width: '100%', marginTop: rem(12), padding: rem('9px'), borderRadius: 8, border: 'none',
     background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 700, cursor: 'pointer',
   },
   // Same "claim" picker used by the Up for Grabs chores — picking a person
   // is the action itself, rather than a separate confirm step.
   ratePickerRow: {
-    display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap',
-    justifyContent: 'center', marginTop: 12,
+    display: 'flex', gap: rem(6), alignItems: 'center', flexWrap: 'wrap',
+    justifyContent: 'center', marginTop: rem(12),
   },
-  ratePickerAvatarBtn: { background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 },
+  ratePickerAvatarBtn: { background: 'none', border: 'none', padding: rem(0), cursor: 'pointer', flexShrink: 0 },
   ratePickerCancel: {
     width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center',
     justifyContent: 'center', color: 'var(--text-3)', background: 'var(--surface)',

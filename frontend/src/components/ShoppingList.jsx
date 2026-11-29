@@ -142,46 +142,46 @@ function groupByMeal(items) {
 }
 
 const s = {
-  wrap: { padding: 20, overflowY: 'auto', height: '100%' },
-  empty: { padding: 20, color: 'var(--text-3)' },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
-  headerLeft: { display: 'flex', alignItems: 'center', gap: 10 },
-  title: { fontSize: rem(21), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
+  wrap: { padding: rem(20), overflowY: 'auto', height: '100%' },
+  empty: { padding: rem(20), color: 'var(--text-3)' },
+  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(8), flexWrap: 'wrap', marginBottom: rem(18) },
+  headerLeft: { display: 'flex', alignItems: 'center', gap: rem(10) },
+  title: { fontSize: rem(21), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)', whiteSpace: 'nowrap' },
   countBadge: {
-    fontSize: rem(13), fontWeight: 700, padding: '3px 9px', borderRadius: 20,
+    fontSize: rem(13), fontWeight: 700, padding: rem('3px 9px'), borderRadius: 20,
     background: 'var(--bg)', border: '0.5px solid var(--border)', color: 'var(--text-2)',
   },
   clearBtn: {
-    padding: '8px 14px', borderRadius: 8, border: '0.5px solid var(--border)',
+    padding: rem('8px 14px'), borderRadius: 8, border: '0.5px solid var(--border)',
     background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer',
   },
-  addRow: { display: 'flex', gap: 8, marginBottom: 18, maxWidth: 640 },
+  addRow: { display: 'flex', gap: rem(8), flexWrap: 'wrap', marginBottom: rem(18), maxWidth: 640 },
   addNameInput: {
-    flex: 1, padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border-md)',
+    flex: '1 1 140px', padding: rem('9px 12px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(15), background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
   },
   addAmountInput: {
-    width: 110, padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border-md)',
+    width: 130, padding: rem('9px 12px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(15), background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
   },
   addBtn: {
-    padding: '9px 16px', borderRadius: 8, border: 'none',
+    padding: rem('9px 16px'), borderRadius: 8, border: 'none',
     background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
-  groups: { display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 640 },
+  groups: { display: 'flex', flexDirection: 'column', gap: rem(16), maxWidth: 640 },
   group: {
-    background: 'var(--surface)', borderRadius: 16, padding: 14,
+    background: 'var(--surface)', borderRadius: 16, padding: rem(14),
     border: '0.5px solid var(--border)', boxShadow: 'var(--shadow-sm)',
   },
   groupTitle: {
     fontSize: rem(14), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
-    letterSpacing: '0.05em', marginBottom: 10, fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+    letterSpacing: '0.05em', marginBottom: rem(10), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
-  itemList: { display: 'flex', flexDirection: 'column', gap: 4 },
+  itemList: { display: 'flex', flexDirection: 'column', gap: rem(4) },
   item: {
-    display: 'flex', alignItems: 'center', gap: 10, padding: '7px 4px',
+    display: 'flex', alignItems: 'center', gap: rem(10), padding: rem('7px 4px'),
     cursor: 'pointer', borderRadius: 6,
   },
   checkbox: { width: 19, height: 19, flexShrink: 0, cursor: 'pointer' },

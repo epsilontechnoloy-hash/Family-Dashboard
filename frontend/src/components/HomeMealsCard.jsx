@@ -92,7 +92,7 @@ const s = {
   },
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '14px 14px 10px', flexShrink: 0,
+    padding: rem('14px 14px 10px'), flexShrink: 0,
   },
   title: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)', cursor: 'pointer' },
   range: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-3)' },
@@ -103,11 +103,11 @@ const s = {
   // between columns, rather than separate rounded day cards with gaps.
   grid: { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', alignItems: 'stretch' },
   col: {
-    borderRight: '1px solid var(--border)', padding: '8px 6px', minWidth: 0, overflow: 'hidden',
+    borderRight: '1px solid var(--border)', padding: rem('8px 6px'), minWidth: 0, overflow: 'hidden',
   },
-  mealContent: { display: 'flex', flexDirection: 'column', gap: 4 },
+  mealContent: { display: 'flex', flexDirection: 'column', gap: rem(4) },
   mealPill: {
-    fontSize: rem(11), padding: '3px 5px', borderRadius: 5, fontWeight: 500, lineHeight: 1.25,
+    fontSize: rem(11), padding: rem('3px 5px'), borderRadius: 5, fontWeight: 500, lineHeight: 1.25,
     cursor: 'pointer',
   },
   mealPillText: { whiteSpace: 'normal', wordBreak: 'break-word' },

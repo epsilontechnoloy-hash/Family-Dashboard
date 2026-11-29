@@ -108,14 +108,14 @@ const s = {
   },
   head: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0,
-    padding: '20px 20px 12px', borderBottom: '0.5px solid var(--border)',
+    padding: rem('20px 20px 12px'), borderBottom: '0.5px solid var(--border)',
   },
   title: { fontSize: rem(17), fontWeight: 700, color: 'var(--text-1)' },
   closeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center' },
 
   searchRow: {
-    display: 'flex', alignItems: 'center', gap: 8, margin: '14px 20px 0',
-    padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border-md)', background: 'var(--bg)',
+    display: 'flex', alignItems: 'center', gap: rem(8), margin: rem('14px 20px 0'),
+    padding: rem('9px 12px'), borderRadius: 10, border: '1px solid var(--border-md)', background: 'var(--bg)',
     flexShrink: 0,
   },
   searchIcon: { color: 'var(--text-3)', flexShrink: 0 },
@@ -125,16 +125,16 @@ const s = {
   },
 
   newMealBtn: {
-    display: 'flex', alignItems: 'center', gap: 6, margin: '10px 20px 0',
-    padding: '9px 12px', borderRadius: 10, border: '1px dashed var(--blue)', background: 'none',
+    display: 'flex', alignItems: 'center', gap: rem(6), margin: rem('10px 20px 0'),
+    padding: rem('9px 12px'), borderRadius: 10, border: '1px dashed var(--blue)', background: 'none',
     color: 'var(--blue)', fontSize: rem(14), fontWeight: 600, cursor: 'pointer', flexShrink: 0,
   },
 
-  list: { flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 12px 16px', display: 'flex', flexDirection: 'column', gap: 4 },
-  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: '12px 8px' },
+  list: { flex: 1, minHeight: 0, overflowY: 'auto', padding: rem('12px 12px 16px'), display: 'flex', flexDirection: 'column', gap: rem(4) },
+  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('12px 8px') },
   row: {
-    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-    padding: '10px 12px', borderRadius: 10, border: 'none', background: 'none',
+    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(10),
+    padding: rem('10px 12px'), borderRadius: 10, border: 'none', background: 'none',
     cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', boxSizing: 'border-box',
   },
   rowThumb: { width: 40, height: 40, borderRadius: 8, objectFit: 'cover', flexShrink: 0 },
@@ -144,7 +144,7 @@ const s = {
   },
   rowMain: { flex: 1, minWidth: 0 },
   rowName: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)' },
-  rowMeta: { display: 'flex', alignItems: 'center', gap: 10, marginTop: 2, fontSize: rem(12), color: 'var(--text-3)' },
-  rowRating: { display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 600, color: 'var(--text-2)' },
+  rowMeta: { display: 'flex', alignItems: 'center', gap: rem(10), marginTop: rem(2), fontSize: rem(12), color: 'var(--text-3)' },
+  rowRating: { display: 'inline-flex', alignItems: 'center', gap: rem(3), fontWeight: 600, color: 'var(--text-2)' },
   rowAddIcon: { color: 'var(--blue)', flexShrink: 0 },
 };
