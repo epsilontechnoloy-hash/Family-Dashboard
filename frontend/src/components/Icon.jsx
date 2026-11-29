@@ -3,6 +3,16 @@
 // `currentColor`, so icons pick up theme tokens automatically. Stroke icons
 // use a shared 2px stroke; a few filled glyphs (star) are handled explicitly.
 
+import { rem } from '../ui/scale';
+
+// Sizes are authored in px (size={16}) and applied as a CSS rem dimension, so
+// every icon in the app follows the root scale alongside the text it sits next
+// to. This is the only place a size is interpreted — callers keep passing the
+// number the design was drawn at.
+function dimension(size) {
+  return typeof size === 'number' ? rem(size) : size;
+}
+
 const STROKE = {
   fill: 'none',
   stroke: 'currentColor',
@@ -88,14 +98,13 @@ export default function Icon({ name, size = 20, strokeWidth, style, ...rest }) {
   if (!inner) return null;
   const stroke = strokeWidth ? { ...STROKE, strokeWidth } : STROKE;
   const fillIcons = { play: true, moon: true, droplet: true, thermometer: true };
+  const dim = dimension(size);
   return (
     <svg
       viewBox="0 0 24 24"
-      width={size}
-      height={size}
       aria-hidden="true"
       focusable="false"
-      style={{ display: 'block', flexShrink: 0, ...style }}
+      style={{ display: 'block', flexShrink: 0, width: dim, height: dim, ...style }}
       {...(fillIcons[name] ? { fill: 'currentColor', stroke: 'none' } : stroke)}
       {...rest}
     >
@@ -106,11 +115,10 @@ export default function Icon({ name, size = 20, strokeWidth, style, ...rest }) {
 
 // Filled/outline star — favorites and ratings need an explicit fill toggle.
 export function StarIcon({ filled = false, size = 20, style, ...rest }) {
+  const dim = dimension(size);
   return (
     <svg
       viewBox="0 0 24 24"
-      width={size}
-      height={size}
       aria-hidden="true"
       focusable="false"
       fill={filled ? 'currentColor' : 'none'}
@@ -118,7 +126,7 @@ export function StarIcon({ filled = false, size = 20, style, ...rest }) {
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
-      style={{ display: 'block', flexShrink: 0, ...style }}
+      style={{ display: 'block', flexShrink: 0, width: dim, height: dim, ...style }}
       {...rest}
     >
       <path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.15 1 5.85L12 17.9 6.75 20.6l1-5.85L3.5 9.7l5.9-.9z" />

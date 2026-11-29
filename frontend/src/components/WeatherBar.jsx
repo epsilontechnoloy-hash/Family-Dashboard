@@ -109,7 +109,7 @@ export default function WeatherBar() {
 
       <div style={{ ...styles.current, ...(isMobile ? styles.currentMobile : {}) }}>
         <div style={styles.iconCol}>
-          <Icon name={w.icon} size={isLarge ? 50 : isMobile ? 34 : 42} style={{ color: w.tint }} />
+          <Icon name={w.icon} size={isMobile ? 34 : 42} style={{ color: w.tint }} />
           <div style={styles.condLabel}>{w.label}</div>
         </div>
         <div style={styles.tempCol}>

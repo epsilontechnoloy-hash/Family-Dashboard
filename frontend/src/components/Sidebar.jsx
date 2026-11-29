@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useScreenSize } from '../hooks/useScreenSize';
 import Icon from './Icon';
 
@@ -18,21 +19,20 @@ export const TABS = [
 // (home, etc.) always shows so the dashboard can't be navigated into a corner.
 export const TOGGLEABLE_TAB_IDS = ['chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'timer'];
 
-// One table instead of a boolean per variation: each tier lists only what
-// differs. `compact` exists for short viewports (landscape phones, short
-// laptop windows) where ten full-height items don't fit; `large`/`xl` are for
-// wall displays, where a laptop-sized rail reads as a speck in the corner.
+// `compact` exists for short viewports (landscape phones, short laptop
+// windows) where ten full-height items don't fit. Everything else in the rail
+// is authored px and scaled by rem, so a wall display gets a bigger rail rather
+// than a bigger icon in the same rail — hence only the width varies by size.
 const DENSITY = {
-  normal:  { width: 84,  icon: 23, itemPad: '7px 0', gap: 4, pill: [48, 38, 14], label: 12 },
-  compact: { width: 84,  icon: 20, itemPad: '3px 0', gap: 2, pill: [40, 32, 12], label: 11 },
-  large:   { width: 96,  icon: 26, itemPad: '9px 0', gap: 5, pill: [54, 44, 16], label: 13.5 },
-  xl:      { width: 108, icon: 29, itemPad: '9px 0', gap: 5, pill: [54, 44, 16], label: 13.5 },
+  normal:  { icon: 23, itemPad: '7px 0', gap: 4, pill: [48, 38, 14], label: 12 },
+  compact: { icon: 20, itemPad: '3px 0', gap: 2, pill: [40, 32, 12], label: 11 },
 };
+const RAIL_WIDTH = { normal: 84, large: 96, xl: 108 };
 
 function TabButton({ t, active, hideLabel, tier, onClick }) {
   return (
     <button
-      style={{ ...s.item, padding: tier.itemPad, gap: tier.gap }}
+      style={{ ...s.item, padding: rem(tier.itemPad), gap: rem(tier.gap) }}
       onClick={onClick}
       aria-label={t.label}
       aria-current={active ? 'page' : undefined}
@@ -40,9 +40,9 @@ function TabButton({ t, active, hideLabel, tier, onClick }) {
     >
       <div style={{
         ...s.pill,
-        width: tier.pill[0],
-        height: tier.pill[1],
-        borderRadius: tier.pill[2],
+        width: rem(tier.pill[0]),
+        height: rem(tier.pill[1]),
+        borderRadius: rem(tier.pill[2]),
         ...(active ? s.pillActive : {}),
       }}>
         <Icon
@@ -53,7 +53,7 @@ function TabButton({ t, active, hideLabel, tier, onClick }) {
         />
       </div>
       {!hideLabel && (
-        <span style={{ ...s.label, fontSize: tier.label, ...(active ? s.labelActive : {}) }}>{t.label}</span>
+        <span style={{ ...s.label, fontSize: rem(tier.label), ...(active ? s.labelActive : {}) }}>{t.label}</span>
       )}
     </button>
   );
@@ -63,7 +63,8 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
   const { isMobile, isShort, isLarge, isXl } = useScreenSize();
   // Short viewports win over wide ones: fitting all ten items on screen
   // matters more than matching a TV's proportions.
-  const tier = isShort ? DENSITY.compact : isXl ? DENSITY.xl : isLarge ? DENSITY.large : DENSITY.normal;
+  const tier = isShort ? DENSITY.compact : DENSITY.normal;
+  const railWidth = isMobile ? 66 : isXl ? RAIL_WIDTH.xl : isLarge ? RAIL_WIDTH.large : RAIL_WIDTH.normal;
   const withLabel = t => navLabels[t.id] ? { ...t, label: navLabels[t.id] } : t;
   const mainTabs = TABS
     .filter(t => t.id !== 'edit' && !(TOGGLEABLE_TAB_IDS.includes(t.id) && hiddenNavItems.includes(t.id)))
@@ -71,7 +72,7 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
   const manageTab = withLabel(TABS.find(t => t.id === 'edit'));
 
   return (
-    <nav style={{ ...s.wrap, ...(isShort ? s.wrapShort : {}), width: isMobile ? 66 : tier.width }} aria-label="Primary">
+    <nav style={{ ...s.wrap, ...(isShort ? s.wrapShort : {}), width: railWidth }} aria-label="Primary">
       {mainTabs.map(t => (
         <TabButton
           key={t.id}
@@ -102,9 +103,9 @@ const s = {
     display: 'flex', flexDirection: 'column', alignItems: 'center',
     flexShrink: 0, height: '100%',
     background: 'linear-gradient(var(--sidebar-top), var(--sidebar-bottom))',
-    padding: '14px 0', gap: 2, overflowY: 'auto',
+    padding: rem('14px 0'), gap: 2, overflowY: 'auto',
   },
-  wrapShort: { padding: '8px 0', gap: 0 },
+  wrapShort: { padding: rem('8px 0'), gap: 0 },
   item: {
     display: 'flex', flexDirection: 'column', alignItems: 'center',
     justifyContent: 'center', width: '100%',
@@ -114,7 +115,7 @@ const s = {
   // Pushes Manage down to the bottom of the sidebar regardless of how many
   // toggleable items are shown/hidden above it.
   spacer: { flex: 1, minHeight: 8 },
-  divider: { width: 28, height: 1, background: 'rgba(255,255,255,0.16)', marginBottom: 8, flexShrink: 0 },
+  divider: { width: rem(28), height: 1, background: 'rgba(255,255,255,0.16)', marginBottom: rem(8), flexShrink: 0 },
   pill: {
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     background: 'transparent',
