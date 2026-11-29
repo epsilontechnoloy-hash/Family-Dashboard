@@ -2849,7 +2849,7 @@ function AccountCalendarsPicker({ accountId, isMobile }) {
               type="checkbox"
               checked={cal.enabled}
               onChange={e => updateCal(cal.id, { enabled: e.target.checked })}
-              style={{ ...s.toggleCheckbox, marginLeft: rem(0) }}
+              style={{ ...s.toggleCheckbox, marginLeft: 0 }}
             />
             <input
               type="color"
@@ -3260,7 +3260,7 @@ const s = {
   subNavFadeRight: { right: 0, background: 'linear-gradient(to left, var(--bg), transparent)' },
   subNavArrow: {
     position: 'absolute', top: 4, width: 24, height: 24, borderRadius: '50%',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: rem(0),
+    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0,
     background: 'var(--surface)', border: '0.5px solid var(--border)',
     color: 'var(--text-2)', cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
   },
@@ -3497,7 +3497,7 @@ const s = {
     fontSize: rem(14), padding: rem('3px 6px'), borderRadius: 16, border: 'none',
     background: 'transparent', color: 'var(--text-1)', minWidth: 120,
   },
-  removeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', padding: rem(0), display: 'inline-flex', alignItems: 'center' },
+  removeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', padding: 0, display: 'inline-flex', alignItems: 'center' },
 
   overlay: {
     position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',

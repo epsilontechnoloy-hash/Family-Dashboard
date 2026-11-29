@@ -662,7 +662,7 @@ const s = {
   },
 
   addActivityBtn: {
-    margin: rem(10), marginTop: rem(0), padding: rem('8px'), borderRadius: 9,
+    margin: rem(10), marginTop: 0, padding: rem('8px'), borderRadius: 9,
     background: 'var(--surface2)', color: 'var(--text-2)', fontSize: rem(13), fontWeight: 600,
     border: '1px dashed var(--border-md)', flexShrink: 0,
   },

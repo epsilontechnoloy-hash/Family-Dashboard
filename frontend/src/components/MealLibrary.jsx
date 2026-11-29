@@ -324,7 +324,7 @@ const s = {
   metaRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(10), marginTop: rem(4), flexWrap: 'wrap' },
   lastPlanned: { fontSize: rem(13), color: 'var(--text-3)' },
   viewRecipeLink: {
-    border: 'none', background: 'none', cursor: 'pointer', padding: rem(0),
+    border: 'none', background: 'none', cursor: 'pointer', padding: 0,
     fontSize: rem(13), fontWeight: 600, color: 'var(--blue)',
     display: 'inline-flex', alignItems: 'center', gap: rem(5),
   },

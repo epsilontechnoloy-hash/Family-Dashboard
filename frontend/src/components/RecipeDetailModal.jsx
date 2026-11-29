@@ -242,7 +242,7 @@ const s = {
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   ingredientsRow: { display: 'flex', gap: rem(16), alignItems: 'flex-start' },
-  ingredientList: { flex: 1, minWidth: 0, margin: rem(0), paddingLeft: rem(20), display: 'flex', flexDirection: 'column', gap: rem(6) },
+  ingredientList: { flex: 1, minWidth: 0, margin: 0, paddingLeft: rem(20), display: 'flex', flexDirection: 'column', gap: rem(6) },
   ingredientItem: { fontSize: rem(15), color: 'var(--text-1)', lineHeight: 1.4 },
   recipeImage: { width: 120, height: 120, borderRadius: 10, objectFit: 'cover', flexShrink: 0 },
 
@@ -290,7 +290,7 @@ const s = {
     display: 'flex', gap: rem(6), alignItems: 'center', flexWrap: 'wrap',
     justifyContent: 'center', marginTop: rem(12),
   },
-  ratePickerAvatarBtn: { background: 'none', border: 'none', padding: rem(0), cursor: 'pointer', flexShrink: 0 },
+  ratePickerAvatarBtn: { background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 },
   ratePickerCancel: {
     width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center',
     justifyContent: 'center', color: 'var(--text-3)', background: 'var(--surface)',

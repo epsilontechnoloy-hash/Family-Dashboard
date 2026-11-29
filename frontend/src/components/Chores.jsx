@@ -573,7 +573,7 @@ const s = {
   compactDone: { fontSize: rem(14), color: 'var(--text-3)' },
   compactMore: { fontSize: rem(13), color: 'var(--text-3)', marginTop: rem(2) },
   compactPickerRow: { display: 'flex', gap: rem(5), alignItems: 'center', flexWrap: 'wrap', padding: rem('3px 0') },
-  compactPickerAvatarBtn: { background: 'none', border: 'none', padding: rem(0), cursor: 'pointer', flexShrink: 0 },
+  compactPickerAvatarBtn: { background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 },
   compactPickerCancel: {
     width: 20, height: 20, borderRadius: '50%', display: 'flex', alignItems: 'center',
     justifyContent: 'center', fontSize: rem(11), color: 'var(--text-3)', background: 'var(--surface)',
@@ -672,7 +672,7 @@ const s = {
     background: 'var(--blue)', color: 'white', fontSize: rem(13), fontWeight: 600,
   },
   pickerRow: { display: 'flex', gap: rem(5), alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' },
-  pickerAvatarBtn: { background: 'none', border: 'none', padding: rem(0), cursor: 'pointer', flexShrink: 0 },
+  pickerAvatarBtn: { background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 },
   pickerCancel: {
     width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center',
     justifyContent: 'center', fontSize: rem(12), color: 'var(--text-3)', background: 'var(--surface)',

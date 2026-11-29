@@ -386,7 +386,7 @@ const s = {
   backBtn: {
     display: 'flex', alignItems: 'center', gap: rem(4),
     border: 'none', background: 'transparent', color: 'var(--blue)', fontSize: rem(14),
-    cursor: 'pointer', padding: rem(0), marginBottom: rem(16), fontFamily: 'inherit', fontWeight: 600,
+    cursor: 'pointer', padding: 0, marginBottom: rem(16), fontFamily: 'inherit', fontWeight: 600,
   },
   fieldsGrid: { display: 'flex', flexDirection: 'column', gap: rem(12), marginBottom: rem(16) },
   fieldLabel: { display: 'flex', flexDirection: 'column', gap: rem(5), fontSize: rem(13), fontWeight: 600, color: 'var(--text-2)' },

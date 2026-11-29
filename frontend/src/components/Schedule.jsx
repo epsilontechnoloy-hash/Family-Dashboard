@@ -160,7 +160,7 @@ export default function Schedule() {
 const s = {
   wrap: { padding: rem('16px 12px'), overflowY: 'auto', height: '100%' },
   label: { fontSize: rem(13), fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: rem(14), fontFamily: 'var(--font-heading)', fontStyle: 'italic' },
-  list: { display: 'flex', flexDirection: 'column', gap: rem(0) },
+  list: { display: 'flex', flexDirection: 'column', gap: 0 },
   slotWrapper: { display: 'flex', flexDirection: 'column' },
   slot: { display: 'flex', alignItems: 'flex-start', gap: rem(6), paddingBottom: rem(12), transition: 'opacity 0.15s' },
   handle: {

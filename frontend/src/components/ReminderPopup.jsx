@@ -50,6 +50,6 @@ const styles = {
   message: { flex: 1, fontSize: rem(14), color: 'var(--text-1)', fontWeight: 500, lineHeight: 1.4, display: 'flex', gap: rem(6), alignItems: 'flex-start' },
   dismissBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer',
-    color: 'var(--text-3)', padding: rem(0), flexShrink: 0, display: 'flex', alignItems: 'center',
+    color: 'var(--text-3)', padding: 0, flexShrink: 0, display: 'flex', alignItems: 'center',
   },
 };

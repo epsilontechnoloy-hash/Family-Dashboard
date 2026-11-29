@@ -22,9 +22,3 @@ export function toDesignPx(realPx) {
   return (realPx * BASE_PX) / root;
 }
 
-// Design px -> real px at the current root, for layout math that mixes measured
-// sizes with authored ones (a calendar row is measured; its event bars are not).
-export function scalePx(designPx) {
-  const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || BASE_PX;
-  return (designPx * root) / BASE_PX;
-}

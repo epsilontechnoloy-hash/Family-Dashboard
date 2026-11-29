@@ -222,7 +222,7 @@ const s = {
   slider: { flex: 1 },
   changeBtn: {
     fontSize: rem(13), fontWeight: 600, color: 'var(--blue)', background: 'transparent',
-    border: 'none', cursor: 'pointer', padding: rem(0),
+    border: 'none', cursor: 'pointer', padding: 0,
   },
   error: { color: '#dc2626', fontSize: rem(14) },
   footer: {
