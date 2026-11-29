@@ -65,6 +65,7 @@ export default function Homeschool() {
   const [addingDate, setAddingDate] = useState(null); // date key or null
   const [form, setForm] = useState({ title: '', url: '', type: 'anytime', time: '' });
   const [expandedWeeks, setExpandedWeeks] = useState({ this: true, next: false, after: false });
+  const [showTemplate, setShowTemplate] = useState(false);
   const titleRef = useRef(null);
   const { isMobile } = useScreenSize();
 
@@ -177,6 +178,23 @@ export default function Homeschool() {
     }
   }
 
+  // ── Weekly templates ────────────────────────────────────────────────────────
+  function handleTemplatesChanged(templates) {
+    setData(prev => ({ ...prev, templates: templates || {} }));
+  }
+
+  // Applying returns the touched week (plus the days it left alone), so merging
+  // keeps the grid correct without a refetch — for one child or several.
+  function handleSchedulesApplied(byPerson) {
+    setData(prev => {
+      const schedules = { ...prev.schedules };
+      for (const [personId, dates] of Object.entries(byPerson || {})) {
+        schedules[personId] = { ...(schedules[personId] || {}), ...dates };
+      }
+      return { ...prev, schedules };
+    });
+  }
+
   if (!data) return <div style={s.empty}>Loading homeschool…</div>;
   if (people.length === 0) return <div style={s.empty}>No people yet — add someone in the Edit tab</div>;
 
@@ -186,6 +204,14 @@ export default function Homeschool() {
     <div style={s.wrap}>
       <div style={s.header}>
         <div style={s.title}><Icon name="graduation-cap" size={24} /> Homeschool</div>
+        <button
+          className="hs-no-print"
+          style={s.templateBtn}
+          onClick={() => setShowTemplate(true)}
+          title={`Set up ${selectedPerson.name}'s typical week`}
+        >
+          <Icon name="clipboard-list" size={16} /> Typical week
+        </button>
       </div>
 
       <div className="hs-no-print" style={s.tabs}>
@@ -246,6 +272,19 @@ export default function Homeschool() {
           onCancel={() => setAddingDate(null)}
           onSubmit={() => submitActivity(addingDate)}
           onInsertEmoji={insertEmoji}
+        />
+      )}
+
+      {showTemplate && (
+        <TemplateModal
+          person={selectedPerson}
+          people={people}
+          templates={data.templates || {}}
+          weeks={weeks}
+          isMobile={isMobile}
+          onClose={() => setShowTemplate(false)}
+          onTemplatesChanged={handleTemplatesChanged}
+          onSchedulesApplied={handleSchedulesApplied}
         />
       )}
     </div>
@@ -490,8 +529,306 @@ function AddActivityModal({ dateKey, form, setForm, titleRef, recentActivities, 
   );
 }
 
+// The typical-week editor. Kept in a modal so the grid itself stays a plain
+// view of the scheduled week; every write here is an explicit button press.
+function sumCounts(counts) {
+  return Object.values(counts || {}).reduce((total, n) => total + (n || 0), 0);
+}
+
+function plural(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+const TEMPLATE_TARGETS = [
+  { key: 'this', label: 'This week' },
+  { key: 'next', label: 'Next week' },
+  { key: 'after', label: 'Week after' },
+];
+
+function TemplateModal({ person, people, templates, weeks, isMobile, onClose, onTemplatesChanged, onSchedulesApplied }) {
+  const mine = templates[person.id] || {};
+  const multiChild = people.length > 1;
+  const [scope, setScope] = useState(multiChild ? 'all' : 'one');
+  const [targetKey, setTargetKey] = useState('next');
+  const [mode, setMode] = useState('fill-empty');
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    function onKeyDown(e) { if (e.key === 'Escape') onClose(); }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const target = weeks.find(w => w.key === targetKey) || weeks[1] || weeks[0];
+  const savedDays = DAYS.filter(d => Array.isArray(mine[d.key]));
+  const filledDays = savedDays.filter(d => mine[d.key].length > 0);
+  const totalInTemplate = filledDays.reduce((n, d) => n + mine[d.key].length, 0);
+  const hasTemplate = totalInTemplate > 0;
+  // Apply-all is usable as soon as *any* child has a template — otherwise the
+  // button would look broken when the child you happen to be viewing is the
+  // one still to be set up.
+  const anyChildTemplate = Object.values(templates).some(
+    days => days && DAYS.some(d => Array.isArray(days[d.key]) && days[d.key].length > 0)
+  );
+  const canApply = scope === 'all' && multiChild ? anyChildTemplate : hasTemplate;
+
+  async function run(key, fn) {
+    setBusy(key);
+    setError('');
+    setNotice('');
+    try {
+      await fn();
+    } catch (err) {
+      setError(err.message || 'Something went wrong.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function saveDay(day) {
+    run(`day-${day.key}`, async () => {
+      const dateKey = toDateStr(addDays(weeks[0].start, day.offset));
+      const res = await api.saveHomeschoolTemplateDay(person.id, dateKey);
+      onTemplatesChanged(res.templates);
+      setNotice(`${day.name} saved to ${person.name}'s typical week — ${plural(res.count, 'activity', 'activities')}.`);
+    });
+  }
+
+  function clearDay(day) {
+    run(`clear-${day.key}`, async () => {
+      const res = await api.clearHomeschoolTemplateDay(person.id, day.key);
+      onTemplatesChanged(res.templates);
+      setNotice(`${day.name} cleared from the typical week.`);
+    });
+  }
+
+  function saveWeek() {
+    run('week', async () => {
+      const res = await api.saveHomeschoolTemplateWeek(person.id, toDateStr(weeks[0].start));
+      onTemplatesChanged(res.templates);
+      setNotice(`${person.name}'s typical week was rebuilt from this week.`);
+    });
+  }
+
+  function apply() {
+    run('apply', async () => {
+      const weekStart = toDateStr(target.start);
+      if (scope === 'all' && multiChild) {
+        const res = await api.applyHomeschoolTemplateAll(weekStart, mode);
+        onSchedulesApplied(res.schedules);
+        const applied = Object.values(res.results).reduce((n, r) => n + sumCounts(r.applied), 0);
+        const skipped = Object.values(res.results).reduce((n, r) => n + sumCounts(r.skipped), 0);
+        const kids = Object.keys(res.results).length;
+        setNotice(
+          `${plural(applied, 'activity', 'activities')} added across ${plural(kids, 'child', 'children')}` +
+          (skipped ? `; ${plural(skipped, 'activity was', 'activities were')} already planned and left alone.` : '.')
+        );
+      } else {
+        const res = await api.applyHomeschoolTemplate(person.id, weekStart, mode);
+        onSchedulesApplied({ [person.id]: res.schedules });
+        const applied = sumCounts(res.applied);
+        const skipped = sumCounts(res.skipped);
+        setNotice(
+          `${plural(applied, 'activity', 'activities')} added to ${target.label.toLowerCase()}` +
+          (skipped ? `; ${plural(skipped, 'activity was', 'activities were')} already planned and left alone.` : '.')
+        );
+      }
+    });
+  }
+
+  return (
+    <div className="hs-no-print" style={s.modalOverlay} onClick={onClose}>
+      <div
+        style={{ ...s.modalCard, maxWidth: 560 }}
+        onClick={e => e.stopPropagation()}
+        role="dialog"
+        aria-label={`${person.name}'s typical week`}
+      >
+        <div style={s.modalHeader}>
+          <div style={s.modalTitle}>
+            Typical week
+            <span style={s.modalSubtitle}>Save a real week once, then apply it to the weeks ahead</span>
+          </div>
+          <button style={s.modalCloseBtn} onClick={onClose} aria-label="Close">
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+
+        {error && <div style={s.templateError}>{error}</div>}
+
+        <div style={s.templateList}>
+          {DAYS.map(day => {
+            const items = Array.isArray(mine[day.key]) ? mine[day.key] : null;
+            return (
+              <div key={day.key} style={s.templateRow}>
+                <div style={s.templateRowHead}>
+                  <span style={{ ...s.templateDay, color: day.color }}>{day.name}</span>
+                  <span style={s.templateCount}>
+                    {items && items.length > 0 ? plural(items.length, 'activity', 'activities') : 'No template'}
+                  </span>
+                </div>
+                {items && items.length > 0 && (
+                  <div style={s.templateChipRow}>
+                    {items.map((item, i) => (
+                      <span key={`${item.title}-${i}`} style={s.templateChip}>{item.title}</span>
+                    ))}
+                  </div>
+                )}
+                <div style={s.templateActions}>
+                  <button style={s.templateBtnSmall} onClick={() => saveDay(day)} disabled={!!busy}>
+                    {busy === `day-${day.key}` ? 'Saving…' : 'Save from this week'}
+                  </button>
+                  {items && items.length > 0 && (
+                    <button style={s.templateBtnGhost} onClick={() => clearDay(day)} disabled={!!busy}>
+                      {busy === `clear-${day.key}` ? 'Clearing…' : 'Clear'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div style={s.templateFooterRow}>
+          <span style={s.templateHint}>
+            {hasTemplate
+              ? `${plural(totalInTemplate, 'activity', 'activities')} across ${plural(filledDays.length, 'day', 'days')}.`
+              : 'Nothing saved yet — seed a day above, or save the whole week.'}
+          </span>
+          <button style={s.templateBtnSmall} onClick={saveWeek} disabled={!!busy}>
+            {busy === 'week' ? 'Saving…' : 'Save whole week'}
+          </button>
+        </div>
+
+        <div style={s.templateDivider} />
+
+        <div style={s.templateSection}>
+          <div style={s.templateLabel}>Apply to</div>
+          <div style={s.modeRow}>
+            {TEMPLATE_TARGETS.map(t => (
+              <button
+                key={t.key}
+                style={{ ...s.modeOption, ...(targetKey === t.key ? s.modeOptionActive : {}) }}
+                onClick={() => setTargetKey(t.key)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {multiChild && (
+            <div style={{ ...s.modeRow, marginTop: 5 }}>
+              <button
+                style={{ ...s.modeOption, ...(scope === 'one' ? s.modeOptionActive : {}) }}
+                onClick={() => setScope('one')}
+              >
+                {person.name} only
+              </button>
+              <button
+                style={{ ...s.modeOption, ...(scope === 'all' ? s.modeOptionActive : {}) }}
+                onClick={() => setScope('all')}
+              >
+                All children
+              </button>
+            </div>
+          )}
+          {multiChild && scope === 'all' && (
+            <div style={s.templateHint}>Applies to every child who has a typical week saved.</div>
+          )}
+        </div>
+
+        <div style={s.templateSection}>
+          <div style={s.templateLabel}>How</div>
+          <div style={s.modeRow}>
+            <button
+              style={{ ...s.modeOption, ...(mode === 'fill-empty' ? s.modeOptionActive : {}) }}
+              onClick={() => setMode('fill-empty')}
+            >
+              Only fill empty days
+            </button>
+            <button
+              style={{ ...s.modeOption, ...(mode === 'replace' ? s.modeOptionDanger : {}) }}
+              onClick={() => setMode('replace')}
+            >
+              Replace the day's activities
+            </button>
+          </div>
+          {mode === 'replace' && (
+            <div style={s.templateWarn}>
+              Replaces what's already planned on those days and clears the checkmarks.
+            </div>
+          )}
+        </div>
+
+        {notice && <div style={s.templateNotice}>{notice}</div>}
+
+        <div style={s.formActions}>
+          <button style={s.cancelBtn} onClick={onClose}>Done</button>
+          <button
+            style={{ ...s.saveBtn, ...(mode === 'replace' ? s.saveBtnDanger : {}), ...(canApply && !busy ? {} : s.saveBtnDisabled) }}
+            onClick={apply}
+            disabled={!canApply || !!busy}
+            title={canApply ? undefined : 'Save a typical week first'}
+          >
+            {busy === 'apply' ? 'Applying…' : mode === 'replace' ? 'Replace & apply' : 'Apply'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const s = {
   wrap: { display: 'flex', flexDirection: 'column', height: '100%', gap: 10 },
+  templateBtn: {
+    display: 'flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 10,
+    fontSize: 13, fontWeight: 600, color: 'var(--text-1)', background: 'var(--surface2)',
+    border: '1px solid var(--border)', flexShrink: 0,
+  },
+  templateList: { display: 'flex', flexDirection: 'column', gap: 6 },
+  templateRow: {
+    display: 'flex', flexDirection: 'column', gap: 6, padding: '9px 11px',
+    background: 'var(--surface2)', borderRadius: 10, border: '0.5px solid var(--border)',
+  },
+  templateRowHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  templateDay: { fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-heading)' },
+  templateCount: { fontSize: 11, fontWeight: 600, color: 'var(--text-3)' },
+  templateChipRow: { display: 'flex', flexWrap: 'wrap', gap: 4 },
+  templateChip: {
+    fontSize: 11, fontWeight: 600, color: 'var(--text-2)', background: 'var(--surface)',
+    border: '0.5px solid var(--border)', borderRadius: 12, padding: '2px 8px',
+    maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+  },
+  templateActions: { display: 'flex', gap: 6, flexWrap: 'wrap' },
+  templateBtnSmall: {
+    padding: '4px 10px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+    color: 'var(--text-1)', background: 'var(--surface)', border: '1px solid var(--border-md)',
+  },
+  templateBtnGhost: {
+    padding: '4px 10px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+    color: 'var(--text-3)', background: 'transparent', border: '1px solid var(--border)',
+  },
+  templateFooterRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+  templateHint: { fontSize: 11, color: 'var(--text-3)', flex: 1, minWidth: 120 },
+  templateDivider: { height: 1, background: 'var(--border)', margin: '2px 0' },
+  templateSection: { display: 'flex', flexDirection: 'column', gap: 5 },
+  templateLabel: {
+    fontSize: 11, fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.08em',
+    textTransform: 'uppercase', fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+  },
+  modeRow: { display: 'flex', gap: 5, flexWrap: 'wrap' },
+  modeOption: {
+    padding: '5px 10px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+    color: 'var(--text-2)', background: 'var(--surface2)', border: '1px solid var(--border)',
+  },
+  modeOptionActive: { background: 'var(--accent-blue)', color: 'white', borderColor: 'var(--accent-blue)' },
+  modeOptionDanger: { background: 'var(--red)', color: 'white', borderColor: 'var(--red)' },
+  templateWarn: { fontSize: 11, fontWeight: 600, color: 'var(--red)' },
+  templateNotice: { fontSize: 12, fontWeight: 600, color: 'var(--green)' },
+  templateError: { fontSize: 12, fontWeight: 600, color: 'var(--red)' },
+  saveBtnDanger: { background: 'var(--red)' },
+  saveBtnDisabled: { opacity: 0.5, cursor: 'not-allowed' },
   empty: { padding: 20, color: 'var(--text-3)', fontSize: 15 },
 
   header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 },
