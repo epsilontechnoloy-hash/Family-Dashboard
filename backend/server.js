@@ -55,7 +55,7 @@ const DEFAULT_DAY_THEMES = {
   Fri: 'Faithful Friday',
 };
 function homeschoolDefault() {
-  return { dayThemes: { ...DEFAULT_DAY_THEMES }, schedules: {}, recentActivities: [] };
+  return { dayThemes: { ...DEFAULT_DAY_THEMES }, schedules: {}, templates: {}, recentActivities: [] };
 }
 
 // ── Google OAuth ────────────────────────────────────────────────────────────
@@ -2704,6 +2704,14 @@ function readHomeschool() {
   data.dayThemes = { ...DEFAULT_DAY_THEMES, ...(data.dayThemes || {}) };
   data.schedules = data.schedules || {};
   data.recentActivities = data.recentActivities || [];
+  // Templates are per person, per weekday. Filter to Mon–Fri so a stray key in
+  // an old file can never become a Saturday column of activities.
+  data.templates = data.templates || {};
+  for (const [personId, days] of Object.entries(data.templates)) {
+    data.templates[personId] = Object.fromEntries(
+      HOMESCHOOL_DAYS.filter(d => Array.isArray(days && days[d])).map(d => [d, days[d]])
+    );
+  }
   return data;
 }
 
@@ -2731,7 +2739,7 @@ app.get('/api/homeschool', (req, res) => {
     }
   }
 
-  res.json({ dayThemes: data.dayThemes, schedules, recentActivities: data.recentActivities });
+  res.json({ dayThemes: data.dayThemes, schedules, templates: data.templates, recentActivities: data.recentActivities });
 });
 
 app.post('/api/homeschool/theme', (req, res) => {
