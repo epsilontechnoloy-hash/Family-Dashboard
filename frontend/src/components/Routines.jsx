@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import Icon from './Icon';
@@ -246,11 +247,11 @@ export default function Routines() {
 
 const s = {
   wrap: { padding: '14px 12px', overflowY: 'auto', height: '100%', display: 'flex', flexDirection: 'column', gap: 16 },
-  empty: { padding: 20, color: 'var(--text-3)', fontSize: 15 },
+  empty: { padding: 20, color: 'var(--text-3)', fontSize: rem(15) },
 
   section: { display: 'flex', flexDirection: 'column', gap: 8 },
   sectionLabel: {
-    fontSize: 13, fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.1em',
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.1em',
     textTransform: 'uppercase', fontFamily: 'var(--font-heading)', fontStyle: 'italic',
     display: 'flex', alignItems: 'center', gap: 7,
   },
@@ -271,7 +272,7 @@ const s = {
     display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', cursor: 'pointer',
   },
   bubbleTitle: {
-    flex: 1, fontSize: 15, fontWeight: 700, color: 'var(--text-1)', minWidth: 0,
+    flex: 1, fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', minWidth: 0,
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
   // --green-bg/--red-bg are fixed light colors regardless of theme, so
@@ -283,12 +284,12 @@ const s = {
   avatarStack: { display: 'flex', alignItems: 'center', flexShrink: 0 },
   avatarCircle: {
     width: 25, height: 25, borderRadius: '50%', display: 'flex', alignItems: 'center',
-    justifyContent: 'center', fontWeight: 700, fontSize: 12, color: 'white',
+    justifyContent: 'center', fontWeight: 700, fontSize: rem(12), color: 'white',
     border: '1.5px solid var(--bg)', flexShrink: 0,
   },
   familyAvatar: {
     width: 25, height: 25, borderRadius: '50%', display: 'flex', alignItems: 'center',
-    justifyContent: 'center', fontSize: 14, background: 'var(--surface2)', flexShrink: 0,
+    justifyContent: 'center', fontSize: rem(14), background: 'var(--surface2)', flexShrink: 0,
   },
 
   progressWrap: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
@@ -296,7 +297,7 @@ const s = {
     width: 44, height: 6, borderRadius: 99, background: 'var(--border-md)', overflow: 'hidden',
   },
   progressFill: { height: '100%', borderRadius: 99, transition: 'width 0.2s ease' },
-  progressLabel: { fontSize: 13, fontWeight: 700, color: 'var(--text-3)', minWidth: 26, textAlign: 'right' },
+  progressLabel: { fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', minWidth: 26, textAlign: 'right' },
 
   chevron: {
     color: 'var(--text-3)', flexShrink: 0, transition: 'transform 0.2s ease',
@@ -310,7 +311,7 @@ const s = {
   },
   stepCircle: {
     width: 24, height: 24, borderRadius: '50%', border: '2px solid var(--border-md)', flexShrink: 0,
-    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: rem(14), fontWeight: 700,
     color: 'white', transition: 'background 0.15s, border-color 0.15s',
   },
   // Both override the full `border` shorthand (not just borderColor) —
@@ -324,8 +325,8 @@ const s = {
   // nearly invisible against the light-pink overdue bubble, so unchecked
   // items there get a bold, clearly-visible red ring instead.
   stepCircleOverdue: { border: '2px solid var(--red)' },
-  stepName: { fontSize: 15, color: 'var(--text-1)', flex: 1 },
+  stepName: { fontSize: rem(15), color: 'var(--text-1)', flex: 1 },
   stepNameDone: { color: 'var(--text-3)', textDecoration: 'line-through' },
   stepNameOverdue: { color: 'var(--red-text)' },
-  noSteps: { fontSize: 14, color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 4px' },
+  noSteps: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 4px' },
 };

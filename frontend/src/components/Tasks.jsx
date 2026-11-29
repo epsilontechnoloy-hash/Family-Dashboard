@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import Icon from './Icon';
@@ -153,11 +154,11 @@ const s = {
   addListRow: { display: 'flex', gap: 8 },
   addListInput: {
     flex: 1, padding: '10px 12px', borderRadius: 10, border: '0.5px solid var(--border-md)',
-    background: 'var(--surface)', fontSize: 15,
+    background: 'var(--surface)', fontSize: rem(15),
   },
   addListBtn: {
     padding: '10px 16px', borderRadius: 10, background: 'var(--blue)', color: 'white',
-    fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap',
+    fontSize: rem(15), fontWeight: 600, whiteSpace: 'nowrap',
   },
   lists: { display: 'flex', flexDirection: 'column', gap: 14 },
   list: {
@@ -165,8 +166,8 @@ const s = {
     boxShadow: 'var(--shadow-sm)', border: '0.5px solid var(--border)',
   },
   listHead: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 },
-  listTitle: { fontSize: 17, fontWeight: 700, flex: 1 },
-  listCount: { fontSize: 14, color: 'var(--text-3)', fontWeight: 600 },
+  listTitle: { fontSize: rem(17), fontWeight: 700, flex: 1 },
+  listCount: { fontSize: rem(14), color: 'var(--text-3)', fontWeight: 600 },
   deleteListBtn: { color: 'var(--text-3)', padding: 4, display: 'flex', alignItems: 'center' },
   taskList: { display: 'flex', flexDirection: 'column', gap: 6 },
   taskRow: {
@@ -174,28 +175,28 @@ const s = {
     borderRadius: 8, background: 'var(--bg)',
   },
   taskLabel: { display: 'flex', alignItems: 'center', gap: 8, flex: 1, cursor: 'pointer' },
-  taskText: { fontSize: 15, color: 'var(--text-1)' },
+  taskText: { fontSize: rem(15), color: 'var(--text-1)' },
   taskDone: { textDecoration: 'line-through', color: 'var(--text-3)' },
   deleteTaskBtn: { color: 'var(--text-3)', padding: 4, display: 'flex', alignItems: 'center' },
   addTaskRow: { display: 'flex', gap: 6, marginTop: 10 },
   addTaskInput: {
     flex: 1, padding: '7px 10px', borderRadius: 8, border: '0.5px solid var(--border-md)',
-    background: 'var(--bg)', fontSize: 14,
+    background: 'var(--bg)', fontSize: rem(14),
   },
   addTaskBtn: {
     width: 30, borderRadius: 8, background: 'var(--bg)', border: '0.5px solid var(--border-md)',
-    fontSize: 17, fontWeight: 600, color: 'var(--text-2)',
+    fontSize: rem(17), fontWeight: 600, color: 'var(--text-2)',
   },
 
   compactWrap: { display: 'flex', flexDirection: 'column', gap: 10, padding: 14, overflowY: 'auto', height: '100%' },
   compactList: { background: 'var(--bg)', borderRadius: 10, padding: '10px 12px' },
-  compactTitle: { fontSize: 14, fontWeight: 700, marginBottom: 6 },
-  compactCount: { fontSize: 12, fontWeight: 600, opacity: 0.7 },
+  compactTitle: { fontSize: rem(14), fontWeight: 700, marginBottom: 6 },
+  compactCount: { fontSize: rem(12), fontWeight: 600, opacity: 0.7 },
   compactItem: {
-    fontSize: 14, color: 'var(--text-1)', padding: '3px 0', display: 'flex',
+    fontSize: rem(14), color: 'var(--text-1)', padding: '3px 0', display: 'flex',
     alignItems: 'center', gap: 6, cursor: 'pointer',
   },
   compactDot: { width: 5, height: 5, borderRadius: '50%', background: 'var(--text-3)', flexShrink: 0 },
-  compactDone: { fontSize: 14, color: 'var(--text-3)' },
-  compactMore: { fontSize: 13, color: 'var(--text-3)', marginTop: 2 },
+  compactDone: { fontSize: rem(14), color: 'var(--text-3)' },
+  compactMore: { fontSize: rem(13), color: 'var(--text-3)', marginTop: 2 },
 };

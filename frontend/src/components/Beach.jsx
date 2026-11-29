@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -86,18 +87,18 @@ const s = {
     padding: 16, boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: 12,
   },
   cardHead: { display: 'flex', alignItems: 'center', gap: 8 },
-  name: { fontSize: 16, fontWeight: 600, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
+  name: { fontSize: rem(16), fontWeight: 600, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
 
   stateRow: { display: 'flex', alignItems: 'center', gap: 6 },
-  stateLabel: { fontSize: 22, fontWeight: 600, lineHeight: 1, fontFamily: 'var(--font-heading)' },
+  stateLabel: { fontSize: rem(22), fontWeight: 600, lineHeight: 1, fontFamily: 'var(--font-heading)' },
 
   events: { display: 'flex', flexDirection: 'column', gap: 6 },
   eventRow: {
-    display: 'flex', alignItems: 'center', gap: 10, fontSize: 14,
+    display: 'flex', alignItems: 'center', gap: 10, fontSize: rem(14),
     padding: '6px 10px', borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)',
   },
   eventBadge: {
-    fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
+    fontSize: rem(11), fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
     padding: '2px 7px', borderRadius: 20, flexShrink: 0,
   },
   eventBadgeHigh: { background: RISING_COLOR + '22', color: RISING_COLOR },
@@ -105,5 +106,5 @@ const s = {
   eventTime: { color: 'var(--text-1)', fontWeight: 500, flex: 1 },
   eventHeight: { color: 'var(--text-3)' },
 
-  errorText: { fontSize: 13, color: 'var(--text-3)', fontStyle: 'italic' },
+  errorText: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic' },
 };

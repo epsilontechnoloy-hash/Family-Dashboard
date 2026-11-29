@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import RecipeDetailModal from './RecipeDetailModal';
@@ -93,8 +94,8 @@ const s = {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
     padding: '14px 14px 10px', flexShrink: 0,
   },
-  title: { fontSize: 15, fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)', cursor: 'pointer' },
-  range: { fontSize: 12, fontWeight: 600, color: 'var(--text-3)' },
+  title: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)', cursor: 'pointer' },
+  range: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-3)' },
 
   body: { flexShrink: 1, minHeight: 0, overflowY: 'auto' },
   // Same column structure as the calendar's week view (WeekGrid in
@@ -106,9 +107,9 @@ const s = {
   },
   mealContent: { display: 'flex', flexDirection: 'column', gap: 4 },
   mealPill: {
-    fontSize: 11, padding: '3px 5px', borderRadius: 5, fontWeight: 500, lineHeight: 1.25,
+    fontSize: rem(11), padding: '3px 5px', borderRadius: 5, fontWeight: 500, lineHeight: 1.25,
     cursor: 'pointer',
   },
   mealPillText: { whiteSpace: 'normal', wordBreak: 'break-word' },
-  emptyMeal: { fontSize: 12, color: 'var(--text-3)' },
+  emptyMeal: { fontSize: rem(12), color: 'var(--text-3)' },
 };

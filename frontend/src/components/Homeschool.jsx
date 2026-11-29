@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -536,27 +537,27 @@ const s = {
   wrap: { display: 'flex', flexDirection: 'column', height: '100%', gap: 10 },
   templateBtn: {
     display: 'flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 10,
-    fontSize: 13, fontWeight: 600, color: 'var(--text-1)', background: 'var(--surface2)',
+    fontSize: rem(13), fontWeight: 600, color: 'var(--text-1)', background: 'var(--surface2)',
     border: '1px solid var(--border)', flexShrink: 0,
   },
-  empty: { padding: 20, color: 'var(--text-3)', fontSize: 15 },
+  empty: { padding: 20, color: 'var(--text-3)', fontSize: rem(15) },
 
   header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 },
   title: {
-    fontSize: 22, fontWeight: 700, color: 'var(--text-1)',
+    fontSize: rem(22), fontWeight: 700, color: 'var(--text-1)',
     fontFamily: 'var(--font-heading)',
     display: 'flex', alignItems: 'center', gap: 9,
   },
   tabs: { display: 'flex', gap: 8, flexWrap: 'wrap', flexShrink: 0 },
   tab: {
     display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px 6px 6px',
-    borderRadius: 22, fontSize: 14, fontWeight: 600, color: 'var(--text-1)',
+    borderRadius: 22, fontSize: rem(14), fontWeight: 600, color: 'var(--text-1)',
     background: 'var(--surface)', border: '1px solid var(--border)',
     boxShadow: 'var(--shadow-sm)',
   },
   tabAvatar: {
     width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center',
-    justifyContent: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0,
+    justifyContent: 'center', fontWeight: 700, fontSize: rem(13), flexShrink: 0,
   },
 
   scrollArea: {
@@ -567,7 +568,7 @@ const s = {
   weekSection: { display: 'flex', flexDirection: 'column', flexShrink: 0 },
   weekToggleBtn: {
     width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '9px 14px', borderRadius: 10, fontSize: 13, fontWeight: 700,
+    padding: '9px 14px', borderRadius: 10, fontSize: rem(13), fontWeight: 700,
     color: 'var(--text-2)', background: 'var(--surface)', border: '0.5px solid var(--border)',
     cursor: 'pointer', letterSpacing: '0.04em', textTransform: 'uppercase',
     fontFamily: 'var(--font-heading)', fontStyle: 'italic', marginBottom: 10, flexShrink: 0,
@@ -597,14 +598,14 @@ const s = {
   },
   themeRow: { display: 'flex', alignItems: 'flex-start', gap: 6 },
   themeName: {
-    flex: 1, fontSize: 15, fontWeight: 700, color: 'var(--text-1)',
+    flex: 1, fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)',
     fontFamily: 'var(--font-heading)', lineHeight: 1.2,
   },
   editThemeBtn: {
     color: 'var(--text-3)', flexShrink: 0, padding: 2, lineHeight: 1, display: 'flex', alignItems: 'center',
   },
   themeInput: {
-    width: '100%', fontSize: 15, fontWeight: 700, color: 'var(--text-1)',
+    width: '100%', fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)',
     fontFamily: 'var(--font-heading)', padding: '2px 4px', borderRadius: 6,
     border: '1px solid var(--border-md)', background: 'var(--surface2)',
   },
@@ -612,25 +613,25 @@ const s = {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 3,
   },
   dayName: {
-    fontSize: 11, fontWeight: 600, color: 'var(--text-2)',
+    fontSize: rem(11), fontWeight: 600, color: 'var(--text-2)',
     textTransform: 'uppercase', letterSpacing: '0.06em',
   },
   dayDate: {
-    fontSize: 11, fontWeight: 600, color: 'var(--text-3)',
+    fontSize: rem(11), fontWeight: 600, color: 'var(--text-3)',
     display: 'flex', alignItems: 'center', gap: 5,
   },
   dayDateToday: { color: 'var(--blue)', fontWeight: 700 },
   todayBadge: {
-    fontSize: 9, padding: '1px 6px', borderRadius: 20, fontWeight: 700,
+    fontSize: rem(9), padding: '1px 6px', borderRadius: 20, fontWeight: 700,
     background: 'var(--blue)', color: 'white', textTransform: 'uppercase',
   },
 
   dayBody: { flex: 1, overflowY: 'visible', padding: 10, display: 'flex', flexDirection: 'column', gap: 10 },
-  nothing: { fontSize: 13, color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 0' },
+  nothing: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 0' },
 
   group: { display: 'flex', flexDirection: 'column', gap: 5 },
   groupLabel: {
-    fontSize: 11, fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.08em',
+    fontSize: rem(11), fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.08em',
     textTransform: 'uppercase', fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
 
@@ -644,15 +645,15 @@ const s = {
     background: 'transparent', transition: 'all 0.15s',
   },
   checkDone: { background: 'var(--green)', borderColor: 'var(--green)' },
-  checkMark: { color: 'white', fontSize: 13, lineHeight: 1 },
+  checkMark: { color: 'white', fontSize: rem(13), lineHeight: 1 },
   timeBadge: {
-    fontSize: 11, fontWeight: 700, color: 'var(--blue-text)', background: 'var(--blue-bg)',
+    fontSize: rem(11), fontWeight: 700, color: 'var(--blue-text)', background: 'var(--blue-bg)',
     padding: '2px 7px', borderRadius: 20, flexShrink: 0, whiteSpace: 'nowrap',
   },
   // The title and its buttons travel together: below ~120px the whole group
   // wraps to its own line instead of squeezing the title to one letter per line.
   activityBody: { flex: '1 1 120px', minWidth: 120, display: 'flex', alignItems: 'center', gap: 6 },
-  activityTitle: { flex: 1, fontSize: 14, color: 'var(--text-1)', minWidth: 0, wordBreak: 'break-word' },
+  activityTitle: { flex: 1, fontSize: rem(14), color: 'var(--text-1)', minWidth: 0, wordBreak: 'break-word' },
   activityDone: { textDecoration: 'line-through', color: 'var(--text-3)' },
   linkIcon: { textDecoration: 'none', flexShrink: 0, color: 'var(--blue)', display: 'flex', alignItems: 'center' },
   deleteBtn: {
@@ -662,7 +663,7 @@ const s = {
 
   addActivityBtn: {
     margin: 10, marginTop: 0, padding: '8px', borderRadius: 9,
-    background: 'var(--surface2)', color: 'var(--text-2)', fontSize: 13, fontWeight: 600,
+    background: 'var(--surface2)', color: 'var(--text-2)', fontSize: rem(13), fontWeight: 600,
     border: '1px dashed var(--border-md)', flexShrink: 0,
   },
 
@@ -682,35 +683,35 @@ const s = {
     display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 2,
   },
   modalTitle: {
-    fontSize: 17, fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)',
+    fontSize: rem(17), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)',
     display: 'flex', flexDirection: 'column', gap: 2,
   },
-  modalSubtitle: { fontSize: 12, fontWeight: 600, color: 'var(--text-3)' },
+  modalSubtitle: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-3)' },
   modalCloseBtn: {
     color: 'var(--text-3)', flexShrink: 0, padding: 4, lineHeight: 1, display: 'flex', alignItems: 'center',
   },
   chipRow: { display: 'flex', flexWrap: 'wrap', gap: 5 },
   chip: {
-    fontSize: 11, fontWeight: 600, color: 'var(--text-2)', background: 'var(--surface2)',
+    fontSize: rem(11), fontWeight: 600, color: 'var(--text-2)', background: 'var(--surface2)',
     border: '0.5px solid var(--border)', borderRadius: 14, padding: '3px 9px',
     maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
   emojiBar: { display: 'flex', flexWrap: 'wrap', gap: 3 },
   emojiBtn: {
-    fontSize: 17, width: 28, height: 28, borderRadius: 7, background: 'var(--surface2)',
+    fontSize: rem(17), width: 28, height: 28, borderRadius: 7, background: 'var(--surface2)',
     display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
   input: {
-    width: '100%', fontSize: 13, padding: '7px 9px', borderRadius: 8,
+    width: '100%', fontSize: rem(13), padding: '7px 9px', borderRadius: 8,
     border: '1px solid var(--border-md)', background: 'var(--surface)', color: 'var(--text-1)',
   },
   formActions: { display: 'flex', gap: 6, justifyContent: 'flex-end' },
   cancelBtn: {
     padding: '6px 12px', borderRadius: 8, background: 'var(--surface2)',
-    color: 'var(--text-2)', fontSize: 13, fontWeight: 600,
+    color: 'var(--text-2)', fontSize: rem(13), fontWeight: 600,
   },
   saveBtn: {
     padding: '6px 14px', borderRadius: 8, background: 'var(--accent-blue)',
-    color: 'white', fontSize: 13, fontWeight: 600,
+    color: 'white', fontSize: rem(13), fontWeight: 600,
   },
 };

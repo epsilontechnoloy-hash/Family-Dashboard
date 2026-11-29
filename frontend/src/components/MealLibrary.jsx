@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { getThreeWeekRanges, toDateStr, addDays, DOW_SHORT } from '../utils/weekDates';
@@ -273,14 +274,14 @@ export default function MealLibrary({ hideRecipeSourceLinks }) {
 const s = {
   wrap: { padding: 20, overflowY: 'auto', height: '100%' },
   empty: { padding: 20, color: 'var(--text-3)' },
-  emptySmall: { fontSize: 14, color: 'var(--text-3)', fontStyle: 'italic', padding: '12px 0' },
+  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: '12px 0' },
 
   emptyState: {
     height: '100%', display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center', gap: 10, padding: 20, textAlign: 'center',
   },
-  emptyEmoji: { fontSize: 46 },
-  emptyText: { fontSize: 16, color: 'var(--text-3)', maxWidth: 320 },
+  emptyEmoji: { fontSize: rem(46) },
+  emptyText: { fontSize: rem(16), color: 'var(--text-3)', maxWidth: 320 },
 
   controls: {
     display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14,
@@ -289,18 +290,18 @@ const s = {
   searchIcon: { position: 'absolute', left: 12, color: 'var(--text-3)', pointerEvents: 'none' },
   searchInput: {
     flex: 1, width: '100%', padding: '9px 12px 9px 36px', borderRadius: 10,
-    border: '1px solid var(--border-md)', fontSize: 15, background: 'var(--surface)',
+    border: '1px solid var(--border-md)', fontSize: rem(15), background: 'var(--surface)',
   },
   sortPills: { display: 'flex', gap: 4 },
   sortPill: {
-    padding: '7px 12px', borderRadius: 8, fontSize: 14, fontWeight: 600,
+    padding: '7px 12px', borderRadius: 8, fontSize: rem(14), fontWeight: 600,
     color: 'var(--text-2)', background: 'var(--surface)', border: '0.5px solid var(--border)',
     cursor: 'pointer', whiteSpace: 'nowrap',
   },
   sortPillActive: { color: 'white', background: 'var(--blue)', borderColor: 'var(--blue)' },
 
   toast: {
-    fontSize: 14, fontWeight: 600, color: 'var(--green-text)', background: 'var(--green-bg)',
+    fontSize: rem(14), fontWeight: 600, color: 'var(--green-text)', background: 'var(--green-bg)',
     padding: '8px 12px', borderRadius: 8, marginBottom: 12,
   },
 
@@ -317,44 +318,44 @@ const s = {
   },
   cardMain: { flex: 1, minWidth: 0 },
   cardHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
-  cardTitle: { fontSize: 16, fontWeight: 700, color: 'var(--text-1)' },
-  sourceLink: { fontSize: 13, color: 'var(--blue)', textDecoration: 'none', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5 },
+  cardTitle: { fontSize: rem(16), fontWeight: 700, color: 'var(--text-1)' },
+  sourceLink: { fontSize: rem(13), color: 'var(--blue)', textDecoration: 'none', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5 },
 
   metaRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4, flexWrap: 'wrap' },
-  lastPlanned: { fontSize: 13, color: 'var(--text-3)' },
+  lastPlanned: { fontSize: rem(13), color: 'var(--text-3)' },
   viewRecipeLink: {
     border: 'none', background: 'none', cursor: 'pointer', padding: 0,
-    fontSize: 13, fontWeight: 600, color: 'var(--blue)',
+    fontSize: rem(13), fontWeight: 600, color: 'var(--blue)',
     display: 'inline-flex', alignItems: 'center', gap: 5,
   },
 
   ratingRow: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' },
   stars: { display: 'inline-flex', alignItems: 'center' },
-  ratingValue: { fontSize: 14, fontWeight: 700, color: 'var(--text-2)' },
-  ratedCount: { fontSize: 13, color: 'var(--text-3)' },
-  notRated: { fontSize: 14, color: 'var(--text-3)', fontStyle: 'italic' },
+  ratingValue: { fontSize: rem(14), fontWeight: 700, color: 'var(--text-2)' },
+  ratedCount: { fontSize: rem(13), color: 'var(--text-3)' },
+  notRated: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic' },
 
   ingredientsPreview: {
-    fontSize: 13, color: 'var(--text-3)', marginTop: 8,
+    fontSize: rem(13), color: 'var(--text-3)', marginTop: 8,
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
 
   notesSection: { marginTop: 10 },
   notesToggleBtn: {
     display: 'inline-flex', alignItems: 'center', gap: 6,
-    fontSize: 13, fontWeight: 700, color: 'var(--text-2)', background: 'var(--bg)',
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-2)', background: 'var(--bg)',
     border: '0.5px solid var(--border)', borderRadius: 20, padding: '4px 10px', cursor: 'pointer',
   },
   notesList: {
     marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6,
     paddingLeft: 4, borderLeft: '2px solid var(--border)',
   },
-  noteItem: { fontSize: 14, color: 'var(--text-2)', paddingLeft: 8, lineHeight: 1.4 },
+  noteItem: { fontSize: rem(14), color: 'var(--text-2)', paddingLeft: 8, lineHeight: 1.4 },
 
   cardActions: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 },
   addWeekBtn: {
     padding: '7px 14px', borderRadius: 8, border: '0.5px solid var(--border)',
-    background: 'var(--bg)', color: 'var(--text-1)', fontSize: 14, fontWeight: 600, cursor: 'pointer',
+    background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(14), fontWeight: 600, cursor: 'pointer',
   },
   deleteBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer',
@@ -364,7 +365,7 @@ const s = {
   // Matches the day pills in Manage → Meals (dayPill/dayPillCheckIcon/dayPillCheckEmpty).
   dayPickerBtn: {
     display: 'inline-flex', alignItems: 'center', gap: 5,
-    padding: '8px 16px', borderRadius: 20, fontSize: 14, fontWeight: 700,
+    padding: '8px 16px', borderRadius: 20, fontSize: rem(14), fontWeight: 700,
     color: 'var(--text-2)', background: 'var(--surface)', border: '0.5px solid var(--border)',
     cursor: 'pointer',
   },
@@ -374,7 +375,7 @@ const s = {
   },
   dayPickerCancel: {
     width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center',
-    justifyContent: 'center', fontSize: 13, color: 'var(--text-3)', background: 'var(--bg)',
+    justifyContent: 'center', fontSize: rem(13), color: 'var(--text-3)', background: 'var(--bg)',
     border: '0.5px solid var(--border)', cursor: 'pointer',
   },
 };

@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -70,7 +71,7 @@ function ChoreCard({ chore, color, isMobile, onToggle, floatingStars }) {
         </div>
       </div>
       <div style={{ ...s.check, ...(chore.done ? s.checkDone : {}) }}>
-        {chore.done && <span style={{ color: 'white', fontSize: 18, lineHeight: 1 }}>✓</span>}
+        {chore.done && <span style={{ color: 'white', fontSize: rem(18), lineHeight: 1 }}>✓</span>}
       </div>
     </div>
   );
@@ -221,7 +222,7 @@ export default function Chores({ compact = false }) {
                         <div key={`${chore.id}-${period}`} style={s.compactStepRow} onClick={() => toggle(person, chore, period)}>
                           <div style={{ ...s.compactStepCircle, ...(done ? s.compactStepCircleDone : {}) }}>{done && <Icon name="check" size={13} />}</div>
                           <span style={s.compactEmoji}>{chore.emoji}</span>
-                          <span style={{ ...s.compactItemName, ...(done ? s.compactItemDone : {}) }}>{chore.name} <span style={{ color: 'var(--text-3)', fontSize: 11 }}>· {label}</span></span>
+                          <span style={{ ...s.compactItemName, ...(done ? s.compactItemDone : {}) }}>{chore.name} <span style={{ color: 'var(--text-3)', fontSize: rem(11) }}>· {label}</span></span>
                           <span style={s.compactItemStars}>{'⭐'.repeat(chore.stars || 1)}</span>
                         </div>
                       );
@@ -506,7 +507,7 @@ const s = {
     gridTemplateColumns: '1fr', height: 'auto', overflowY: 'auto', gap: 10,
   },
   empty: { padding: 20, color: 'var(--text-3)' },
-  emptySmall: { fontSize: 14, color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 0' },
+  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 0' },
 
   // Narrow single-column layout for the Home page side panel — same shape
   // as Tasks' compact mode, one card per person instead of per task list.
@@ -531,16 +532,16 @@ const s = {
   // has no single person to show a photo for.
   compactGrabsIcon: {
     width: 30, height: 30, borderRadius: '50%', background: 'var(--surface2)', flexShrink: 0,
-    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: rem(15),
   },
   compactCardName: {
-    fontSize: 16, fontWeight: 700, flex: 1, minWidth: 0,
+    fontSize: rem(16), fontWeight: 700, flex: 1, minWidth: 0,
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
   compactProgressWrap: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
   compactProgressTrack: { width: 44, height: 6, borderRadius: 99, background: 'var(--border-md)', overflow: 'hidden' },
   compactProgressFill: { height: '100%', borderRadius: 99, transition: 'width 0.2s ease' },
-  compactProgressLabel: { fontSize: 13, fontWeight: 700, color: 'var(--text-3)', minWidth: 26, textAlign: 'right' },
+  compactProgressLabel: { fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', minWidth: 26, textAlign: 'right' },
   compactCardBody: { display: 'flex', flexDirection: 'column', gap: 1, padding: '0 8px 8px' },
   compactStepRow: {
     display: 'flex', alignItems: 'center', gap: 8, padding: '5px 4px', cursor: 'pointer', borderRadius: 8,
@@ -558,24 +559,24 @@ const s = {
   // back to compactStepCircle's gray.
   compactStepCircleDone: { background: 'var(--green)', border: '2px solid var(--green)' },
   compactItem: {
-    fontSize: 14, color: 'var(--text-1)', padding: '3px 0', display: 'flex',
+    fontSize: rem(14), color: 'var(--text-1)', padding: '3px 0', display: 'flex',
     alignItems: 'center', gap: 6, cursor: 'pointer',
   },
   // Stays in the list (rather than disappearing) so a tap can undo it —
   // muted + struck through instead of removed.
   compactItemDone: { color: 'var(--text-3)', textDecoration: 'line-through' },
-  compactEmoji: { fontSize: 17, flexShrink: 0, width: 20, textAlign: 'center' },
+  compactEmoji: { fontSize: rem(17), flexShrink: 0, width: 20, textAlign: 'center' },
   compactItemName: {
-    fontSize: 13, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+    fontSize: rem(13), flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
-  compactItemStars: { fontSize: 10, letterSpacing: '-1px', flexShrink: 0, marginLeft: 6, opacity: 0.9 },
-  compactDone: { fontSize: 14, color: 'var(--text-3)' },
-  compactMore: { fontSize: 13, color: 'var(--text-3)', marginTop: 2 },
+  compactItemStars: { fontSize: rem(10), letterSpacing: '-1px', flexShrink: 0, marginLeft: 6, opacity: 0.9 },
+  compactDone: { fontSize: rem(14), color: 'var(--text-3)' },
+  compactMore: { fontSize: rem(13), color: 'var(--text-3)', marginTop: 2 },
   compactPickerRow: { display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap', padding: '3px 0' },
   compactPickerAvatarBtn: { background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 },
   compactPickerCancel: {
     width: 20, height: 20, borderRadius: '50%', display: 'flex', alignItems: 'center',
-    justifyContent: 'center', fontSize: 11, color: 'var(--text-3)', background: 'var(--surface)',
+    justifyContent: 'center', fontSize: rem(11), color: 'var(--text-3)', background: 'var(--surface)',
     border: '0.5px solid var(--border)', flexShrink: 0,
   },
 
@@ -589,20 +590,20 @@ const s = {
   columnHeader: { padding: '16px 16px 13px', flexShrink: 0 },
   headerTop: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 },
   personInfo: { flex: 1, minWidth: 0 },
-  personName: { fontSize: 16, fontWeight: 700, color: 'var(--text-1)' },
-  doneCountText: { fontSize: 12, fontWeight: 600, color: 'var(--text-2)', marginTop: 2 },
+  personName: { fontSize: rem(16), fontWeight: 700, color: 'var(--text-1)' },
+  doneCountText: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-2)', marginTop: 2 },
   progressBar: { height: 5, background: 'var(--border)', borderRadius: 99, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 99, transition: 'width 0.3s ease' },
 
-  grabsTitle: { fontSize: 16, fontWeight: 700, color: 'white' },
-  grabsCountText: { fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.7)' },
+  grabsTitle: { fontSize: rem(16), fontWeight: 700, color: 'white' },
+  grabsCountText: { fontSize: rem(12), fontWeight: 600, color: 'rgba(255,255,255,0.7)' },
 
   columnBody: { flex: 1, overflowY: 'auto', padding: 10 },
   choreList: { display: 'flex', flexDirection: 'column', gap: 8 },
   choreSections: { display: 'flex', flexDirection: 'column', gap: 14 },
   periodSection: { display: 'flex', flexDirection: 'column', gap: 7 },
-  periodHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, fontWeight: 800, color: 'var(--text-2)', padding: '2px 3px 4px', borderBottom: '1px solid var(--border)' },
-  periodCount: { fontSize: 11, color: 'var(--text-3)', fontWeight: 600 },
+  periodHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: rem(13), fontWeight: 800, color: 'var(--text-2)', padding: '2px 3px 4px', borderBottom: '1px solid var(--border)' },
+  periodCount: { fontSize: rem(11), color: 'var(--text-3)', fontWeight: 600 },
 
   choreCard: {
     display: 'flex', alignItems: 'center', gap: 11,
@@ -614,16 +615,16 @@ const s = {
   choreCardMobile: { padding: '10px 11px', gap: 11 },
   choreDone: { background: 'var(--surface2)' },
   thumb: {
-    fontSize: 28, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center',
+    fontSize: rem(28), width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center',
     background: 'var(--surface)', borderRadius: 10, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
     position: 'relative', overflow: 'visible',
   },
-  thumbMobile: { fontSize: 26, width: 40, height: 40 },
+  thumbMobile: { fontSize: rem(26), width: 40, height: 40 },
   choreInfo: { flex: 1, minWidth: 0 },
-  choreName: { fontSize: 15, fontWeight: 600, color: 'var(--text-1)', marginBottom: 3 },
+  choreName: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', marginBottom: 3 },
   doneText: { textDecoration: 'line-through', color: 'var(--text-3)' },
   choreMeta: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  choreStars: { fontSize: 10, letterSpacing: '-1px' },
+  choreStars: { fontSize: rem(10), letterSpacing: '-1px' },
   check: { width: 28, height: 28, borderRadius: 7, border: '2px solid var(--border-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'all 0.15s' },
   // Full `border` shorthand, not just borderColor — see compactStepCircleDone
   // for why a lone borderColor override doesn't reliably clear back to the
@@ -632,7 +633,7 @@ const s = {
 
   rewardsBlock: { marginTop: 14, paddingTop: 12, borderTop: '0.5px solid var(--border)' },
   rewardsTitle: {
-    fontSize: 13, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8,
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8,
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   rewardsGrid: { display: 'flex', flexDirection: 'column', gap: 8 },
@@ -643,16 +644,16 @@ const s = {
   },
   rewardCardGlow: { boxShadow: '0 0 0 3px rgba(60,126,195,0.15), 0 4px 14px rgba(0,0,0,0.1)' },
   rewardRowHead: { display: 'flex', alignItems: 'center', gap: 8 },
-  rewardEmoji: { fontSize: 22, flexShrink: 0 },
-  rewardName: { fontSize: 13, fontWeight: 600, color: 'var(--text-1)', flex: 1, textAlign: 'left' },
-  rewardCost: { fontSize: 12, color: 'var(--text-3)', fontWeight: 600, flexShrink: 0 },
+  rewardEmoji: { fontSize: rem(22), flexShrink: 0 },
+  rewardName: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-1)', flex: 1, textAlign: 'left' },
+  rewardCost: { fontSize: rem(12), color: 'var(--text-3)', fontWeight: 600, flexShrink: 0 },
   rewardProgressBar: { height: 6, background: 'var(--border)', borderRadius: 99, overflow: 'hidden' },
   rewardProgressFill: { height: '100%', borderRadius: 99, transition: 'width 0.3s ease' },
   redeemBtn: {
     padding: '5px 10px', borderRadius: 8, color: 'white',
-    fontSize: 13, fontWeight: 700, width: '100%',
+    fontSize: rem(13), fontWeight: 700, width: '100%',
   },
-  rewardNeeded: { fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textAlign: 'center' },
+  rewardNeeded: { fontSize: rem(12), color: 'var(--text-3)', fontWeight: 600, textAlign: 'center' },
 
   grabsCard: {
     background: 'var(--bg)', borderRadius: 12, padding: 10,
@@ -661,20 +662,20 @@ const s = {
   },
   grabsCardDone: { opacity: 0.6, cursor: 'pointer' },
   grabsCardHead: { display: 'flex', alignItems: 'center', gap: 8 },
-  grabsEmoji: { fontSize: 26, width: 36, textAlign: 'center', flexShrink: 0 },
+  grabsEmoji: { fontSize: rem(26), width: 36, textAlign: 'center', flexShrink: 0 },
   grabsInfo: { flex: 1, minWidth: 0 },
-  grabsName: { fontSize: 14, fontWeight: 600, color: 'var(--text-1)' },
-  grabsStars: { fontSize: 10, letterSpacing: '-1px', marginTop: 2 },
-  grabsDoneBy: { fontSize: 12, color: 'var(--text-3)', fontWeight: 500 },
+  grabsName: { fontSize: rem(14), fontWeight: 600, color: 'var(--text-1)' },
+  grabsStars: { fontSize: rem(10), letterSpacing: '-1px', marginTop: 2 },
+  grabsDoneBy: { fontSize: rem(12), color: 'var(--text-3)', fontWeight: 500 },
   claimBtn: {
     flexShrink: 0, padding: '5px 12px', borderRadius: 8,
-    background: 'var(--blue)', color: 'white', fontSize: 13, fontWeight: 600,
+    background: 'var(--blue)', color: 'white', fontSize: rem(13), fontWeight: 600,
   },
   pickerRow: { display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' },
   pickerAvatarBtn: { background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 },
   pickerCancel: {
     width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center',
-    justifyContent: 'center', fontSize: 12, color: 'var(--text-3)', background: 'var(--surface)',
+    justifyContent: 'center', fontSize: rem(12), color: 'var(--text-3)', background: 'var(--surface)',
     border: '0.5px solid var(--border)', flexShrink: 0,
   },
 };

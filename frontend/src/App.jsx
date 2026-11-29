@@ -1,3 +1,4 @@
+import { rem } from './ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from './api';
 import WeatherBar from './components/WeatherBar';
@@ -395,7 +396,7 @@ const s = {
     borderRadius: 12, boxShadow: 'var(--shadow-sm)', flexShrink: 0,
   },
   viewPill: {
-    padding: '7px 14px', borderRadius: 9, fontSize: 14, fontWeight: 600,
+    padding: '7px 14px', borderRadius: 9, fontSize: rem(14), fontWeight: 600,
     color: 'var(--text-2)', background: 'transparent',
   },
   viewPillActive: {
@@ -407,7 +408,7 @@ const s = {
   },
   chip: {
     display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px',
-    borderRadius: 20, fontSize: 14, fontWeight: 600, color: 'var(--text-1)',
+    borderRadius: 20, fontSize: rem(14), fontWeight: 600, color: 'var(--text-1)',
     background: 'var(--surface)', boxShadow: 'var(--shadow-sm)',
     // Holding the chip to solo it would otherwise trigger the browser's
     // native text-selection/callout instead of (or alongside) the gesture.
@@ -422,7 +423,7 @@ const s = {
   addEventBtn: {
     display: 'flex', alignItems: 'center', gap: 6,
     padding: '8px 16px', borderRadius: 10, border: 'none',
-    background: 'var(--accent-blue)', color: 'white', fontSize: 14, fontWeight: 600,
+    background: 'var(--accent-blue)', color: 'white', fontSize: rem(14), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0, marginLeft: 'auto',
     boxShadow: '0 2px 8px rgba(60,126,195,0.35)',
   },

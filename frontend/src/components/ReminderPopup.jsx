@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import Icon from './Icon';
@@ -46,7 +47,7 @@ const styles = {
     border: '0.5px solid var(--border)', boxShadow: 'var(--shadow-sm)',
     padding: '10px 12px',
   },
-  message: { flex: 1, fontSize: 14, color: 'var(--text-1)', fontWeight: 500, lineHeight: 1.4, display: 'flex', gap: 6, alignItems: 'flex-start' },
+  message: { flex: 1, fontSize: rem(14), color: 'var(--text-1)', fontWeight: 500, lineHeight: 1.4, display: 'flex', gap: 6, alignItems: 'flex-start' },
   dismissBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer',
     color: 'var(--text-3)', padding: 0, flexShrink: 0, display: 'flex', alignItems: 'center',

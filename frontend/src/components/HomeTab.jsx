@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Calendar from './Calendar';
 import Routines from './Routines';
@@ -238,11 +239,11 @@ const s = {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
     padding: '12px 14px', borderBottom: '0.5px solid var(--border)', flexShrink: 0,
   },
-  panelTitle: { fontSize: 15, fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
+  panelTitle: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
   panelTitleLink: { cursor: 'pointer' },
   arrowBtn: {
     width: 32, height: 32, borderRadius: 8, background: 'var(--bg)',
-    border: '0.5px solid var(--border)', color: 'var(--text-2)', fontSize: 18,
+    border: '0.5px solid var(--border)', color: 'var(--text-2)', fontSize: rem(18),
     display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
   panelBody: { flex: 1, overflow: 'hidden', touchAction: 'pan-y' },

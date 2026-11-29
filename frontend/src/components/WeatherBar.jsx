@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useEffect, useState, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -93,7 +94,7 @@ export default function WeatherBar() {
 
   if (!weather) return (
     <div style={styles.bar}>
-      <span style={{ color: 'var(--text-3)', fontSize: 16 }}>Loading weather…</span>
+      <span style={{ color: 'var(--text-3)', fontSize: rem(16) }}>Loading weather…</span>
     </div>
   );
 
@@ -112,8 +113,8 @@ export default function WeatherBar() {
           <div style={styles.condLabel}>{w.label}</div>
         </div>
         <div style={styles.tempCol}>
-          <div style={{ ...styles.temp, ...(isLarge ? styles.tempLarge : {}) }}>{Math.round(cur.temperature_2m)}°F</div>
-          {weather.location && <div style={{ ...styles.desc, ...(isLarge ? styles.descLarge : {}) }}>{weather.location}</div>}
+          <div style={styles.temp}>{Math.round(cur.temperature_2m)}°F</div>
+          {weather.location && <div style={styles.desc}>{weather.location}</div>}
         </div>
         {!isMobile && (
           <div style={styles.meta}>
@@ -126,9 +127,9 @@ export default function WeatherBar() {
       {!isMobile && <ForecastStrip daily={daily} />}
 
       <div style={styles.clockWrap}>
-        <div style={{ ...styles.clock, ...(isMobile ? styles.clockMobile : {}), ...(isLarge ? styles.clockLarge : {}) }}>
+        <div style={{ ...styles.clock, ...(isMobile ? styles.clockMobile : {}) }}>
           {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          <div style={{ ...styles.date, ...(isLarge ? styles.dateLarge : {}) }}>{formatLongDateOrdinal(now)}</div>
+          <div style={styles.date}>{formatLongDateOrdinal(now)}</div>
         </div>
         <ReminderPopup />
       </div>
@@ -168,21 +169,19 @@ const styles = {
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0,
   },
   condLabel: {
-    fontSize: 11, fontFamily: 'var(--font-heading)', color: 'var(--text-2)', textAlign: 'center', lineHeight: 1.2,
+    fontSize: rem(11), fontFamily: 'var(--font-heading)', color: 'var(--text-2)', textAlign: 'center', lineHeight: 1.2,
     width: '100%', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
   },
   // Temp + location, left-justified under each other. Never shrinks — the
   // temperature is the one thing that should always render at full size.
   tempCol: { flexShrink: 0, minWidth: 0 },
-  temp: { fontSize: 28, fontWeight: 600, lineHeight: 1, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
-  tempLarge: { fontSize: 36 },
+  temp: { fontSize: rem(28), fontWeight: 600, lineHeight: 1, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
   desc: {
-    fontSize: 14, fontFamily: 'var(--font-heading)', color: 'var(--text-2)', marginTop: 2,
+    fontSize: rem(14), fontFamily: 'var(--font-heading)', color: 'var(--text-2)', marginTop: 2,
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220,
   },
-  descLarge: { fontSize: 16, maxWidth: 280 },
   meta: {
-    display: 'flex', flexDirection: 'column', gap: 3, fontSize: 13, color: 'var(--text-2)', marginLeft: 6,
+    display: 'flex', flexDirection: 'column', gap: 3, fontSize: rem(13), color: 'var(--text-2)', marginLeft: 6,
     flexShrink: 1, minWidth: 0, overflow: 'hidden',
   },
   metaItem: { display: 'flex', alignItems: 'center', gap: 5 },
@@ -206,19 +205,15 @@ const styles = {
     background: 'var(--bg)', minWidth: 78, flexShrink: 0,
     border: '1px solid var(--border)',
   },
-  fcDow: { fontSize: 12, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' },
-  fcTemps: { display: 'flex', gap: 6, fontSize: 15 },
+  fcDow: { fontSize: rem(12), fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' },
+  fcTemps: { display: 'flex', gap: 6, fontSize: rem(15) },
   clockWrap: { position: 'relative', flexShrink: 0 },
   clock: {
-    fontSize: 28, fontWeight: 600, color: 'var(--text-1)',
+    fontSize: rem(28), fontWeight: 600, color: 'var(--text-1)',
     textAlign: 'right', minWidth: 182, fontFamily: 'var(--font-heading)',
   },
   clockMobile: {
-    fontSize: 17, minWidth: 0,
+    fontSize: rem(17), minWidth: 0,
   },
-  clockLarge: {
-    fontSize: 36, minWidth: 210,
-  },
-  date: { fontSize: 14, fontWeight: 400, color: 'var(--text-2)', marginTop: 2 },
-  dateLarge: { fontSize: 16 },
+  date: { fontSize: rem(14), fontWeight: 400, color: 'var(--text-2)', marginTop: 2 },
 };

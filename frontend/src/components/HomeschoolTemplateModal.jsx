@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { addDays, toDateStr } from '../utils/weekDates';
@@ -214,10 +215,10 @@ const m = {
   },
   header: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 2 },
   title: {
-    fontSize: 17, fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)',
+    fontSize: rem(17), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)',
     display: 'flex', flexDirection: 'column', gap: 2,
   },
-  subtitle: { fontSize: 12, fontWeight: 600, color: 'var(--text-3)' },
+  subtitle: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-3)' },
   close: { lineHeight: 1, color: 'var(--text-3)', padding: 2 },
   list: { display: 'flex', flexDirection: 'column', gap: 6 },
   row: {
@@ -225,51 +226,51 @@ const m = {
     background: 'var(--surface2)', borderRadius: 10, border: '0.5px solid var(--border)',
   },
   rowHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  day: { fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-heading)' },
-  count: { fontSize: 11, fontWeight: 600, color: 'var(--text-3)' },
+  day: { fontSize: rem(13), fontWeight: 700, fontFamily: 'var(--font-heading)' },
+  count: { fontSize: rem(11), fontWeight: 600, color: 'var(--text-3)' },
   chipRow: { display: 'flex', flexWrap: 'wrap', gap: 4 },
   chip: {
-    fontSize: 11, fontWeight: 600, color: 'var(--text-2)', background: 'var(--surface)',
+    fontSize: rem(11), fontWeight: 600, color: 'var(--text-2)', background: 'var(--surface)',
     border: '0.5px solid var(--border)', borderRadius: 12, padding: '2px 8px',
     maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
   rowActions: { display: 'flex', gap: 6, flexWrap: 'wrap' },
   small: {
-    padding: '4px 10px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+    padding: '4px 10px', borderRadius: 8, fontSize: rem(12), fontWeight: 600,
     color: 'var(--text-1)', background: 'var(--surface)', border: '1px solid var(--border-md)',
   },
   ghost: {
-    padding: '4px 10px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+    padding: '4px 10px', borderRadius: 8, fontSize: rem(12), fontWeight: 600,
     color: 'var(--text-3)', background: 'transparent', border: '1px solid var(--border)',
   },
   footerRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
-  hint: { fontSize: 11, color: 'var(--text-3)', flex: 1, minWidth: 120 },
+  hint: { fontSize: rem(11), color: 'var(--text-3)', flex: 1, minWidth: 120 },
   divider: { height: 1, background: 'var(--border)', margin: '2px 0' },
   section: { display: 'flex', flexDirection: 'column', gap: 5 },
   label: {
-    fontSize: 11, fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.08em',
+    fontSize: rem(11), fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.08em',
     textTransform: 'uppercase', fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   options: { display: 'flex', gap: 5, flexWrap: 'wrap' },
   option: {
-    padding: '5px 10px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+    padding: '5px 10px', borderRadius: 8, fontSize: rem(12), fontWeight: 600,
     color: 'var(--text-2)', background: 'var(--surface2)', border: '1px solid var(--border)',
   },
   // The `border` shorthand (not borderColor) in every state: mixing the two
   // leaves a deselected option with currentColor borders when React diffs styles.
   optionOn: { background: 'var(--accent-blue)', color: 'white', border: '1px solid var(--accent-blue)' },
   optionDanger: { background: 'var(--red)', color: 'white', border: '1px solid var(--red)' },
-  warn: { fontSize: 11, fontWeight: 600, color: 'var(--red)' },
-  notice: { fontSize: 12, fontWeight: 600, color: 'var(--green)' },
-  error: { fontSize: 12, fontWeight: 600, color: 'var(--red)' },
+  warn: { fontSize: rem(11), fontWeight: 600, color: 'var(--red)' },
+  notice: { fontSize: rem(12), fontWeight: 600, color: 'var(--green)' },
+  error: { fontSize: rem(12), fontWeight: 600, color: 'var(--red)' },
   actions: { display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' },
   cancel: {
     padding: '6px 12px', borderRadius: 8, background: 'var(--surface2)',
-    color: 'var(--text-2)', fontSize: 13, fontWeight: 600,
+    color: 'var(--text-2)', fontSize: rem(13), fontWeight: 600,
   },
   primary: {
     padding: '6px 14px', borderRadius: 8, background: 'var(--accent-blue)',
-    color: 'white', fontSize: 13, fontWeight: 600,
+    color: 'white', fontSize: rem(13), fontWeight: 600,
   },
   primaryDanger: { background: 'var(--red)' },
   primaryOff: { opacity: 0.5, cursor: 'not-allowed' },

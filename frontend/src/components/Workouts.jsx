@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -313,7 +314,7 @@ const s = {
   tabWrap: { display: 'flex', flexDirection: 'column', height: '100%' },
   subNav: { display: 'flex', gap: 4, padding: '10px 16px 0 16px', flexShrink: 0 },
   subNavTab: {
-    padding: '9px 18px', fontSize: 15, fontWeight: 500,
+    padding: '9px 18px', fontSize: rem(15), fontWeight: 500,
     color: 'var(--text-2)', background: 'var(--surface)',
     border: '0.5px solid var(--border)', borderBottom: 'none',
     borderRadius: '10px 10px 0 0', cursor: 'pointer', fontFamily: 'inherit',
@@ -323,15 +324,15 @@ const s = {
   wrap: { padding: 20, overflowY: 'auto', height: '100%', display: 'flex', flexDirection: 'column', gap: 22 },
   weekSection: { display: 'flex', flexDirection: 'column', minHeight: 0 },
   weekHeading: {
-    fontWeight: 600, color: 'var(--text-2)', marginBottom: 14, letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: 13,
+    fontWeight: 600, color: 'var(--text-2)', marginBottom: 14, letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: rem(13),
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8 },
   gridMobile: { gridTemplateColumns: '1fr', gap: 8 },
   dayCard: { background: 'var(--surface)', borderRadius: 16, padding: 14, border: '0.5px solid var(--border)', minHeight: 130, boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' },
   dayCardMobile: { minHeight: 0 },
-  dayLabel: { fontSize: 13, fontWeight: 700, letterSpacing: '0.07em', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 },
-  todayBadge: { fontSize: 10, padding: '2px 6px', borderRadius: 20, fontWeight: 700 },
+  dayLabel: { fontSize: rem(13), fontWeight: 700, letterSpacing: '0.07em', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 },
+  todayBadge: { fontSize: rem(10), padding: '2px 6px', borderRadius: 20, fontWeight: 700 },
 
   exerciseList: { display: 'flex', flexDirection: 'column', gap: 6, flex: 1 },
   exerciseCard: {
@@ -339,10 +340,10 @@ const s = {
     background: 'var(--bg)', border: '0.5px solid var(--border)', cursor: 'pointer',
   },
   exerciseCardDone: { background: 'var(--surface2)' },
-  exerciseIcon: { fontSize: 14, flexShrink: 0 },
+  exerciseIcon: { fontSize: rem(14), flexShrink: 0 },
   exerciseInfo: { flex: 1, minWidth: 0 },
-  exerciseName: { fontSize: 12, fontWeight: 600, color: 'var(--text-1)', lineHeight: 1.3 },
-  exerciseDetail: { fontSize: 11, color: 'var(--text-3)', lineHeight: 1.3 },
+  exerciseName: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-1)', lineHeight: 1.3 },
+  exerciseDetail: { fontSize: rem(11), color: 'var(--text-3)', lineHeight: 1.3 },
   doneText: { textDecoration: 'line-through', color: 'var(--text-3)' },
   exerciseDeleteBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)',
@@ -351,10 +352,10 @@ const s = {
   check: { width: 18, height: 18, borderRadius: 5, border: '2px solid var(--border-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'all 0.15s' },
   checkDone: { background: '#22c55e', borderColor: '#22c55e' },
 
-  emptyDay: { fontSize: 13, color: 'var(--text-3)', fontStyle: 'italic', paddingTop: 4, cursor: 'pointer', flex: 1 },
+  emptyDay: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', paddingTop: 4, cursor: 'pointer', flex: 1 },
   addExerciseBtn: {
     marginTop: 8, padding: '6px 8px', borderRadius: 8, border: '1px dashed var(--border-md)',
-    background: 'transparent', color: 'var(--text-2)', fontSize: 12, fontWeight: 600, cursor: 'pointer',
+    background: 'transparent', color: 'var(--text-2)', fontSize: rem(12), fontWeight: 600, cursor: 'pointer',
   },
 
   overlay: {
@@ -367,34 +368,34 @@ const s = {
     boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
   },
   modalHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  modalTitle: { fontSize: 18, fontWeight: 700, color: 'var(--text-1)' },
+  modalTitle: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)' },
   closeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center' },
 
   detailSection: { marginBottom: 18 },
   label: {
-    display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8,
+    display: 'flex', alignItems: 'center', gap: 6, fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 8,
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   exercisePickList: { display: 'flex', flexWrap: 'wrap', gap: 6 },
   exercisePickItem: {
     padding: '7px 12px', borderRadius: 20, border: '0.5px solid var(--border)',
-    background: 'var(--bg)', color: 'var(--text-1)', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit',
+    background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(14), cursor: 'pointer', fontFamily: 'inherit',
   },
-  emptySmall: { fontSize: 14, color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 0' },
+  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 0' },
 
   backBtn: {
     display: 'flex', alignItems: 'center', gap: 4,
-    border: 'none', background: 'transparent', color: 'var(--blue)', fontSize: 14,
+    border: 'none', background: 'transparent', color: 'var(--blue)', fontSize: rem(14),
     cursor: 'pointer', padding: 0, marginBottom: 16, fontFamily: 'inherit', fontWeight: 600,
   },
   fieldsGrid: { display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 },
-  fieldLabel: { display: 'flex', flexDirection: 'column', gap: 5, fontSize: 13, fontWeight: 600, color: 'var(--text-2)' },
+  fieldLabel: { display: 'flex', flexDirection: 'column', gap: 5, fontSize: rem(13), fontWeight: 600, color: 'var(--text-2)' },
   fieldInput: {
     padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 15, background: 'var(--bg)', boxSizing: 'border-box',
+    fontSize: rem(15), background: 'var(--bg)', boxSizing: 'border-box',
   },
   rateSubmitBtn: {
     width: '100%', marginTop: 4, padding: '9px', borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: 15, fontWeight: 700, cursor: 'pointer',
+    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 700, cursor: 'pointer',
   },
 };

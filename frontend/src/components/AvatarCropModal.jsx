@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useRef } from 'react';
 import Icon from './Icon';
 
@@ -196,10 +197,10 @@ const s = {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
     padding: '18px 20px', borderBottom: '0.5px solid var(--border)',
   },
-  title: { fontSize: 18, fontWeight: 700, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 },
+  title: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 },
   close: {
     width: 34, height: 34, borderRadius: 'var(--radius-sm)', background: 'var(--bg)',
-    color: 'var(--text-2)', fontSize: 16, display: 'flex', alignItems: 'center',
+    color: 'var(--text-2)', fontSize: rem(16), display: 'flex', alignItems: 'center',
     justifyContent: 'center', cursor: 'pointer', border: '0.5px solid var(--border)',
   },
   body: { padding: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 },
@@ -208,7 +209,7 @@ const s = {
     background: 'var(--bg)', color: 'var(--text-2)', cursor: 'pointer',
     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
-  dropZoneText: { fontSize: 15, fontWeight: 500 },
+  dropZoneText: { fontSize: rem(15), fontWeight: 500 },
   frame: {
     position: 'relative', width: FRAME, height: FRAME, borderRadius: 12,
     background: '#000', overflow: 'hidden', touchAction: 'none', cursor: 'grab',
@@ -220,20 +221,20 @@ const s = {
   controlsRow: { display: 'flex', alignItems: 'center', gap: 10, width: '100%' },
   slider: { flex: 1 },
   changeBtn: {
-    fontSize: 13, fontWeight: 600, color: 'var(--blue)', background: 'transparent',
+    fontSize: rem(13), fontWeight: 600, color: 'var(--blue)', background: 'transparent',
     border: 'none', cursor: 'pointer', padding: 0,
   },
-  error: { color: '#dc2626', fontSize: 14 },
+  error: { color: '#dc2626', fontSize: rem(14) },
   footer: {
     display: 'flex', justifyContent: 'flex-end', gap: 10,
     padding: '14px 20px', borderTop: '0.5px solid var(--border)',
   },
   cancelBtn: {
     padding: '10px 16px', borderRadius: 8, border: '1px solid var(--border-md)',
-    background: 'var(--bg)', color: 'var(--text-2)', fontSize: 15, fontWeight: 600, cursor: 'pointer',
+    background: 'var(--bg)', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600, cursor: 'pointer',
   },
   saveBtn: {
     padding: '10px 16px', borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: 15, fontWeight: 600, cursor: 'pointer',
+    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600, cursor: 'pointer',
   },
 };

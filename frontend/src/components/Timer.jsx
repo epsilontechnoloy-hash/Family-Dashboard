@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import Icon from './Icon';
 
@@ -223,7 +224,7 @@ const s = {
     animation: 'timer-flash-bg 1s ease-in-out infinite',
   },
   title: {
-    fontSize: 28, fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)',
+    fontSize: rem(28), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)',
     display: 'flex', alignItems: 'center', gap: 10,
   },
 
@@ -233,7 +234,7 @@ const s = {
   },
   presetBtn: {
     padding: '22px 12px', borderRadius: 16, background: 'var(--bg)',
-    border: '0.5px solid var(--border)', fontSize: 22, fontWeight: 700,
+    border: '0.5px solid var(--border)', fontSize: rem(22), fontWeight: 700,
     color: 'var(--text-1)', boxShadow: 'var(--shadow-sm)', cursor: 'pointer',
   },
 
@@ -242,13 +243,13 @@ const s = {
   },
   customInput: {
     width: 84, padding: '14px 10px', borderRadius: 12, textAlign: 'center',
-    border: '0.5px solid var(--border-md)', background: 'var(--bg)', fontSize: 20, fontWeight: 600,
+    border: '0.5px solid var(--border-md)', background: 'var(--bg)', fontSize: rem(20), fontWeight: 600,
     color: 'var(--text-1)',
   },
-  customColon: { fontSize: 24, fontWeight: 700, color: 'var(--text-2)' },
+  customColon: { fontSize: rem(24), fontWeight: 700, color: 'var(--text-2)' },
   customStartBtn: {
     padding: '16px 28px', borderRadius: 12, background: 'var(--accent-blue)',
-    color: 'white', fontSize: 18, fontWeight: 700, cursor: 'pointer',
+    color: 'white', fontSize: rem(18), fontWeight: 700, cursor: 'pointer',
   },
 
   ringOuter: {
@@ -274,19 +275,19 @@ const s = {
   },
 
   timesUp: {
-    fontSize: 40, fontWeight: 800, color: 'var(--red)', fontFamily: 'var(--font-heading)',
+    fontSize: rem(40), fontWeight: 800, color: 'var(--red)', fontFamily: 'var(--font-heading)',
     animation: 'timer-flash-text 1s ease-in-out infinite',
   },
   dismissBtn: {
     padding: '20px 48px', borderRadius: 16, background: 'var(--red)',
-    color: 'white', fontSize: 24, fontWeight: 700, cursor: 'pointer', boxShadow: 'var(--shadow-md)',
+    color: 'white', fontSize: rem(24), fontWeight: 700, cursor: 'pointer', boxShadow: 'var(--shadow-md)',
   },
 
   controls: { display: 'flex', gap: 18 },
   controlBtn: {
     display: 'flex', alignItems: 'center', gap: 10,
     padding: '20px 36px', borderRadius: 16, background: 'var(--accent-blue)',
-    color: 'white', fontSize: 20, fontWeight: 700, cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
+    color: 'white', fontSize: rem(20), fontWeight: 700, cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
   },
   resetBtn: { background: 'var(--bg)', color: 'var(--text-2)', border: '0.5px solid var(--border-md)' },
 };

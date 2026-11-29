@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 
@@ -145,28 +146,28 @@ const s = {
   empty: { padding: 20, color: 'var(--text-3)' },
   header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
   headerLeft: { display: 'flex', alignItems: 'center', gap: 10 },
-  title: { fontSize: 21, fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
+  title: { fontSize: rem(21), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
   countBadge: {
-    fontSize: 13, fontWeight: 700, padding: '3px 9px', borderRadius: 20,
+    fontSize: rem(13), fontWeight: 700, padding: '3px 9px', borderRadius: 20,
     background: 'var(--bg)', border: '0.5px solid var(--border)', color: 'var(--text-2)',
   },
   clearBtn: {
     padding: '8px 14px', borderRadius: 8, border: '0.5px solid var(--border)',
-    background: 'var(--bg)', color: 'var(--text-1)', fontSize: 15, fontWeight: 600,
+    background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer',
   },
   addRow: { display: 'flex', gap: 8, marginBottom: 18, maxWidth: 640 },
   addNameInput: {
     flex: 1, padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 15, background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
+    fontSize: rem(15), background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
   },
   addAmountInput: {
     width: 110, padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 15, background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
+    fontSize: rem(15), background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
   },
   addBtn: {
     padding: '9px 16px', borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: 15, fontWeight: 600,
+    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
   groups: { display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 640 },
@@ -175,7 +176,7 @@ const s = {
     border: '0.5px solid var(--border)', boxShadow: 'var(--shadow-sm)',
   },
   groupTitle: {
-    fontSize: 14, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
+    fontSize: rem(14), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
     letterSpacing: '0.05em', marginBottom: 10, fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   itemList: { display: 'flex', flexDirection: 'column', gap: 4 },
@@ -184,7 +185,7 @@ const s = {
     cursor: 'pointer', borderRadius: 6,
   },
   checkbox: { width: 19, height: 19, flexShrink: 0, cursor: 'pointer' },
-  itemName: { fontSize: 15, color: 'var(--text-1)' },
+  itemName: { fontSize: rem(15), color: 'var(--text-1)' },
   itemChecked: { textDecoration: 'line-through', color: 'var(--text-3)' },
-  itemQty: { fontSize: 14, color: 'var(--text-3)' },
+  itemQty: { fontSize: rem(14), color: 'var(--text-3)' },
 };

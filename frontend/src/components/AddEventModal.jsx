@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import Icon from './Icon';
@@ -237,27 +238,27 @@ const s = {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
     padding: '18px 20px', borderBottom: '0.5px solid var(--border)',
   },
-  title: { fontSize: 18, fontWeight: 700, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 },
+  title: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 },
   close: {
     width: 34, height: 34, borderRadius: 'var(--radius-sm)', background: 'var(--bg)',
-    color: 'var(--text-2)', fontSize: 16, display: 'flex', alignItems: 'center',
+    color: 'var(--text-2)', fontSize: rem(16), display: 'flex', alignItems: 'center',
     justifyContent: 'center', cursor: 'pointer', border: '0.5px solid var(--border)',
   },
-  emptyMsg: { padding: '24px 20px', color: 'var(--text-3)', fontSize: 15, lineHeight: 1.5 },
+  emptyMsg: { padding: '24px 20px', color: 'var(--text-3)', fontSize: rem(15), lineHeight: 1.5 },
   form: { display: 'flex', flexDirection: 'column', gap: 10, padding: 20 },
   row: { display: 'flex', gap: 10 },
   input: {
     flex: 1, padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 15, background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
+    fontSize: rem(15), background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
   },
   checkboxRow: {
-    display: 'flex', alignItems: 'center', gap: 8, fontSize: 15,
+    display: 'flex', alignItems: 'center', gap: 8, fontSize: rem(15),
     color: 'var(--text-2)', fontWeight: 500, cursor: 'pointer',
   },
-  error: { color: '#dc2626', fontSize: 14 },
+  error: { color: '#dc2626', fontSize: rem(14) },
   saveBtn: {
     padding: '10px 16px', borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: 15, fontWeight: 600,
+    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', marginTop: 4,
   },
 };

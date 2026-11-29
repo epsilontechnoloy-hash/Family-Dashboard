@@ -1,3 +1,4 @@
+import { rem } from '../ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -498,7 +499,7 @@ function EmojiPickerButton({ onSelect, label = 'Choose emoji' }) {
         title={label}
         aria-label={label}
         aria-expanded={open}
-        style={{ border: '1px solid var(--border-md)', borderRadius: 7, background: 'var(--surface)', cursor: 'pointer', padding: '5px 7px', fontSize: 15, lineHeight: 1.2 }}
+        style={{ border: '1px solid var(--border-md)', borderRadius: 7, background: 'var(--surface)', cursor: 'pointer', padding: '5px 7px', fontSize: rem(15), lineHeight: 1.2 }}
       >
         ☺️ ▾
       </button>
@@ -507,7 +508,7 @@ function EmojiPickerButton({ onSelect, label = 'Choose emoji' }) {
           <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 999 }} />
           <div style={{ position: 'fixed', zIndex: 1000, ...popupStyle, boxSizing: 'border-box', padding: 10, display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: 5, overflowY: 'auto', overscrollBehavior: 'contain', background: 'var(--surface)', border: '1px solid var(--border-md)', borderRadius: 12, boxShadow: '0 10px 30px rgba(0,0,0,0.22)' }}>
             {CHORE_EMOJIS.map((emoji, index) => (
-              <button key={`${emoji}-${index}`} type="button" onClick={() => { onSelect(emoji); setOpen(false); }} title={emoji} aria-label={`Choose ${emoji}`} style={{ minWidth: 0, aspectRatio: '1', border: 0, borderRadius: 7, background: 'var(--bg)', cursor: 'pointer', fontSize: 25, padding: 3, lineHeight: 1.2 }}>
+              <button key={`${emoji}-${index}`} type="button" onClick={() => { onSelect(emoji); setOpen(false); }} title={emoji} aria-label={`Choose ${emoji}`} style={{ minWidth: 0, aspectRatio: '1', border: 0, borderRadius: 7, background: 'var(--bg)', cursor: 'pointer', fontSize: rem(25), padding: 3, lineHeight: 1.2 }}>
                 {emoji}
               </button>
             ))}
@@ -989,7 +990,7 @@ function ChoresEditor({ isMobile }) {
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', padding: '5px 8px 7px 34px' }}>
                       {CHORE_PERIOD_OPTIONS.map(period => {
                         const selected = (Array.isArray(chore.periods) && chore.periods.length ? chore.periods : ['morning']).includes(period.id);
-                        return <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--text-2)', cursor: 'pointer' }}>
+                        return <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: rem(12), color: 'var(--text-2)', cursor: 'pointer' }}>
                           <input type="checkbox" checked={selected} onChange={() => toggleChorePeriod(person.id, chore, period.id)} />{period.label}
                         </label>;
                       })}
@@ -1027,7 +1028,7 @@ function ChoresEditor({ isMobile }) {
                 {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
               </select>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                {CHORE_PERIOD_OPTIONS.map(period => <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, color: 'var(--text-2)' }}>
+                {CHORE_PERIOD_OPTIONS.map(period => <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: rem(11), color: 'var(--text-2)' }}>
                   <input type="checkbox" checked={draft.periods.includes(period.id)} onChange={() => toggleDraftPeriod(person.id, period.id)} />{period.label}
                 </label>)}
               </div>
@@ -2156,7 +2157,7 @@ function PeopleEditor({ isMobile }) {
       })}
 
       <div style={{ ...s.card, ...(isMobile ? s.gridMobile : {}) }}>
-        <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 12 }}>Add Family Member</div>
+        <div style={{ fontSize: rem(17), fontWeight: 700, marginBottom: 12 }}>Add Family Member</div>
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
           <input style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Name" onKeyDown={e => { if (e.key === 'Enter') addPerson(); }} />
           <select style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }} value={newType} onChange={e => setNewType(e.target.value)}>
@@ -2871,7 +2872,7 @@ function AccountCalendarsPicker({ accountId, isMobile }) {
       {calendars.length === 0 && <div style={s.emptySmall}>No calendars found for this account</div>}
       <div style={{ ...s.addRow, marginTop: 10 }}>
         <button style={s.addBtn} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-        {saved && <span style={{ color: 'var(--green)', fontSize: 13, fontWeight: 600 }}>Saved</span>}
+        {saved && <span style={{ color: 'var(--green)', fontSize: rem(13), fontWeight: 600 }}>Saved</span>}
       </div>
     </div>
   );
@@ -3228,7 +3229,7 @@ const s = {
   // tab receding under the raised active tab/panel in front of it, like a
   // stack of physical index cards.
   subNavTab: {
-    padding: '9px 18px', fontSize: 15, fontWeight: 500,
+    padding: '9px 18px', fontSize: rem(15), fontWeight: 500,
     color: 'var(--text-3)', background: 'var(--bg)',
     borderTop: '0.5px solid var(--border)', borderLeft: '0.5px solid var(--border)', borderRight: '0.5px solid var(--border)',
     borderBottom: '0.5px solid var(--border)',
@@ -3237,7 +3238,7 @@ const s = {
     boxShadow: 'var(--tab-shadow-inset)',
   },
   subNavTabMobile: {
-    padding: '8px 12px', fontSize: 14,
+    padding: '8px 12px', fontSize: rem(14),
   },
   // Color (bold blue) carries the "this one's selected" signal. No bottom
   // border, so the active tab visually connects into its own panel below
@@ -3269,7 +3270,7 @@ const s = {
   bodyMobile: { padding: 8 },
 
   empty: { padding: 20, color: 'var(--text-3)' },
-  emptySmall: { fontSize: 14, color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 0' },
+  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 0' },
 
   // minmax(0, 1fr) rather than a bare 1fr — a bare 1fr track still won't
   // shrink narrower than its content's intrinsic min-width, so a card whose
@@ -3285,14 +3286,14 @@ const s = {
   },
   cardHidden: { opacity: 0.55 },
   personHead: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 },
-  avatar: { width: 39, height: 39, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 16, flexShrink: 0 },
+  avatar: { width: 39, height: 39, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: rem(16), flexShrink: 0 },
   visibilityBtn: {
     display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto',
-    padding: '6px 12px', borderRadius: 10, fontSize: 13, fontWeight: 600,
+    padding: '6px 12px', borderRadius: 10, fontSize: rem(13), fontWeight: 600,
     color: 'var(--text-2)', background: 'var(--bg)', border: '0.5px solid var(--border)',
     cursor: 'pointer', flexShrink: 0,
   },
-  personName: { fontSize: 17, fontWeight: 700, color: 'var(--text-1)', marginBottom: 10, fontFamily: 'var(--font-heading)' },
+  personName: { fontSize: rem(17), fontWeight: 700, color: 'var(--text-1)', marginBottom: 10, fontFamily: 'var(--font-heading)' },
   swatch: { width: 39, height: 39, borderRadius: '50%', flexShrink: 0, border: '1px solid var(--border)' },
   colorInput: {
     width: 48, height: 39, padding: 2, borderRadius: 8,
@@ -3308,55 +3309,55 @@ const s = {
   choreRowWrap: { display: 'flex', flexDirection: 'column' },
   choreDragHandle: {
     width: 14, flexShrink: 0, textAlign: 'center',
-    fontSize: 16, lineHeight: 1, color: 'var(--text-3)', cursor: 'grab',
+    fontSize: rem(16), lineHeight: 1, color: 'var(--text-3)', cursor: 'grab',
     userSelect: 'none',
   },
   choreDragPlaceholder: {
     height: 3, borderRadius: 2, background: 'var(--blue)',
     margin: '0 0 6px 0', opacity: 0.6,
   },
-  rowEmoji: { fontSize: 21, width: 28, textAlign: 'center', flexShrink: 0 },
-  rowName: { flex: 1, fontSize: 15, fontWeight: 600, color: 'var(--text-1)' },
+  rowEmoji: { fontSize: rem(21), width: 28, textAlign: 'center', flexShrink: 0 },
+  rowName: { flex: 1, fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)' },
   // Fixed-width sibling to rowName for the nav-relabeling row, where the
   // default label just labels the row and the input (flex:1) does the work.
-  navLabelDefault: { width: 100, flexShrink: 0, fontSize: 14, fontWeight: 600, color: 'var(--text-1)' },
+  navLabelDefault: { width: 100, flexShrink: 0, fontSize: rem(14), fontWeight: 600, color: 'var(--text-1)' },
   rowReset: {
-    fontSize: 12, color: 'var(--text-3)', textTransform: 'uppercase',
+    fontSize: rem(12), color: 'var(--text-3)', textTransform: 'uppercase',
     fontWeight: 600, letterSpacing: '0.04em',
   },
   // Editable counterparts to rowEmoji/rowName/rowReset — same sizing so
   // swapping a row from display to edit mode doesn't reflow, with a subtle
   // border/background so it reads as editable without shouting over the row.
   rowEmojiInput: {
-    fontSize: 21, width: 30, textAlign: 'center', flexShrink: 0,
+    fontSize: rem(21), width: 30, textAlign: 'center', flexShrink: 0,
     background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: '2px 0',
   },
   rowNameInput: {
-    flex: 1, fontSize: 15, fontWeight: 600, color: 'var(--text-1)', minWidth: 0,
+    flex: 1, fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', minWidth: 0,
     background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: '2px 6px',
   },
   rowResetSelect: {
-    fontSize: 12, color: 'var(--text-3)', textTransform: 'uppercase',
+    fontSize: rem(12), color: 'var(--text-3)', textTransform: 'uppercase',
     fontWeight: 600, letterSpacing: '0.04em', flexShrink: 0, cursor: 'pointer',
     background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: '2px 4px',
   },
   starPicker: { display: 'flex', gap: 1, flexShrink: 0 },
-  starPickerIcon: { fontSize: 15, cursor: 'pointer', transition: 'opacity 0.15s' },
+  starPickerIcon: { fontSize: rem(15), cursor: 'pointer', transition: 'opacity 0.15s' },
 
   starAdjustRow: {
     display: 'flex', alignItems: 'center', gap: 6, marginBottom: 14,
     padding: '6px 8px', borderRadius: 10, background: 'var(--bg)', border: '0.5px solid var(--border)',
   },
-  starAdjustTotal: { fontSize: 14, fontWeight: 700, color: 'var(--text-1)', flex: 1 },
+  starAdjustTotal: { fontSize: rem(14), fontWeight: 700, color: 'var(--text-1)', flex: 1 },
   starAdjustBtn: {
     width: 28, height: 28, borderRadius: 8, border: '1px solid var(--border-md)',
-    background: 'var(--surface)', color: 'var(--text-1)', fontSize: 16, fontWeight: 700,
+    background: 'var(--surface)', color: 'var(--text-1)', fontSize: rem(16), fontWeight: 700,
     cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
   starAdjustBtnPlus: { color: 'var(--blue)', borderColor: 'var(--blue)' },
   starAdjustInput: {
     width: 48, padding: '5px 6px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 14, textAlign: 'center', background: 'var(--surface)', flexShrink: 0,
+    fontSize: rem(14), textAlign: 'center', background: 'var(--surface)', flexShrink: 0,
   },
   trashBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)',
@@ -3367,12 +3368,12 @@ const s = {
     marginTop: 14, paddingTop: 14, borderTop: '0.5px solid var(--border)',
   },
   rewardLabel: {
-    fontSize: 13, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
     letterSpacing: '0.04em', marginBottom: 8, fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   starsNumberInput: {
     width: 64, padding: '7px 8px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 15, background: 'var(--bg)',
+    fontSize: rem(15), background: 'var(--bg)',
   },
 
   addRow: { display: 'flex', gap: 6, alignItems: 'center' },
@@ -3380,23 +3381,23 @@ const s = {
   fullWidthInput: { width: '100%' },
   emojiInput: {
     width: 42, padding: '7px 6px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 16, textAlign: 'center', background: 'var(--bg)',
+    fontSize: rem(16), textAlign: 'center', background: 'var(--bg)',
   },
   timeInput: {
     width: 100, padding: '7px 8px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 15, background: 'var(--bg)',
+    fontSize: rem(15), background: 'var(--bg)',
   },
   nameInput: {
     flex: 1, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 15, background: 'var(--bg)', minWidth: 0,
+    fontSize: rem(15), background: 'var(--bg)', minWidth: 0,
   },
   select: {
     padding: '7px 8px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 15, background: 'var(--bg)',
+    fontSize: rem(15), background: 'var(--bg)',
   },
   addBtn: {
     padding: '7px 16px', borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: 15, fontWeight: 600,
+    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
 
@@ -3410,7 +3411,7 @@ const s = {
   calPickerRow: { display: 'flex', alignItems: 'center', gap: 8, transition: 'opacity 0.15s' },
   calDragHandle: {
     width: 14, flexShrink: 0, textAlign: 'center',
-    fontSize: 16, lineHeight: 1, color: 'var(--text-3)', cursor: 'grab',
+    fontSize: rem(16), lineHeight: 1, color: 'var(--text-3)', cursor: 'grab',
     userSelect: 'none', transition: 'opacity 0.15s',
   },
   calDragPlaceholder: {
@@ -3422,24 +3423,24 @@ const s = {
     border: '1px solid var(--border-md)', background: 'var(--bg)', cursor: 'pointer',
   },
   calPickerNames: { flex: 1, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
-  calOriginalName: { fontSize: 12, color: 'var(--text-3)', flexShrink: 0, whiteSpace: 'nowrap' },
+  calOriginalName: { fontSize: rem(12), color: 'var(--text-3)', flexShrink: 0, whiteSpace: 'nowrap' },
 
   cutoffLabel: {
-    display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13,
+    display: 'flex', flexDirection: 'column', gap: 4, fontSize: rem(13),
     color: 'var(--text-2)', fontWeight: 600,
   },
   peopleCheckboxRow: {
     display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 14,
   },
   checkboxLabel: {
-    display: 'flex', alignItems: 'center', gap: 6, fontSize: 14,
+    display: 'flex', alignItems: 'center', gap: 6, fontSize: rem(14),
     color: 'var(--text-2)', fontWeight: 500, cursor: 'pointer',
   },
   peopleBadgesRow: {
     display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10,
   },
   peopleBadge: {
-    fontSize: 13, padding: '3px 9px', borderRadius: 20,
+    fontSize: rem(13), padding: '3px 9px', borderRadius: 20,
     border: '1px solid var(--border-md)', fontWeight: 600,
     background: 'var(--surface)',
   },
@@ -3450,7 +3451,7 @@ const s = {
   weekBlock: { marginBottom: 10 },
   weekToggleBtn: {
     width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '10px 14px', borderRadius: 10, fontSize: 13, fontWeight: 700,
+    padding: '10px 14px', borderRadius: 10, fontSize: rem(13), fontWeight: 700,
     color: 'var(--text-2)', background: 'var(--surface)', border: '0.5px solid var(--border)',
     cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em',
     fontFamily: 'var(--font-heading)', fontStyle: 'italic', marginBottom: 8,
@@ -3465,7 +3466,7 @@ const s = {
   daySelectorRowMobile: { gap: 4 },
   dayPill: {
     display: 'inline-flex', alignItems: 'center', gap: 5,
-    padding: '8px 16px', borderRadius: 20, fontSize: 14, fontWeight: 700,
+    padding: '8px 16px', borderRadius: 20, fontSize: rem(14), fontWeight: 700,
     color: 'var(--text-2)', background: 'var(--surface)', border: '0.5px solid var(--border)',
     cursor: 'pointer',
   },
@@ -3483,7 +3484,7 @@ const s = {
 
   currentMeals: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 },
   currentPill: {
-    display: 'flex', alignItems: 'center', gap: 6, fontSize: 14,
+    display: 'flex', alignItems: 'center', gap: 6, fontSize: rem(14),
     padding: '5px 8px', borderRadius: 20, background: 'var(--bg)',
     border: '0.5px solid var(--border)', color: 'var(--text-2)',
   },
@@ -3493,7 +3494,7 @@ const s = {
     background: 'var(--bg)', border: '1px solid var(--border-md)',
   },
   currentPillInput: {
-    fontSize: 14, padding: '3px 6px', borderRadius: 16, border: 'none',
+    fontSize: rem(14), padding: '3px 6px', borderRadius: 16, border: 'none',
     background: 'transparent', color: 'var(--text-1)', minWidth: 120,
   },
   removeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', padding: 0, display: 'inline-flex', alignItems: 'center' },
@@ -3507,11 +3508,11 @@ const s = {
     width: 340, maxWidth: '90vw', textAlign: 'center',
     boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
   },
-  noticeText: { fontSize: 16, color: 'var(--text-1)', marginBottom: 16, lineHeight: 1.5 },
+  noticeText: { fontSize: rem(16), color: 'var(--text-1)', marginBottom: 16, lineHeight: 1.5 },
   shoppingPromptActions: { display: 'flex', gap: 10, justifyContent: 'center' },
   skipBtn: {
     padding: '7px 16px', borderRadius: 8, border: '0.5px solid var(--border)',
-    background: 'var(--bg)', color: 'var(--text-2)', fontSize: 15, fontWeight: 600,
+    background: 'var(--bg)', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
 
@@ -3520,13 +3521,13 @@ const s = {
     overflow: 'hidden', background: 'var(--bg)',
   },
   suggestionItem: {
-    padding: '7px 10px', fontSize: 14, cursor: 'pointer', color: 'var(--text-2)',
+    padding: '7px 10px', fontSize: rem(14), cursor: 'pointer', color: 'var(--text-2)',
     borderBottom: '0.5px solid var(--border)',
   },
 
   searchBtn: {
     width: '100%', padding: '9px', borderRadius: 8, border: '0.5px solid var(--border)',
-    background: 'var(--bg)', color: 'var(--text-1)', fontSize: 15, fontWeight: 600, cursor: 'pointer',
+    background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(15), fontWeight: 600, cursor: 'pointer',
   },
   resultsList: { display: 'flex', flexDirection: 'column', gap: 8 },
 
@@ -3541,11 +3542,11 @@ const s = {
   },
   recipeResultInfo: { flex: 1, minWidth: 0 },
   recipeResultIngredients: {
-    fontSize: 13, color: 'var(--text-3)', marginTop: 4,
+    fontSize: rem(13), color: 'var(--text-3)', marginTop: 4,
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
 
-  errorText: { color: '#dc2626', fontSize: 14, marginTop: 8 },
+  errorText: { color: '#dc2626', fontSize: rem(14), marginTop: 8 },
 
   dropZone: {
     border: '2px dashed var(--border-md)', borderRadius: 12, padding: '28px 16px',
@@ -3553,7 +3554,7 @@ const s = {
     background: 'var(--bg)',
   },
   dropZoneActive: { borderColor: 'var(--accent-blue)', background: 'rgba(60,126,195,0.08)' },
-  dropZoneText: { fontSize: 15, fontWeight: 600, color: 'var(--text-2)' },
+  dropZoneText: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-2)' },
   progressBarTrack: {
     marginTop: 12, height: 6, borderRadius: 99, background: 'var(--border)', overflow: 'hidden',
   },
@@ -3562,7 +3563,7 @@ const s = {
   },
   uploadError: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    fontSize: 13, fontWeight: 600, color: '#b42318', background: '#fef3f2',
+    fontSize: rem(13), fontWeight: 600, color: '#b42318', background: '#fef3f2',
     padding: '8px 12px', borderRadius: 8, marginBottom: 12,
   },
   uploadErrorDismiss: {
@@ -3578,29 +3579,29 @@ const s = {
   photoThumb: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
   photoDeleteBtn: {
     position: 'absolute', top: 4, right: 4, width: 27, height: 27, borderRadius: 7,
-    background: 'rgba(0,0,0,0.55)', color: 'white', fontSize: 14,
+    background: 'rgba(0,0,0,0.55)', color: 'white', fontSize: rem(14),
     display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none',
   },
 
   settingRow: { marginBottom: 16 },
-  settingLabel: { fontSize: 14, fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 },
+  settingLabel: { fontSize: rem(14), fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 },
   slider: { width: '100%', accentColor: 'var(--blue)' },
   previewBtn: {
     padding: '7px 16px', borderRadius: 8, border: '0.5px solid var(--border-md)',
-    background: 'var(--surface)', color: 'var(--text-1)', fontSize: 15, fontWeight: 600,
+    background: 'var(--surface)', color: 'var(--text-1)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
 
   dateInput: {
     padding: '7px 8px', borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: 15, background: 'var(--bg)',
+    fontSize: rem(15), background: 'var(--bg)',
   },
   colorSwatchSmall: {
     width: 19, height: 19, borderRadius: '50%', flexShrink: 0, border: '1px solid var(--border)',
   },
   cancelBtn: {
     padding: '7px 16px', borderRadius: 8, border: '0.5px solid var(--border-md)',
-    background: 'var(--surface)', color: 'var(--text-2)', fontSize: 15, fontWeight: 600,
+    background: 'var(--surface)', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
   countdownEditBlock: {
@@ -3612,7 +3613,7 @@ const s = {
   countdownEditButtons: { display: 'flex', gap: 6 },
   countdownPreviewWrap: { marginTop: 14 },
   previewLabelText: {
-    fontSize: 13, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
     letterSpacing: '0.04em', marginBottom: 8, fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   previewCard: {
@@ -3621,14 +3622,14 @@ const s = {
     padding: '8px 10px', display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 1,
   },
-  previewEmoji: { fontSize: 32, lineHeight: 1 },
+  previewEmoji: { fontSize: rem(32), lineHeight: 1 },
   previewName: {
-    fontSize: 15, fontWeight: 700, color: 'var(--text-1)', marginTop: 2,
+    fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', marginTop: 2,
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%',
   },
-  previewDays: { fontSize: 38, fontWeight: 800, lineHeight: 1.1, marginTop: 1 },
-  previewDaysLabel: { fontSize: 13, color: 'var(--text-3)', fontWeight: 500 },
-  previewToday: { fontSize: 17, fontWeight: 700, color: '#d97706', marginTop: 6 },
-  previewDone: { fontSize: 15, fontWeight: 600, color: 'var(--text-3)', marginTop: 6 },
-  previewMuted: { fontSize: 15, color: 'var(--text-3)', marginTop: 6 },
+  previewDays: { fontSize: rem(38), fontWeight: 800, lineHeight: 1.1, marginTop: 1 },
+  previewDaysLabel: { fontSize: rem(13), color: 'var(--text-3)', fontWeight: 500 },
+  previewToday: { fontSize: rem(17), fontWeight: 700, color: '#d97706', marginTop: 6 },
+  previewDone: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-3)', marginTop: 6 },
+  previewMuted: { fontSize: rem(15), color: 'var(--text-3)', marginTop: 6 },
 };
