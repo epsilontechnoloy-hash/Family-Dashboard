@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
+import { rem } from '../ui/scale';
 import { formatLongDateOrdinal } from '../utils/weekDates';
 
 export default function Screensaver({ transitionSeconds = 6, brightness = 100, onDismiss }) {
@@ -132,12 +133,12 @@ const s = {
   },
   bottomOverlay: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
-    padding: '60px 50px 46px',
+    padding: rem('60px 50px 46px'),
     background: 'linear-gradient(transparent, rgba(0,0,0,0.55))',
   },
   timeBottom: {
-    fontSize: 56, fontWeight: 600, color: 'white',
-    textShadow: '0 2px 16px rgba(0,0,0,0.6)', letterSpacing: '-1px',
+    fontSize: rem(56), fontWeight: 600, color: 'white',
+    textShadow: rem('0 2px 16px rgba(0,0,0,0.6)'), letterSpacing: rem(-1),
   },
   gradientBg: {
     position: 'absolute', inset: 0,
@@ -148,9 +149,9 @@ const s = {
     alignItems: 'center', justifyContent: 'center',
   },
   timeCentered: {
-    fontSize: 130, fontWeight: 200, color: 'white', letterSpacing: '-2px', lineHeight: 1,
+    fontSize: rem(130), fontWeight: 200, color: 'white', letterSpacing: rem(-2), lineHeight: 1,
   },
   dateCentered: {
-    fontSize: 26, fontWeight: 400, color: 'rgba(255,255,255,0.65)', marginTop: 16,
+    fontSize: rem(26), fontWeight: 400, color: 'rgba(255,255,255,0.65)', marginTop: rem(16),
   },
 };
