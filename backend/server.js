@@ -2752,6 +2752,59 @@ app.post('/api/homeschool/theme', (req, res) => {
   res.json({ ok: true, dayThemes: data.dayThemes });
 });
 
+// ── Homeschool weekly templates ───────────────────────────────────────────────
+// A template is a weekday-shaped plan — `templates[personId].Mon = [shape]` —
+// where a shape is an activity minus its id, date and done flag. It is what
+// activities get created from, not a set of activities, so applying a template
+// always produces fresh instances. Seeded from a real week so nobody has to
+// describe their typical week from scratch.
+
+// One inverted copy of HOMESCHOOL_DOW_OFFSET, so weekday spelling lives once.
+const HOMESCHOOL_DAY_BY_DOW = Object.fromEntries(
+  Object.entries(HOMESCHOOL_DOW_OFFSET).map(([day, offset]) => [offset, day])
+);
+
+const TEMPLATE_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function templateShape(activity) {
+  return {
+    title: activity.title,
+    type: activity.type || 'anytime',
+    time: activity.time || '',
+    url: activity.url || '',
+  };
+}
+
+// Snapshot one date's activities as that weekday's template. The weekday is
+// derived from the date server-side, so a client can't file a Monday under Tue.
+app.post('/api/homeschool/template/save-day', (req, res) => {
+  const { personId, date } = req.body;
+  if (!personId) return res.status(400).json({ error: 'Missing personId' });
+  if (!date || !TEMPLATE_DATE_RE.test(date)) return res.status(400).json({ error: 'Invalid date' });
+  const day = HOMESCHOOL_DAY_BY_DOW[parseDateStr(date).getDay()];
+  if (!day) return res.status(400).json({ error: 'Weekends have no template' });
+
+  const data = readHomeschool();
+  const source = (data.schedules[personId] && data.schedules[personId][date]) || [];
+  data.templates[personId] = data.templates[personId] || {};
+  data.templates[personId][day] = source.map(templateShape);
+  writeJSON(FILES.homeschool, data);
+  res.json({ ok: true, day, count: source.length, templates: data.templates });
+});
+
+// "No opinion for this weekday" — distinct from saving an empty day, which is
+// the deliberate "nothing happens on Tuesdays" case above.
+app.post('/api/homeschool/template/clear-day', (req, res) => {
+  const { personId, day } = req.body;
+  if (!HOMESCHOOL_DAYS.includes(day)) return res.status(400).json({ error: 'Invalid day' });
+  const data = readHomeschool();
+  if (data.templates[personId]) delete data.templates[personId][day];
+  writeJSON(FILES.homeschool, data);
+  res.json({ ok: true, templates: data.templates });
+});
+
+// Snapshot Mon–Fri of one week as the template. Days with no activities are
+// recorded as empty, so saving a week also clears weekdays you emptied.
 app.post('/api/homeschool/activity/add', (req, res) => {
   const { personId, date, title, type, time, url } = req.body;
   if (!personId) return res.status(400).json({ error: 'Missing personId' });
