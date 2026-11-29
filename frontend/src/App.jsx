@@ -51,7 +51,7 @@ function getStoredTab() {
 const SOLO_HOLD_MS = 500;
 
 function CalendarTab({ view, onViewChange, filters, onToggleFilter, onSoloFilter, sources, refreshToken, onAddEvent }) {
-  const { isMobile } = useScreenSize();
+  const { isMobile, isLarge } = useScreenSize();
   const holdTimerRef = useRef(null);
   const soloFiredRef = useRef(false);
 
@@ -76,7 +76,7 @@ function CalendarTab({ view, onViewChange, filters, onToggleFilter, onSoloFilter
   }
 
   return (
-    <div style={s.calendarTab}>
+    <div style={{ ...s.calendarTab, ...(isLarge ? s.calendarTabLarge : {}) }}>
       <div style={{ ...s.calendarControls, ...(isMobile ? s.calendarControlsMobile : {}) }}>
         <div style={s.viewPills}>
           {VIEW_OPTIONS.map(o => (
@@ -134,7 +134,7 @@ export default function App() {
   const [showScreensaver, setShowScreensaver] = useState(false);
   const [generalSettings, setGeneralSettings] = useState(DEFAULT_GENERAL_SETTINGS);
   const lastActivityRef = useRef(Date.now());
-  const { isMobile } = useScreenSize();
+  const { isMobile, isLarge } = useScreenSize();
   const { isDark } = useDayNight();
 
   useEffect(() => {
@@ -212,6 +212,11 @@ export default function App() {
     setCalendarView(view);
   }
 
+  // One place for the pane chrome: mobile and large-display density both
+  // resolve here instead of in nine copies of the same two spreads.
+  const paneOuterStyle = { ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}), ...(isLarge ? s.paneOuterLarge : {}) };
+  const paneLayoutStyle = { ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}), ...(isLarge ? s.paneLayoutLarge : {}) };
+
   return (
     <div style={s.app}>
       {showScreensaver && (
@@ -261,64 +266,64 @@ export default function App() {
           )}
 
           {tab === 'chores' && (
-            <div style={{ ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}) }}>
-              <div style={{ ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}) }}>
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
                 <Chores />
               </div>
             </div>
           )}
 
           {tab === 'tasks' && (
-            <div style={{ ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}) }}>
-              <div style={{ ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}) }}>
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
                 <Tasks />
               </div>
             </div>
           )}
 
           {tab === 'meals' && (
-            <div style={{ ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}) }}>
-              <div style={{ ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}) }}>
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
                 <Meals hideRecipeSourceLinks={generalSettings.hideRecipeSourceLinks} />
               </div>
             </div>
           )}
 
           {tab === 'shopping' && (
-            <div style={{ ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}) }}>
-              <div style={{ ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}) }}>
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
                 <ShoppingList />
               </div>
             </div>
           )}
 
           {tab === 'homeschool' && (
-            <div style={{ ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}) }}>
-              <div style={{ ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}) }}>
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
                 <Homeschool />
               </div>
             </div>
           )}
 
           {tab === 'beach' && (
-            <div style={{ ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}) }}>
-              <div style={{ ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}) }}>
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
                 <Beach />
               </div>
             </div>
           )}
 
           {tab === 'timer' && (
-            <div style={{ ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}) }}>
-              <div style={{ ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}) }}>
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
                 <Timer />
               </div>
             </div>
           )}
 
           {tab === 'edit' && (
-            <div style={{ ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}) }}>
-              <div style={{ ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}) }}>
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
                 <EditTab
                   onPreviewScreensaver={previewScreensaver}
                   onScreensaverSettingsSaved={setScreensaverSettings}
@@ -356,6 +361,9 @@ const s = {
   paneOuterMobile: {
     padding: 7,
   },
+  paneOuterLarge: {
+    padding: 18,
+  },
   paneLayout: {
     height: '100%', padding: 12,
     background: 'var(--surface)', borderRadius: 'var(--radius-xl)',
@@ -366,8 +374,14 @@ const s = {
   paneLayoutMobile: {
     padding: 6,
   },
+  paneLayoutLarge: {
+    padding: 16,
+  },
   calendarTab: {
     display: 'flex', flexDirection: 'column', height: '100%', padding: 12, gap: 10,
+  },
+  calendarTabLarge: {
+    padding: 18, gap: 14,
   },
   calendarControls: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',

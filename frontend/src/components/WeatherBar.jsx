@@ -83,7 +83,7 @@ function ForecastStrip({ daily }) {
 
 export default function WeatherBar() {
   const [weather, setWeather] = useState(null);
-  const { isMobile } = useScreenSize();
+  const { isMobile, isLarge } = useScreenSize();
 
   useEffect(() => {
     api.weather().then(setWeather).catch(console.error);
@@ -103,17 +103,17 @@ export default function WeatherBar() {
   const now = new Date();
 
   return (
-    <div style={{ ...styles.bar, ...(isMobile ? styles.barMobile : {}) }}>
+    <div style={{ ...styles.bar, ...(isMobile ? styles.barMobile : {}), ...(isLarge ? styles.barLarge : {}) }}>
       {!isMobile && <CountdownWidget />}
 
       <div style={{ ...styles.current, ...(isMobile ? styles.currentMobile : {}) }}>
         <div style={styles.iconCol}>
-          <Icon name={w.icon} size={isMobile ? 34 : 42} style={{ color: w.tint }} />
+          <Icon name={w.icon} size={isLarge ? 50 : isMobile ? 34 : 42} style={{ color: w.tint }} />
           <div style={styles.condLabel}>{w.label}</div>
         </div>
         <div style={styles.tempCol}>
-          <div style={styles.temp}>{Math.round(cur.temperature_2m)}°F</div>
-          {weather.location && <div style={styles.desc}>{weather.location}</div>}
+          <div style={{ ...styles.temp, ...(isLarge ? styles.tempLarge : {}) }}>{Math.round(cur.temperature_2m)}°F</div>
+          {weather.location && <div style={{ ...styles.desc, ...(isLarge ? styles.descLarge : {}) }}>{weather.location}</div>}
         </div>
         {!isMobile && (
           <div style={styles.meta}>
@@ -126,9 +126,9 @@ export default function WeatherBar() {
       {!isMobile && <ForecastStrip daily={daily} />}
 
       <div style={styles.clockWrap}>
-        <div style={{ ...styles.clock, ...(isMobile ? styles.clockMobile : {}) }}>
+        <div style={{ ...styles.clock, ...(isMobile ? styles.clockMobile : {}), ...(isLarge ? styles.clockLarge : {}) }}>
           {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          <div style={styles.date}>{formatLongDateOrdinal(now)}</div>
+          <div style={{ ...styles.date, ...(isLarge ? styles.dateLarge : {}) }}>{formatLongDateOrdinal(now)}</div>
         </div>
         <ReminderPopup />
       </div>
@@ -145,6 +145,9 @@ const styles = {
   },
   barMobile: {
     gap: 10, padding: '8px 12px', justifyContent: 'space-between',
+  },
+  barLarge: {
+    gap: 24, padding: '18px 30px',
   },
   // Shrinkable, but with a much higher floor than before — forecast is the
   // one that should give up room first (it has 5 days' worth of slack to
@@ -172,10 +175,12 @@ const styles = {
   // temperature is the one thing that should always render at full size.
   tempCol: { flexShrink: 0, minWidth: 0 },
   temp: { fontSize: 28, fontWeight: 600, lineHeight: 1, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
+  tempLarge: { fontSize: 36 },
   desc: {
     fontSize: 14, fontFamily: 'var(--font-heading)', color: 'var(--text-2)', marginTop: 2,
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220,
   },
+  descLarge: { fontSize: 16, maxWidth: 280 },
   meta: {
     display: 'flex', flexDirection: 'column', gap: 3, fontSize: 13, color: 'var(--text-2)', marginLeft: 6,
     flexShrink: 1, minWidth: 0, overflow: 'hidden',
@@ -211,5 +216,9 @@ const styles = {
   clockMobile: {
     fontSize: 17, minWidth: 0,
   },
+  clockLarge: {
+    fontSize: 36, minWidth: 210,
+  },
   date: { fontSize: 14, fontWeight: 400, color: 'var(--text-2)', marginTop: 2 },
+  dateLarge: { fontSize: 16 },
 };
