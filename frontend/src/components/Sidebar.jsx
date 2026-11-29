@@ -29,10 +29,10 @@ const DENSITY = {
 };
 const RAIL_WIDTH = { normal: 84, large: 96, xl: 108 };
 
-function TabButton({ t, active, hideLabel, tier, onClick }) {
+function TabButton({ t, active, hideLabel, density, onClick }) {
   return (
     <button
-      style={{ ...s.item, padding: rem(tier.itemPad), gap: rem(tier.gap) }}
+      style={{ ...s.item, padding: rem(density.itemPad), gap: rem(density.gap) }}
       onClick={onClick}
       aria-label={t.label}
       aria-current={active ? 'page' : undefined}
@@ -40,20 +40,20 @@ function TabButton({ t, active, hideLabel, tier, onClick }) {
     >
       <div style={{
         ...s.pill,
-        width: rem(tier.pill[0]),
-        height: rem(tier.pill[1]),
-        borderRadius: rem(tier.pill[2]),
+        width: rem(density.pill[0]),
+        height: rem(density.pill[1]),
+        borderRadius: rem(density.pill[2]),
         ...(active ? s.pillActive : {}),
       }}>
         <Icon
           name={t.icon}
-          size={tier.icon}
+          size={density.icon}
           strokeWidth={active ? 2.2 : 2}
           style={{ color: active ? 'var(--sidebar-active-text)' : 'var(--sidebar-inactive)' }}
         />
       </div>
       {!hideLabel && (
-        <span style={{ ...s.label, fontSize: rem(tier.label), ...(active ? s.labelActive : {}) }}>{t.label}</span>
+        <span style={{ ...s.label, fontSize: rem(density.label), ...(active ? s.labelActive : {}) }}>{t.label}</span>
       )}
     </button>
   );
@@ -63,7 +63,7 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
   const { isMobile, isShort, isLarge, isXl } = useScreenSize();
   // Short viewports win over wide ones: fitting all ten items on screen
   // matters more than matching a TV's proportions.
-  const tier = isShort ? DENSITY.compact : DENSITY.normal;
+  const density = isShort ? DENSITY.compact : DENSITY.normal;
   const railWidth = isMobile ? 66 : isXl ? RAIL_WIDTH.xl : isLarge ? RAIL_WIDTH.large : RAIL_WIDTH.normal;
   const withLabel = t => navLabels[t.id] ? { ...t, label: navLabels[t.id] } : t;
   const mainTabs = TABS
@@ -79,7 +79,7 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
           t={t}
           active={tab === t.id}
           hideLabel={isMobile}
-          tier={tier}
+          density={density}
           onClick={() => onChange(t.id)}
         />
       ))}
@@ -91,7 +91,7 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
         t={manageTab}
         active={tab === manageTab.id}
         hideLabel={isMobile}
-        tier={tier}
+        density={density}
         onClick={() => onChange(manageTab.id)}
       />
     </nav>
@@ -103,18 +103,18 @@ const s = {
     display: 'flex', flexDirection: 'column', alignItems: 'center',
     flexShrink: 0, height: '100%',
     background: 'linear-gradient(var(--sidebar-top), var(--sidebar-bottom))',
-    padding: rem('14px 0'), gap: 2, overflowY: 'auto',
+    padding: rem('14px 0'), gap: rem(2), overflowY: 'auto',
   },
   wrapShort: { padding: rem('8px 0'), gap: 0 },
   item: {
     display: 'flex', flexDirection: 'column', alignItems: 'center',
     justifyContent: 'center', width: '100%',
     background: 'transparent', border: 'none',
-    cursor: 'pointer', borderRadius: 14, flexShrink: 0,
+    cursor: 'pointer', borderRadius: rem(14), flexShrink: 0,
   },
   // Pushes Manage down to the bottom of the sidebar regardless of how many
   // toggleable items are shown/hidden above it.
-  spacer: { flex: 1, minHeight: 8 },
+  spacer: { flex: 1, minHeight: rem(8) },
   divider: { width: rem(28), height: 1, background: 'rgba(255,255,255,0.16)', marginBottom: rem(8), flexShrink: 0 },
   pill: {
     display: 'flex', alignItems: 'center', justifyContent: 'center',

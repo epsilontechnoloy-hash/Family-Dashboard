@@ -8,10 +8,8 @@ import { rem } from '../ui/scale';
 // Sizes are authored in px (size={16}) and applied as a CSS rem dimension, so
 // every icon in the app follows the root scale alongside the text it sits next
 // to. This is the only place a size is interpreted — callers keep passing the
-// number the design was drawn at.
-function dimension(size) {
-  return typeof size === 'number' ? rem(size) : size;
-}
+// number the design was drawn at, and a CSS string still passes through rem()
+// untouched for the rare icon that must stay a fixed size.
 
 const STROKE = {
   fill: 'none',
@@ -98,7 +96,7 @@ export default function Icon({ name, size = 20, strokeWidth, style, ...rest }) {
   if (!inner) return null;
   const stroke = strokeWidth ? { ...STROKE, strokeWidth } : STROKE;
   const fillIcons = { play: true, moon: true, droplet: true, thermometer: true };
-  const dim = dimension(size);
+  const dim = rem(size);
   return (
     <svg
       viewBox="0 0 24 24"
@@ -115,7 +113,7 @@ export default function Icon({ name, size = 20, strokeWidth, style, ...rest }) {
 
 // Filled/outline star — favorites and ratings need an explicit fill toggle.
 export function StarIcon({ filled = false, size = 20, style, ...rest }) {
-  const dim = dimension(size);
+  const dim = rem(size);
   return (
     <svg
       viewBox="0 0 24 24"
