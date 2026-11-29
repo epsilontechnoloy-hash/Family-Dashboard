@@ -389,30 +389,32 @@ function WeekSection({
                           {activity.type === 'scheduled' && activity.time && (
                             <span style={s.timeBadge}>{formatTime(activity.time)}</span>
                           )}
-                          <span style={{ ...s.activityTitle, ...(activity.done ? s.activityDone : {}) }}>
-                            {activity.title}
-                          </span>
-                          {activity.url && (
-                            <a
-                              href={activity.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={s.linkIcon}
-                              title="Open material"
-                              aria-label="Open material"
+                          <div style={s.activityBody}>
+                            <span style={{ ...s.activityTitle, ...(activity.done ? s.activityDone : {}) }}>
+                              {activity.title}
+                            </span>
+                            {activity.url && (
+                              <a
+                                href={activity.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={s.linkIcon}
+                                title="Open material"
+                                aria-label="Open material"
+                              >
+                                <Icon name="link" size={15} />
+                              </a>
+                            )}
+                            <button
+                              className="hs-no-print"
+                              style={s.deleteBtn}
+                              onClick={() => onDeleteActivity(dateKey, activity.id)}
+                              title="Delete"
+                              aria-label="Delete activity"
                             >
-                              <Icon name="link" size={15} />
-                            </a>
-                          )}
-                          <button
-                            className="hs-no-print"
-                            style={s.deleteBtn}
-                            onClick={() => onDeleteActivity(dateKey, activity.id)}
-                            title="Delete"
-                            aria-label="Delete activity"
-                          >
-                            <Icon name="x" size={15} />
-                          </button>
+                              <Icon name="x" size={15} />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -925,7 +927,7 @@ const s = {
   },
 
   activityRow: {
-    display: 'flex', alignItems: 'center', gap: 7, padding: '6px 7px',
+    display: 'flex', alignItems: 'center', gap: 7, padding: '6px 7px', flexWrap: 'wrap',
     background: 'var(--surface)', borderRadius: 9, border: '0.5px solid var(--border)',
   },
   check: {
@@ -939,6 +941,9 @@ const s = {
     fontSize: 11, fontWeight: 700, color: 'var(--blue-text)', background: 'var(--blue-bg)',
     padding: '2px 7px', borderRadius: 20, flexShrink: 0, whiteSpace: 'nowrap',
   },
+  // The title and its buttons travel together: below ~120px the whole group
+  // wraps to its own line instead of squeezing the title to one letter per line.
+  activityBody: { flex: '1 1 120px', minWidth: 120, display: 'flex', alignItems: 'center', gap: 6 },
   activityTitle: { flex: 1, fontSize: 14, color: 'var(--text-1)', minWidth: 0, wordBreak: 'break-word' },
   activityDone: { textDecoration: 'line-through', color: 'var(--text-3)' },
   linkIcon: { textDecoration: 'none', flexShrink: 0, color: 'var(--blue)', display: 'flex', alignItems: 'center' },
