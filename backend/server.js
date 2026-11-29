@@ -2805,6 +2805,28 @@ app.post('/api/homeschool/template/clear-day', (req, res) => {
 
 // Snapshot Mon–Fri of one week as the template. Days with no activities are
 // recorded as empty, so saving a week also clears weekdays you emptied.
+
+app.post('/api/homeschool/template/save-week', (req, res) => {
+  const { personId, weekStart } = req.body;
+  if (!personId) return res.status(400).json({ error: 'Missing personId' });
+  if (!weekStart || !TEMPLATE_DATE_RE.test(weekStart)) return res.status(400).json({ error: 'Invalid weekStart' });
+
+  const start = parseDateStr(weekStart);
+  const data = readHomeschool();
+  data.templates[personId] = data.templates[personId] || {};
+  for (const [day, offset] of Object.entries(HOMESCHOOL_DOW_OFFSET)) {
+    const date = toDateStr(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset));
+    const list = (data.schedules[personId] && data.schedules[personId][date]) || [];
+    data.templates[personId][day] = list.map(templateShape);
+  }
+  writeJSON(FILES.homeschool, data);
+  res.json({ ok: true, templates: data.templates });
+});
+
+// Copy one person's template onto one week, inside an already-read store.
+// fill-empty (default) never touches a day that already has activities;
+// replace rebuilds the day from the template, which also drops that day's
+// completion state. Applied items are always fresh, unchecked instances.
 app.post('/api/homeschool/activity/add', (req, res) => {
   const { personId, date, title, type, time, url } = req.body;
   if (!personId) return res.status(400).json({ error: 'Missing personId' });
