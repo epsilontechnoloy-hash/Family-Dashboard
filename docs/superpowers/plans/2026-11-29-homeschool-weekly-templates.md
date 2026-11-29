@@ -5,11 +5,35 @@
 
 **Goal:** Stop re-typing the whole homeschool week. Each child gets a "typical week" template that can be seeded from a real week and applied to future weeks — for one child or all of them — without losing hand-entered changes.
 
-**Architecture:** One new `templates` map inside the existing `data/homeschool.json`, keyed by `personId` then weekday (`Mon`…`Fri`), holding activity *shapes* (`title`, `type`, `time`, `url`) with no `id` and no `done`. Five new endpoints in the existing homeschool section of `backend/server.js` seed, clear and apply templates; `GET /api/homeschool` starts returning `templates`. The frontend gets one modal on the Homeschool tab; nothing else changes shape.
+**Architecture:** One new `templates` map inside the existing `data/homeschool.json`, keyed by `personId` then weekday (`Mon`…`Fri`), holding activity *shapes* (`title`, `type`, `time`, `url`) with no `id` and no `done`. It is **sparse** — a weekday exists only while it has shapes — so "no template for Tuesday" has exactly one representation. Five endpoints in the existing homeschool section of `backend/server.js` seed, clear and apply templates; `GET /api/homeschool` returns `templates`. The frontend gets one modal, in its own file, on the Homeschool tab; nothing else changes shape.
 
 **Tech Stack:** Express 4 + Node, flat JSON on disk (`readJSON`/`writeJSON`), React 18 + Vite, inline style objects, no new dependencies.
 
 **Spec:** this plan argues from the approved approach in the conversation — *weekly template, per child, seeded from a real week, filling empty days only by default, applicable to all children at once*. There is no separate design document.
+
+## As shipped
+
+The tasks below are the plan that was followed; this section is the contract that actually shipped after the post-implementation review. Where a task's snippet disagrees with this table, this table wins.
+
+| Endpoint | Request | Response |
+| --- | --- | --- |
+| `GET /api/homeschool?start&end` | — | `{ dayThemes, schedules, templates, recentActivities }` |
+| `POST /api/homeschool/template/save-day` | `{ personId, date }` | `{ ok, count, templates }` |
+| `POST /api/homeschool/template/clear-day` | `{ personId, day }` | `{ ok, templates }` |
+| `POST /api/homeschool/template/save-week` | `{ personId, weekStart }` | `{ ok, templates }` |
+| `POST /api/homeschool/template/apply` | `{ personId, weekStart, mode? }` | `{ ok, applied, skipped, schedules: { [personId]: { date: Activity[] } }, templates }` |
+| `POST /api/homeschool/template/apply-all` | `{ weekStart, mode? }` | `{ ok, applied, skipped, children, schedules: { [personId]: { date: Activity[] } }, templates }` |
+
+Shapes and rules as shipped:
+
+- **`templates` is sparse.** `templates[personId][day]` exists only when that weekday has at least one shape; there are no empty arrays and no empty person objects. `readHomeschool()` prunes legacy `[]` days, stray `Sat`/`Sun` keys and template-less people on every read, so old files self-heal.
+- **`applied` and `skipped` are totals** (numbers), not per-weekday maps. `apply` returns one schedule keyed by `personId` — the same shape `apply-all` returns — so the client merges both responses through one code path.
+- **`schedules` covers the target week only**, all five weekdays, including days the apply left alone.
+- `mode` is `fill-empty` unless it is exactly `replace`; anything else (including absent) is the safe default.
+- `save-day` derives the weekday from `date` server-side and answers `400 {"error":"Weekends have no template"}` for a Saturday or Sunday.
+- `save-day` on a day with no activities, and `clear-day`, both remove that weekday — the difference is only where the data came from.
+- Shared helpers in `server.js`: `HOMESCHOOL_DAY_BY_DOW`, `TEMPLATE_DATE_RE`, `templateShape`, `nextHomeschoolId`, `parseWeekStart`, `weekdayDate`, `setTemplateDay`, `applyTemplateToWeek`.
+- The modal lives in `frontend/src/components/HomeschoolTemplateModal.jsx` with its own style object; `Homeschool.jsx` keeps the header button (`Icon name="clipboard-list"`). Target buttons come from the three week ranges' own labels.
 
 ## Global Constraints
 
@@ -21,7 +45,7 @@
 - **Storage stays in `data/homeschool.json`.** No new files under `FILES`, no change to `docker-compose.yml`, no data migration for existing installs (missing `templates` reads as `{}`).
 - **Apply-all is scoped by the templates themselves**, not by a children list: only people who actually have template days can be touched, so an adult who never seeded one cannot be affected.
 - **Do not stage `.claude/` or `skills-lock.json`.** They are untracked leftovers from an earlier tooling install and are not part of this work.
-- **Match the surrounding code:** section-header comments in `server.js`, inline style objects and the existing `s.*` naming in `Homeschool.jsx`, `isMobile` branches preserved.
+- **Match the surrounding code:** section-header comments in `server.js`, inline style objects — `s.*` in `Homeschool.jsx`, `m.*` inside the modal's own file.
 
 ## Review Focus
 
@@ -31,7 +55,7 @@ The failure modes most likely to bite a household using this:
 2. **Completed checkmarks survive a replace.** Replaced days must come back unchecked; a stale `done: true` would tell a kid they finished work they never did.
 3. **A template lands on the wrong weekday.** Deriving the weekday from a date (not from a client string), and rejecting Saturday/Sunday with a 400, keeps `templates.Mon` meaning Monday.
 4. **A second child inherits the first child's template.** Every endpoint keys on `personId`; applying for the selected child must never touch another child's dates.
-5. **Apply-all reaches a person it shouldn't.** It iterates template owners only, and a person with an all-empty template produces no writes.
+5. **Apply-all reaches a person it shouldn't.** It iterates template owners only; because storage is sparse, having a key in `templates` already means having a templated weekday.
 6. **The tablet and the container disagree about which week "this week" is.** The client sends explicit `weekStart` / `date` strings; the server must not re-derive "today" on its own when the client already answered.
 
 ---
@@ -109,13 +133,13 @@ In `readHomeschool()`, after the existing normalisation:
 ```js
 data.templates = data.templates || {};
 for (const [personId, days] of Object.entries(data.templates)) {
-  data.templates[personId] = Object.fromEntries(
-    HOMESCHOOL_DAYS.filter(d => Array.isArray(days && days[d])).map(d => [d, days[d]])
-  );
+  const kept = HOMESCHOOL_DAYS.filter(d => Array.isArray(days && days[d]) && days[d].length > 0);
+  if (kept.length) data.templates[personId] = Object.fromEntries(kept.map(d => [d, days[d]]));
+  else delete data.templates[personId];
 }
 ```
 
-That filter is what keeps stray `Sat`/`Sun` keys (from an old file or a bad client) out of the model.
+That filter keeps stray `Sat`/`Sun` keys (from an old file or a bad client) out of the model, and the `length > 0` half keeps empty weekdays and template-less people out of it too — so a reader never has to distinguish "absent" from "empty".
 
 - [ ] **Step 2: Return it**
 
@@ -141,7 +165,7 @@ git commit -m "Add templates to the homeschool store and response"
 - Modify: `backend/server.js` — homeschool section, after `POST /api/homeschool/theme`
 
 **Interfaces:**
-- `POST /api/homeschool/template/save-day` `{ personId, date }` → `{ ok, day, count, templates }`
+- `POST /api/homeschool/template/save-day` `{ personId, date }` → `{ ok, count, templates }`
 - `POST /api/homeschool/template/clear-day` `{ personId, day }` → `{ ok, templates }`
 
 - [ ] **Step 1: Write both routes**
@@ -153,46 +177,67 @@ const HOMESCHOOL_DAY_BY_DOW = Object.fromEntries(
   Object.entries(HOMESCHOOL_DOW_OFFSET).map(([day, offset]) => [offset, day])
 );
 
+const TEMPLATE_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function templateShape(activity) {
+  return {
+    title: activity.title,
+    type: activity.type || 'anytime',
+    time: activity.time || '',
+    url: activity.url || '',
+  };
+}
+
+// Write one weekday's shapes, or drop it — and drop the person with their last
+// weekday — so an empty template never sits in the store looking like a plan.
+function setTemplateDay(data, personId, day, shapes) {
+  const person = data.templates[personId] || {};
+  if (shapes.length) person[day] = shapes;
+  else delete person[day];
+  if (Object.keys(person).length) data.templates[personId] = person;
+  else delete data.templates[personId];
+}
+
 // Snapshot one date's activities as that weekday's template. The weekday is
 // derived from the date server-side so a client can't file a Monday under Tue.
 app.post('/api/homeschool/template/save-day', (req, res) => {
   const { personId, date } = req.body;
-  if (!personId) return res.status(400).json({ error: 'Missing personId' });
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Invalid date' });
-  const day = HOMESCHOOL_DAY_BY_DOW[parseDateStr(date).getDay()];
+  const start = personId && TEMPLATE_DATE_RE.test(date || '') ? parseDateStr(date) : null;
+  if (!start) return res.status(400).json({ error: 'personId and a date are required' });
+  const day = HOMESCHOOL_DAY_BY_DOW[start.getDay()];
   if (!day) return res.status(400).json({ error: 'Weekends have no template' });
 
   const data = readHomeschool();
   const source = (data.schedules[personId] && data.schedules[personId][date]) || [];
-  data.templates[personId] = data.templates[personId] || {};
-  data.templates[personId][day] = source.map(a => ({
-    title: a.title, type: a.type || 'anytime', time: a.time || '', url: a.url || '',
-  }));
+  setTemplateDay(data, personId, day, source.map(templateShape));
   writeJSON(FILES.homeschool, data);
-  res.json({ ok: true, day, count: source.length, templates: data.templates });
+  res.json({ ok: true, count: source.length, templates: data.templates });
 });
-```
 
-Note `save-day` records the day even when it is empty — that is how you say "this weekday has nothing in the typical week". `clear-day` is the separate "no opinion" operation:
-
-```js
+// Removing a weekday is its own action: emptying that day in the real week would
+// throw away what actually happened there.
 app.post('/api/homeschool/template/clear-day', (req, res) => {
   const { personId, day } = req.body;
-  if (!HOMESCHOOL_DAYS.includes(day)) return res.status(400).json({ error: 'Invalid day' });
+  if (!personId || !HOMESCHOOL_DAYS.includes(day)) {
+    return res.status(400).json({ error: 'personId and a weekday are required' });
+  }
   const data = readHomeschool();
-  if (data.templates[personId]) delete data.templates[personId][day];
+  setTemplateDay(data, personId, day, []);
   writeJSON(FILES.homeschool, data);
   res.json({ ok: true, templates: data.templates });
 });
 ```
 
+Because storage is sparse, `save-day` against a day with no activities removes that weekday — which is the same outcome as `clear-day`. The two stay separate because `clear-day` is the only way to drop a templated weekday whose real-world day still has activities you want to keep.
+
 - [ ] **Step 2: Check**
 
 Seed two activities on `2026-12-02` (a Wednesday), then:
 `curl -s -XPOST $B/homeschool/template/save-day -d '{"personId":"<id>","date":"2026-12-02"}' -H 'Content-Type: application/json'`
-Expected: `"day":"Wed"`, `"count":2`, and `templates.<id>.Wed` holding both titles in insertion order.
+Expected: `"count":2` and `templates.<id>.Wed` holding both titles in insertion order, with no `id` or `done` on the shapes.
 Then `save-day` with `2026-12-05` (Saturday) → `400 {"error":"Weekends have no template"}`.
-Then `clear-day` with `{"personId":"<id>","day":"Wed"}` → `Wed` gone from `templates`.
+Then `save-day` with a weekday that has no activities → `Wed` (or that weekday) gone from `templates`, not stored as `[]`.
+Then `clear-day` with `{"personId":"<id>","day":"Wed"}` → `Wed` gone; if it was the last weekday, `templates.<id>` is gone too.
 
 - [ ] **Step 3: Commit**
 
@@ -214,35 +259,42 @@ git commit -m "Add homeschool template save-day and clear-day endpoints"
 - [ ] **Step 1: Write the route**
 
 ```js
-// Snapshot Mon–Fri of one week as the template. Days with no activities are
-// recorded as empty, so saving a week also clears weekdays you emptied.
+// Snapshot Mon–Fri of one week. Weekdays with nothing planned drop out of the
+// template, so saving a week also clears the days you emptied.
 app.post('/api/homeschool/template/save-week', (req, res) => {
   const { personId, weekStart } = req.body;
-  if (!personId) return res.status(400).json({ error: 'Missing personId' });
-  if (!weekStart || !/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return res.status(400).json({ error: 'Invalid weekStart' });
+  const start = personId && parseWeekStart(weekStart);
+  if (!start) return res.status(400).json({ error: 'personId and a week start date are required' });
 
-  const start = parseDateStr(weekStart);
   const data = readHomeschool();
-  data.templates[personId] = data.templates[personId] || {};
   for (const [day, offset] of Object.entries(HOMESCHOOL_DOW_OFFSET)) {
-    const date = toDateStr(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset));
+    const date = weekdayDate(start, offset);
     const list = (data.schedules[personId] && data.schedules[personId][date]) || [];
-    data.templates[personId][day] = list.map(a => ({
-      title: a.title, type: a.type || 'anytime', time: a.time || '', url: a.url || '',
-    }));
+    setTemplateDay(data, personId, day, list.map(templateShape));
   }
   writeJSON(FILES.homeschool, data);
   res.json({ ok: true, templates: data.templates });
 });
 ```
 
-Reuse the existing `HOMESCHOOL_DOW_OFFSET` (`{Mon:1,…Fri:5}`) — and the `HOMESCHOOL_DAY_BY_DOW` inverse from Task 2 for reverse lookups — rather than declaring another map.
+Reuse the existing `HOMESCHOOL_DOW_OFFSET` (`{Mon:1,…Fri:5}`) — and the `HOMESCHOOL_DAY_BY_DOW` inverse from Task 2 for reverse lookups — rather than declaring another map. Two more helpers sit with this block and are shared by every template route:
+
+```js
+// Accepts any date in the target week; the weekday rows follow from it.
+function parseWeekStart(value) {
+  return typeof value === 'string' && TEMPLATE_DATE_RE.test(value) ? parseDateStr(value) : null;
+}
+
+function weekdayDate(start, offset) {
+  return toDateStr(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset));
+}
+```
 
 - [ ] **Step 2: Check**
 
 With activities on two weekdays of `2026-11-30`'s week:
 `curl -s -XPOST $B/homeschool/template/save-week -d '{"personId":"<id>","weekStart":"2026-11-29"}' -H 'Content-Type: application/json'`
-Expected: `templates.<id>` has exactly the five Mon–Fri keys; the populated days carry the right titles; the other three are `[]`.
+Expected: `templates.<id>` has only the populated weekdays, carrying the right titles — the empty weekdays are absent rather than `[]`.
 
 - [ ] **Step 3: Commit**
 
@@ -259,57 +311,60 @@ git commit -m "Add homeschool template save-week endpoint"
 - Modify: `backend/server.js` — homeschool section
 
 **Interfaces:**
-- `POST /api/homeschool/template/apply` `{ personId, weekStart, mode? }` → `{ ok, applied, skipped, schedules, templates }`, where `schedules` is that child's `dateString → Activity[]` for the target week only.
-- `POST /api/homeschool/template/apply-all` `{ weekStart, mode? }` → `{ ok, results: { [personId]: { applied, skipped } }, schedules: { [personId]: { dateString: Activity[] } }, templates }`.
+- `POST /api/homeschool/template/apply` `{ personId, weekStart, mode? }` → `{ ok, applied, skipped, schedules: { [personId]: { dateString: Activity[] } }, templates }`
+- `POST /api/homeschool/template/apply-all` `{ weekStart, mode? }` → `{ ok, applied, skipped, children, schedules: { [personId]: { dateString: Activity[] } }, templates }`
 
-Both routes call one helper, so the two modes and the fill-empty guard exist in exactly one place.
+`applied` and `skipped` are **totals**, and both routes return `schedules` keyed by `personId` so the client merges either response with one code path. `schedules` always covers all five weekdays of the target week, including days the apply left alone. Both routes call one helper, so the two modes and the fill-empty guard exist in exactly one place.
 
 - [ ] **Step 1: The shared helper**
 
 ```js
-// Copy one person's template days onto one week, inside an already-read store.
-// fill-empty (default) never touches a day that already has activities;
-// replace rebuilds the day from the template, which also drops its completion
-// state. Applied items are always fresh instances with done: false.
-function applyTemplateToWeek(data, personId, start, applyMode) {
+// Copy one person's template onto one week inside an already-read store. The
+// default only fills days with nothing planned yet; `replace` rebuilds each
+// templated day from scratch, which also drops that day's checkmarks.
+function applyTemplateToWeek(data, personId, start, replace) {
   const template = data.templates[personId] || {};
-  data.schedules[personId] = data.schedules[personId] || {};
+  const schedule = (data.schedules[personId] = data.schedules[personId] || {});
+  const week = {};
+  let applied = 0;
+  let skipped = 0;
 
-  const applied = {}, skipped = {}, schedules = {};
   for (const [day, offset] of Object.entries(HOMESCHOOL_DOW_OFFSET)) {
-    const date = toDateStr(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset));
-    const existing = data.schedules[personId][date] || [];
-    const items = template[day];
-    if (!Array.isArray(items) || items.length === 0) { schedules[date] = existing; continue; }
-    if (applyMode === 'fill-empty' && existing.length > 0) {
-      skipped[day] = existing.length;
-      schedules[date] = existing;
+    const date = weekdayDate(start, offset);
+    const existing = schedule[date] || [];
+    const shapes = template[day];
+    if (!shapes) {
+      week[date] = existing;
       continue;
     }
-    schedules[date] = items.map(t => ({
-      id: `hs${Date.now()}${Math.random().toString(36).slice(2, 6)}`,
-      title: t.title, type: t.type || 'anytime', time: t.time || '',
-      url: t.url || '', done: false,
-    }));
-    data.schedules[personId][date] = schedules[date];
-    applied[day] = schedules[date].length;
+    if (!replace && existing.length) {
+      skipped += existing.length;
+      week[date] = existing;
+      continue;
+    }
+    week[date] = shapes.map(shape => ({ id: nextHomeschoolId(), ...shape, done: false }));
+    schedule[date] = week[date];
+    applied += week[date].length;
   }
-  return { applied, skipped, schedules };
+
+  return { applied, skipped, week };
 }
 ```
+
+`nextHomeschoolId()` is the `hs…` formula the add-activity route already used; it now lives next to the template helpers so both call one copy. `template[day]` being absent is the whole "this weekday has no template" test — no length checks.
 
 - [ ] **Step 2: The two routes**
 
 ```js
 app.post('/api/homeschool/template/apply', (req, res) => {
   const { personId, weekStart, mode } = req.body;
-  if (!personId) return res.status(400).json({ error: 'Missing personId' });
-  if (!weekStart || !/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return res.status(400).json({ error: 'Invalid weekStart' });
+  const start = personId && parseWeekStart(weekStart);
+  if (!start) return res.status(400).json({ error: 'personId and a week start date are required' });
 
   const data = readHomeschool();
-  const result = applyTemplateToWeek(data, personId, parseDateStr(weekStart), mode === 'replace' ? 'replace' : 'fill-empty');
+  const { applied, skipped, week } = applyTemplateToWeek(data, personId, start, mode === 'replace');
   writeJSON(FILES.homeschool, data);
-  res.json({ ok: true, ...result, templates: data.templates });
+  res.json({ ok: true, applied, skipped, schedules: { [personId]: week }, templates: data.templates });
 });
 
 // Every child at once. Scoped by template ownership rather than a people list:
@@ -317,34 +372,36 @@ app.post('/api/homeschool/template/apply', (req, res) => {
 // who was never set up) is untouched by construction.
 app.post('/api/homeschool/template/apply-all', (req, res) => {
   const { weekStart, mode } = req.body;
-  if (!weekStart || !/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return res.status(400).json({ error: 'Invalid weekStart' });
+  const start = parseWeekStart(weekStart);
+  if (!start) return res.status(400).json({ error: 'A week start date is required' });
 
   const data = readHomeschool();
-  const start = parseDateStr(weekStart);
-  const applyMode = mode === 'replace' ? 'replace' : 'fill-empty';
-  const results = {}, schedules = {};
-
-  for (const [personId, days] of Object.entries(data.templates)) {
-    const hasAny = HOMESCHOOL_DAYS.some(d => Array.isArray(days[d]) && days[d].length > 0);
-    if (!hasAny) continue;
-    const result = applyTemplateToWeek(data, personId, start, applyMode);
-    results[personId] = { applied: result.applied, skipped: result.skipped };
-    schedules[personId] = result.schedules;
+  const schedules = {};
+  let applied = 0;
+  let skipped = 0;
+  let children = 0;
+  for (const personId of Object.keys(data.templates)) {
+    const result = applyTemplateToWeek(data, personId, start, mode === 'replace');
+    schedules[personId] = result.week;
+    applied += result.applied;
+    skipped += result.skipped;
+    children += 1;
   }
-
   writeJSON(FILES.homeschool, data);
-  res.json({ ok: true, results, schedules, templates: data.templates });
+  res.json({ ok: true, applied, skipped, children, schedules, templates: data.templates });
 });
 ```
 
+Because `templates` is sparse, every key in it is a person with at least one templated weekday — so `apply-all` needs no `hasAny` guard, and iterating `Object.keys(data.templates)` is already the "who has a template" list.
+
 - [ ] **Step 3: Check**
 
-1. Fill-empty onto a week where Wednesday already has one activity → `skipped` contains `Wed: 1`, Wednesday's list unchanged.
-2. Fill-empty onto the same week again → `applied` is `{}` (idempotent).
-3. Replace onto that week → `applied.Wed` equals the template count, and every item has `done:false` even though the old ones were checked.
-4. Apply against a child with no template → `applied` `{}`, no writes, 200.
-5. `apply-all` with two kids templated and a third not: `results` has exactly the two, `schedules` has no key for the third, and the third child's dates are byte-identical before and after.
-6. `apply-all` against a store where one person's template is all empty arrays → that person is absent from `results`, nothing written.
+1. Fill-empty onto a week where Wednesday already has one activity → `skipped` is `1`, Wednesday's list unchanged, and `schedules.<id>.Wed` is that untouched list.
+2. Fill-empty onto the same week again → `applied` is `0` (idempotent).
+3. Replace onto that week → `applied` equals the week's template total, and every item has `done:false` even though the old ones were checked.
+4. Apply against a child with no template → `applied` and `skipped` both `0`, no writes, 200.
+5. `apply-all` with two kids templated and a third not: `children` is `2`, `schedules` has no key for the third, and the third child's dates are byte-identical before and after.
+6. An adult never appears in `schedules` or `children`.
 
 - [ ] **Step 4: Commit**
 
@@ -390,22 +447,25 @@ git commit -m "Add homeschool template API client methods"
 
 **Files:**
 - Modify: `frontend/src/components/Homeschool.jsx`
+- Create: `frontend/src/components/HomeschoolTemplateModal.jsx`
 
 **Interfaces:**
-- Consumes: `data.templates[selectedId]`, `people` (already filtered to children), the five api methods, `weeks[]` (already computed), `getList(personId, dateKey)`.
-- Produces: header "Typical week" button; a `TemplateModal` component in the same file.
+- Consumes: `data.templates[selectedId]`, `people` (already filtered to children), `DAYS`, the five api methods, `weeks[]` (already computed).
+- Produces: header "Typical week" button; a `HomeschoolTemplateModal` component in its own file, taking `person`, `people`, `days`, `weeks`, `templates`, `onClose`, `onTemplatesChanged`, `onSchedulesApplied`.
+
+It started inside `Homeschool.jsx`, which was already ~1000 lines of grid; the review moved it out so the grid stays a plain view and the modal owns its state and styles.
 
 - [ ] **Step 1: Header button and state**
 
 Next to `<div style={s.title}>…`:
 
 ```jsx
-<button style={s.templateBtn} onClick={() => setShowTemplate(true)}>
-  <Icon name="copy" size={16} /> Typical week
+<button style={s.templateBtn} onClick={() => setShowTemplate(true)} title={`Set up ${selectedPerson.name}'s typical week`}>
+  <Icon name="clipboard-list" size={16} /> Typical week
 </button>
 ```
 
-Add `const [showTemplate, setShowTemplate] = useState(false);`. Confirm `Icon` has `copy`; if not, use `clipboard-list` (already used by the Tasks tab).
+Add `const [showTemplate, setShowTemplate] = useState(false);`. The icon set has no `copy`, so use `clipboard-list` (already used by the Tasks tab).
 
 - [ ] **Step 2: Modal — per-day seeding rows**
 
@@ -417,11 +477,12 @@ For each `DAYS` entry: theme + weekday, the template's titles as truncating chip
 - **Scope:** `This child` / `All children` (default **All children**; hide the choice when only one child exists). "All children" applies to every child who has a template — say so in one muted line so the scope is never a surprise.
 - **Target week:** This week / Next week / Week after → `weeks[0|1|2].start`.
 - **Mode:** **Only fill empty days** (default) / **Replace the day's activities**. When replace is chosen, show *"Replaces what's already planned on those days and clears the checkmarks."* and label the button **Replace & apply**.
-- **Apply** → `applyHomeschoolTemplate(selectedId, toDateStr(target.start), mode)` for one child, or `applyHomeschoolTemplateAll(toDateStr(target.start), mode)` for all. On success merge the returned `schedules` map into `data.schedules` (per `personId` for apply-all) and close the modal. Disabled when the selected child (or, for all, every child) has no template days.
+- **Apply** → `applyHomeschoolTemplate(selectedId, toDateStr(target.start), mode)` for one child, or `applyHomeschoolTemplateAll(toDateStr(target.start), mode)` for all. Both return `schedules` keyed by `personId`, so one merge into `data.schedules` handles either. Report the result in a single status line ("11 activities added across 2 children; 3 activities were already planned.") and leave the modal open so the counts stay visible. Disabled when the selected child — or, for all, every child — has no template days.
+- **Target buttons** come from the week ranges themselves (`weeks[].label`), not a parallel label list.
 
 - [ ] **Step 4: Styles**
 
-Add `s.templateBtn`, `s.templateRow`, `s.templateChip`, `s.modeRow` to the `s` object using existing tokens (`var(--surface2)`, `var(--border)`, `var(--text-3)`, `var(--accent-blue)`). Rows stack via `isMobile`.
+Only `s.templateBtn` belongs in `Homeschool.jsx`'s `s` object (it styles the header button). The modal's styles live in its own `m` object in its file, using existing tokens (`var(--surface2)`, `var(--border)`, `var(--text-3)`, `var(--accent-blue)`, `var(--red)`). Set the border with the `border` **shorthand** in the selected variants as well as the base style: mixing shorthand and `borderColor` across states leaves React's inline styles with `currentColor` borders, so a deselected option keeps an accent-coloured outline.
 
 - [ ] **Step 5: Check**
 
