@@ -892,7 +892,7 @@ const weekStyles = {
 
 const modal = {
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 },
-  box: { background: 'var(--surface)', borderRadius: 'var(--radius-xl)', width: 480, maxHeight: '70vh', overflow: 'auto', boxShadow: 'var(--shadow-md)' },
+  box: { background: 'var(--surface)', borderRadius: 'var(--radius-xl)', width: rem(480), maxHeight: '70vh', overflow: 'auto', boxShadow: 'var(--shadow-md)' },
   header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: rem('18px 20px'), borderBottom: '0.5px solid var(--border)' },
   dateLabel: { fontSize: rem(18), fontWeight: 600, color: 'var(--text-1)' },
   close: { width: 34, height: 34, borderRadius: 'var(--radius-sm)', background: 'var(--bg)', color: 'var(--text-2)', fontSize: rem(16), display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: '0.5px solid var(--border)' },

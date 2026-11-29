@@ -205,7 +205,7 @@ const s = {
   // edge cases, no need to paint over content scrolling underneath).
   detailModal: {
     background: 'var(--surface)', borderRadius: 16,
-    width: 520, maxWidth: '92vw', maxHeight: '86vh',
+    width: rem(520), maxWidth: '92vw', maxHeight: '86vh',
     display: 'flex', flexDirection: 'column',
     boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
   },

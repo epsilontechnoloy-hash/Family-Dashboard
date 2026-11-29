@@ -102,7 +102,7 @@ const s = {
   },
   modal: {
     background: 'var(--surface)', borderRadius: 16,
-    width: 440, maxWidth: '92vw', maxHeight: '78vh',
+    width: rem(440), maxWidth: '92vw', maxHeight: '78vh',
     display: 'flex', flexDirection: 'column',
     boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
   },

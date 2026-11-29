@@ -364,7 +364,7 @@ const s = {
   },
   detailModal: {
     background: 'var(--surface)', borderRadius: 16, padding: rem(20),
-    width: 460, maxWidth: '92vw', maxHeight: '86vh', overflowY: 'auto',
+    width: rem(460), maxWidth: '92vw', maxHeight: '86vh', overflowY: 'auto',
     boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
   },
   modalHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: rem(8) },

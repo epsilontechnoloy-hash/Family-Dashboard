@@ -207,7 +207,7 @@ const m = {
     zIndex: 1000, padding: rem(20),
   },
   card: {
-    width: '100%', maxWidth: 560, maxHeight: '85vh', overflowY: 'auto',
+    width: '100%', maxWidth: rem(560), maxHeight: '85vh', overflowY: 'auto',
     background: 'var(--surface)', borderRadius: 14, padding: rem(16),
     display: 'flex', flexDirection: 'column', gap: rem(9),
     boxShadow: '0 10px 40px rgba(0,0,0,0.25)',

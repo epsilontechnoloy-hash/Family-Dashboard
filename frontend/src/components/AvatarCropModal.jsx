@@ -190,7 +190,7 @@ const s = {
     display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
   },
   box: {
-    background: 'var(--surface)', borderRadius: 'var(--radius-xl)', width: 420,
+    background: 'var(--surface)', borderRadius: 'var(--radius-xl)', width: rem(420),
     maxWidth: '92vw', maxHeight: '90vh', overflow: 'auto', boxShadow: 'var(--shadow-md)',
   },
   header: {
