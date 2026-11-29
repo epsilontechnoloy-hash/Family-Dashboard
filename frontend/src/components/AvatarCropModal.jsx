@@ -195,19 +195,19 @@ const s = {
   },
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '18px 20px', borderBottom: '0.5px solid var(--border)',
+    padding: rem('18px 20px'), borderBottom: '0.5px solid var(--border)',
   },
-  title: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 },
+  title: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: rem(8) },
   close: {
     width: 34, height: 34, borderRadius: 'var(--radius-sm)', background: 'var(--bg)',
     color: 'var(--text-2)', fontSize: rem(16), display: 'flex', alignItems: 'center',
     justifyContent: 'center', cursor: 'pointer', border: '0.5px solid var(--border)',
   },
-  body: { padding: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 },
+  body: { padding: rem(20), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: rem(14) },
   dropZone: {
     width: '100%', height: 200, borderRadius: 12, border: '2px dashed var(--border-md)',
     background: 'var(--bg)', color: 'var(--text-2)', cursor: 'pointer',
-    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8,
+    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: rem(8),
   },
   dropZoneText: { fontSize: rem(15), fontWeight: 500 },
   frame: {
@@ -218,23 +218,23 @@ const s = {
     position: 'absolute', inset: 0, borderRadius: '50%',
     boxShadow: '0 0 0 999px rgba(0,0,0,0.45)', pointerEvents: 'none',
   },
-  controlsRow: { display: 'flex', alignItems: 'center', gap: 10, width: '100%' },
+  controlsRow: { display: 'flex', alignItems: 'center', gap: rem(10), width: '100%' },
   slider: { flex: 1 },
   changeBtn: {
     fontSize: rem(13), fontWeight: 600, color: 'var(--blue)', background: 'transparent',
-    border: 'none', cursor: 'pointer', padding: 0,
+    border: 'none', cursor: 'pointer', padding: rem(0),
   },
   error: { color: '#dc2626', fontSize: rem(14) },
   footer: {
-    display: 'flex', justifyContent: 'flex-end', gap: 10,
-    padding: '14px 20px', borderTop: '0.5px solid var(--border)',
+    display: 'flex', justifyContent: 'flex-end', gap: rem(10),
+    padding: rem('14px 20px'), borderTop: '0.5px solid var(--border)',
   },
   cancelBtn: {
-    padding: '10px 16px', borderRadius: 8, border: '1px solid var(--border-md)',
+    padding: rem('10px 16px'), borderRadius: 8, border: '1px solid var(--border-md)',
     background: 'var(--bg)', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600, cursor: 'pointer',
   },
   saveBtn: {
-    padding: '10px 16px', borderRadius: 8, border: 'none',
+    padding: rem('10px 16px'), borderRadius: 8, border: 'none',
     background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600, cursor: 'pointer',
   },
 };

@@ -1,4 +1,4 @@
-import { rem } from '../ui/scale';
+import { rem, scalePx } from '../ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -478,14 +478,14 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                   >
                     <div style={{ ...styles.dayNum, ...(isToday ? styles.todayNum : {}) }}>{cell.day}</div>
                     {isMobile ? (
-                      <div style={{ ...styles.dotsRow, marginTop: rem(topOffset - 28) }}>
+                      <div style={{ ...styles.dotsRow, marginTop: scalePx(topOffset - 28) }}>
                         {singleEvts.slice(0, 6).map((ev, j) => (
                           <span key={j} style={{ ...styles.evDot, background: ev.color }} />
                         ))}
                         {singleEvts.length > 6 && <span style={styles.dotsMore}>+{singleEvts.length - 6}</span>}
                       </div>
                     ) : (
-                      <div style={{ ...styles.pills, marginTop: rem(topOffset - 28) }}>
+                      <div style={{ ...styles.pills, marginTop: scalePx(topOffset - 28) }}>
                         {singleEvts.slice(0, Math.max(0, 3 - slotCount)).map((ev, j) => (
                           <div key={j} style={{ ...styles.pill, background: eventBackground(ev), color: ev.color, borderLeft: `4px solid ${ev.color}` }}>
                             {!ev.allDay && ev.start && ev.start.includes('T') && (
@@ -506,18 +506,23 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
             {/* Multi-day event overlays */}
             {Object.entries(multiByRow).map(([rowIdx, segs]) =>
               segs.map((seg, si) => {
-                const top = parseInt(rowIdx) * rowHeight + 30 + seg.slotIndex * 24;
+                // rowHeight is measured from the container (real px), but the
+                // offsets inside a cell are design px and follow the root scale —
+                // otherwise a 2560 display stacks 16px text into 22px bars.
+                const top = parseInt(rowIdx) * rowHeight + scalePx(30 + seg.slotIndex * 24);
                 const leftPct = (seg.colStart / 7) * 100;
                 const widthPct = (seg.colSpan / 7) * 100;
+                const startInset = seg.isStart ? scalePx(4) : 0;
+                const endInset = seg.isEnd ? scalePx(4) : 0;
                 return (
                   <div
                     key={`${seg.ev.id}_${rowIdx}_${si}`}
                     style={{
                       position: 'absolute',
                       top,
-                      left: `calc(${leftPct}% + ${seg.isStart ? 4 : 0}px)`,
-                      width: `calc(${widthPct}% - ${seg.isStart ? 4 : 0}px - ${seg.isEnd ? 4 : 0}px)`,
-                      height: 22,
+                      left: `calc(${leftPct}% + ${startInset}px)`,
+                      width: `calc(${widthPct}% - ${startInset}px - ${endInset}px)`,
+                      height: scalePx(22),
                       background: eventBackground(seg.ev, '28'),
                       borderLeft: seg.isStart ? `3px solid ${seg.ev.color}` : 'none',
                       borderRight: seg.isEnd ? `1px solid ${seg.ev.color}44` : 'none',

@@ -284,10 +284,10 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
   return (
     <>
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>
           <Icon name="clipboard-list" size={18} /> Navigation
         </div>
-        <div style={{ ...s.emptySmall, marginBottom: 10 }}>Choose which items show up in the sidebar.</div>
+        <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>Choose which items show up in the sidebar.</div>
         <div style={s.list}>
           {NAV_TOGGLES.map(t => {
             const enabled = !hidden.includes(t.id);
@@ -309,10 +309,10 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       </div>
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>
           <Icon name="pencil" size={18} /> Rename Navigation Labels
         </div>
-        <div style={{ ...s.emptySmall, marginBottom: 10 }}>Customize the text shown under each sidebar icon. Leave blank to use the default.</div>
+        <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>Customize the text shown under each sidebar icon. Leave blank to use the default.</div>
         <div style={s.list}>
           {NAV_TABS.map(t => (
             <div key={t.id} style={s.row}>
@@ -333,10 +333,10 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       </div>
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>
           <Icon name="timer" size={18} /> Home Panel
         </div>
-        <div style={{ ...s.emptySmall, marginBottom: 10 }}>Choose which panels show in the Home page's side card.</div>
+        <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>Choose which panels show in the Home page's side card.</div>
         <div style={s.list}>
           <label style={{ ...s.row, cursor: 'pointer', opacity: savingHomePanel ? 0.6 : 1 }}>
             <Icon name="timer" size={18} style={{ color: 'var(--text-2)' }} />
@@ -353,7 +353,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       </div>
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="moon" size={17} /> Display</div>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="moon" size={17} /> Display</div>
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
           {THEME_OPTIONS.map(opt => (
             <button
@@ -368,8 +368,8 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       </div>
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="calendar" size={17} /> Countdowns</div>
-        <div style={{ ...s.emptySmall, marginBottom: 10 }}>How many days a countdown keeps showing on the Home banner after its date passes.</div>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="calendar" size={17} /> Countdowns</div>
+        <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>How many days a countdown keeps showing on the Home banner after its date passes.</div>
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
           <input
             style={{ ...s.starsNumberInput, ...(isMobile ? s.fullWidthInput : {}) }}
@@ -385,10 +385,10 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       </div>
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="map-pin" size={17} /> Location for Weather</div>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="map-pin" size={17} /> Location for Weather</div>
         {location?.lat != null ? (
           editingLabel ? (
-            <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginBottom: 10 }}>
+            <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginBottom: rem(10) }}>
               <input
                 style={s.nameInput}
                 type="text"
@@ -400,7 +400,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
               />
             </div>
           ) : (
-            <div style={{ ...s.emptySmall, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ ...s.emptySmall, marginBottom: rem(10), display: 'flex', alignItems: 'center', gap: rem(6) }}>
               Currently: <strong style={{ color: 'var(--text-1)' }}>{location.label || `${location.lat}, ${location.lon}`}</strong>
               <button style={s.trashBtn} onClick={startEditLabel} title="Rename this location's label">
                 <Icon name="pencil" size={14} />
@@ -408,7 +408,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
             </div>
           )
         ) : (
-          <div style={{ ...s.emptySmall, marginBottom: 10 }}>
+          <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
             Not set yet — the weather widget is using a fallback location. Search below to set yours.
           </div>
         )}
@@ -427,7 +427,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
         </div>
         {locationError && <div style={s.errorText}>{locationError}</div>}
         {locationResults && (
-          <div style={{ ...s.list, marginTop: 10 }}>
+          <div style={{ ...s.list, marginTop: rem(10) }}>
             {locationResults.length === 0 && <div style={s.emptySmall}>No matches found.</div>}
             {locationResults.map((r, i) => (
               <div key={i} style={s.row}>
@@ -499,16 +499,16 @@ function EmojiPickerButton({ onSelect, label = 'Choose emoji' }) {
         title={label}
         aria-label={label}
         aria-expanded={open}
-        style={{ border: '1px solid var(--border-md)', borderRadius: 7, background: 'var(--surface)', cursor: 'pointer', padding: '5px 7px', fontSize: rem(15), lineHeight: 1.2 }}
+        style={{ border: '1px solid var(--border-md)', borderRadius: 7, background: 'var(--surface)', cursor: 'pointer', padding: rem('5px 7px'), fontSize: rem(15), lineHeight: 1.2 }}
       >
         ☺️ ▾
       </button>
       {open && (
         <>
           <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 999 }} />
-          <div style={{ position: 'fixed', zIndex: 1000, ...popupStyle, boxSizing: 'border-box', padding: 10, display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: 5, overflowY: 'auto', overscrollBehavior: 'contain', background: 'var(--surface)', border: '1px solid var(--border-md)', borderRadius: 12, boxShadow: '0 10px 30px rgba(0,0,0,0.22)' }}>
+          <div style={{ position: 'fixed', zIndex: 1000, ...popupStyle, boxSizing: 'border-box', padding: rem(10), display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: rem(5), overflowY: 'auto', overscrollBehavior: 'contain', background: 'var(--surface)', border: '1px solid var(--border-md)', borderRadius: 12, boxShadow: '0 10px 30px rgba(0,0,0,0.22)' }}>
             {CHORE_EMOJIS.map((emoji, index) => (
-              <button key={`${emoji}-${index}`} type="button" onClick={() => { onSelect(emoji); setOpen(false); }} title={emoji} aria-label={`Choose ${emoji}`} style={{ minWidth: 0, aspectRatio: '1', border: 0, borderRadius: 7, background: 'var(--bg)', cursor: 'pointer', fontSize: rem(25), padding: 3, lineHeight: 1.2 }}>
+              <button key={`${emoji}-${index}`} type="button" onClick={() => { onSelect(emoji); setOpen(false); }} title={emoji} aria-label={`Choose ${emoji}`} style={{ minWidth: 0, aspectRatio: '1', border: 0, borderRadius: 7, background: 'var(--bg)', cursor: 'pointer', fontSize: rem(25), padding: rem(3), lineHeight: 1.2 }}>
                 {emoji}
               </button>
             ))}
@@ -797,7 +797,7 @@ function ChoresEditor({ isMobile }) {
                   >
                     ⠿
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: rem(3) }}>
                     <input
                       style={s.rowEmojiInput}
                       type="text"
@@ -849,7 +849,7 @@ function ChoresEditor({ isMobile }) {
         </div>
 
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: rem(4) }}>
             <input
               style={s.emojiInput}
               type="text"
@@ -942,7 +942,7 @@ function ChoresEditor({ isMobile }) {
                       >
                         ⠿
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: rem(3) }}>
                         <input
                           style={s.rowEmojiInput}
                           type="text"
@@ -987,10 +987,10 @@ function ChoresEditor({ isMobile }) {
                         🗑️
                       </button>
                     </div>
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', padding: '5px 8px 7px 34px' }}>
+                    <div style={{ display: 'flex', gap: rem(10), flexWrap: 'wrap', padding: rem('5px 8px 7px 34px') }}>
                       {CHORE_PERIOD_OPTIONS.map(period => {
                         const selected = (Array.isArray(chore.periods) && chore.periods.length ? chore.periods : ['morning']).includes(period.id);
-                        return <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: rem(12), color: 'var(--text-2)', cursor: 'pointer' }}>
+                        return <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: rem(4), fontSize: rem(12), color: 'var(--text-2)', cursor: 'pointer' }}>
                           <input type="checkbox" checked={selected} onChange={() => toggleChorePeriod(person.id, chore, period.id)} />{period.label}
                         </label>;
                       })}
@@ -1002,7 +1002,7 @@ function ChoresEditor({ isMobile }) {
             </div>
 
             <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: rem(4) }}>
                 <input
                   style={s.emojiInput}
                   type="text"
@@ -1027,8 +1027,8 @@ function ChoresEditor({ isMobile }) {
               >
                 {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
               </select>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                {CHORE_PERIOD_OPTIONS.map(period => <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: rem(11), color: 'var(--text-2)' }}>
+              <div style={{ display: 'flex', gap: rem(8), flexWrap: 'wrap', alignItems: 'center' }}>
+                {CHORE_PERIOD_OPTIONS.map(period => <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: rem(3), fontSize: rem(11), color: 'var(--text-2)' }}>
                   <input type="checkbox" checked={draft.periods.includes(period.id)} onChange={() => toggleDraftPeriod(person.id, period.id)} />{period.label}
                 </label>)}
               </div>
@@ -1071,7 +1071,7 @@ function ChoresEditor({ isMobile }) {
                 <div style={s.list}>
                   {[...(person.rewards || [])].sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true })).map(reward => (
                     <div key={reward.id} style={s.row}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: rem(3) }}>
                         <span style={s.rowEmoji}>{reward.emoji}</span>
                         <EmojiPickerButton onSelect={emoji => saveRewardEmoji(person.id, reward.id, emoji)} label="Change reward emoji" />
                       </div>
@@ -1086,7 +1086,7 @@ function ChoresEditor({ isMobile }) {
                 </div>
 
                 <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: rem(3) }}>
                     <input
                       style={s.emojiInput}
                       type="text"
@@ -1281,7 +1281,7 @@ function RoutinesEditor({ isMobile }) {
 
   function renderPeopleBadges(peopleValue) {
     if (!peopleValue || peopleValue.length === 0) return <span style={s.emptySmall}>No one assigned</span>;
-    if (peopleValue.includes('family')) return <span style={{ ...s.peopleBadge, display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name="users" size={13} /> Whole Family</span>;
+    if (peopleValue.includes('family')) return <span style={{ ...s.peopleBadge, display: 'inline-flex', alignItems: 'center', gap: rem(5) }}><Icon name="users" size={13} /> Whole Family</span>;
     return peopleValue.map(pid => {
       const p = peopleList.find(pp => pp.id === pid);
       if (!p) return null;
@@ -1294,8 +1294,8 @@ function RoutinesEditor({ isMobile }) {
   return (
     <>
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="timer" size={18} /> Time Windows</div>
-        <div style={{ ...s.emptySmall, marginBottom: 10 }}>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="timer" size={18} /> Time Windows</div>
+        <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
           Complete-by time for each period. Past this time, an unfinished routine is flagged; a finished one collapses automatically.
         </div>
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -1317,7 +1317,7 @@ function RoutinesEditor({ isMobile }) {
       </div>
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="plus" size={18} /> Add Routine</div>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="plus" size={18} /> Add Routine</div>
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
           <input
             style={s.nameInput}
@@ -1820,8 +1820,8 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
           </div>
         )}
 
-        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 10 }}>
-          <button style={{ ...s.searchBtn, display: 'inline-flex', alignItems: 'center', gap: 7, justifyContent: 'center' }} onClick={runSearch} disabled={searching || !nameInput.trim()}>
+        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(10) }}>
+          <button style={{ ...s.searchBtn, display: 'inline-flex', alignItems: 'center', gap: rem(7), justifyContent: 'center' }} onClick={runSearch} disabled={searching || !nameInput.trim()}>
             {searching ? 'Searching…' : <><Icon name="search" size={16} /> Search recipes</>}
           </button>
         </div>
@@ -1892,10 +1892,10 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
       )}
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>
           <Icon name="home" size={18} /> Home Page
         </div>
-        <div style={{ ...s.emptySmall, marginBottom: 10 }}>Show this week's meals as a card below the calendar on Home.</div>
+        <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>Show this week's meals as a card below the calendar on Home.</div>
         <div style={s.list}>
           <label style={{ ...s.row, cursor: 'pointer', opacity: savingHomeSetting ? 0.6 : 1 }}>
             <span style={s.rowName}>Show Meals on Home page</span>
@@ -1911,7 +1911,7 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
       </div>
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>
           <Icon name="link" size={18} /> Recipe Display
         </div>
         <div style={s.list}>
@@ -1970,7 +1970,7 @@ function WorkoutsEditor({ isMobile }) {
 
   return (
     <div style={s.card}>
-      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="dumbbell" size={18} /> Exercise Library</div>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="dumbbell" size={18} /> Exercise Library</div>
 
       {Object.entries(grouped).map(([equipment, exercises]) => (
         <div key={equipment} style={s.rewardEditor}>
@@ -1990,7 +1990,7 @@ function WorkoutsEditor({ isMobile }) {
       ))}
       {library.exercises.length === 0 && <div style={s.emptySmall}>No exercises yet</div>}
 
-      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 14 }}>
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(14) }}>
         <input
           style={s.nameInput}
           type="text"
@@ -2157,7 +2157,7 @@ function PeopleEditor({ isMobile }) {
       })}
 
       <div style={{ ...s.card, ...(isMobile ? s.gridMobile : {}) }}>
-        <div style={{ fontSize: rem(17), fontWeight: 700, marginBottom: 12 }}>Add Family Member</div>
+        <div style={{ fontSize: rem(17), fontWeight: 700, marginBottom: rem(12) }}>Add Family Member</div>
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
           <input style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Name" onKeyDown={e => { if (e.key === 'Enter') addPerson(); }} />
           <select style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }} value={newType} onChange={e => setNewType(e.target.value)}>
@@ -2198,8 +2198,8 @@ function CountdownPreviewCard({ draft }) {
           <div style={s.previewDaysLabel}>days to go</div>
         </>
       )}
-      {days === 0 && <div style={{ ...s.previewToday, display: 'flex', alignItems: 'center', gap: 5 }}><Icon name="party-popper" size={15} /> Today!</div>}
-      {days !== null && days < 0 && <div style={{ ...s.previewDone, display: 'flex', alignItems: 'center', gap: 5 }}><Icon name="check" size={14} /> Done</div>}
+      {days === 0 && <div style={{ ...s.previewToday, display: 'flex', alignItems: 'center', gap: rem(5) }}><Icon name="party-popper" size={15} /> Today!</div>}
+      {days !== null && days < 0 && <div style={{ ...s.previewDone, display: 'flex', alignItems: 'center', gap: rem(5) }}><Icon name="check" size={14} /> Done</div>}
     </div>
   );
 }
@@ -2245,7 +2245,7 @@ function CountdownsEditor({ isMobile }) {
 
   return (
     <div style={s.card}>
-      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="calendar" size={18} /> Countdowns</div>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="calendar" size={18} /> Countdowns</div>
 
       <div style={s.list}>
         {countdowns.map(cd => (
@@ -2412,7 +2412,7 @@ function RemindersEditor({ isMobile }) {
 
   return (
     <div style={s.card}>
-      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="bell" size={18} /> Reminders</div>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="bell" size={18} /> Reminders</div>
 
       <div style={s.list}>
         {reminders.map(reminder => (
@@ -2440,7 +2440,7 @@ function RemindersEditor({ isMobile }) {
                   {RECURRENCE_OPTIONS.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
                 </select>
               </div>
-              <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 8 }}>
+              <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(8) }}>
                 {editDraft.recurrence === 'biweekly' && (
                   <input
                     style={{ ...s.dateInput, ...(isMobile ? s.fullWidthInput : {}) }}
@@ -2500,7 +2500,7 @@ function RemindersEditor({ isMobile }) {
             {RECURRENCE_OPTIONS.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
         </div>
-        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 8 }}>
+        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(8) }}>
           {draft.recurrence === 'biweekly' && (
             <input
               style={{ ...s.dateInput, ...(isMobile ? s.fullWidthInput : {}) }}
@@ -2564,7 +2564,7 @@ function GoogleOAuthConfigCard({ isMobile, onSaved }) {
 
   return (
     <div style={s.card}>
-      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="link" size={18} /> Google OAuth Setup</div>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="link" size={18} /> Google OAuth Setup</div>
       <div style={s.emptySmall}>
         1. Go to <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">console.cloud.google.com</a> → create a project → enable the Google Calendar API.<br />
         2. Credentials → Create → OAuth 2.0 Client ID → Web application.<br />
@@ -2572,7 +2572,7 @@ function GoogleOAuthConfigCard({ isMobile, onSaved }) {
         4. Paste the Client ID and Client Secret here and save.
       </div>
 
-      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 10 }}>
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(10) }}>
         <input
           style={s.nameInput}
           type="text"
@@ -2581,7 +2581,7 @@ function GoogleOAuthConfigCard({ isMobile, onSaved }) {
           onChange={e => setClientIdDraft(e.target.value)}
         />
       </div>
-      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 8 }}>
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(8) }}>
         <input
           style={s.nameInput}
           type="password"
@@ -2590,7 +2590,7 @@ function GoogleOAuthConfigCard({ isMobile, onSaved }) {
           onChange={e => setClientSecretDraft(e.target.value)}
         />
       </div>
-      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 8 }}>
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(8) }}>
         <input
           style={s.nameInput}
           type="text"
@@ -2600,7 +2600,7 @@ function GoogleOAuthConfigCard({ isMobile, onSaved }) {
         />
         <button style={s.addBtn} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
-      <div style={{ ...s.emptySmall, marginTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ ...s.emptySmall, marginTop: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) }}>
         {config.hasClientSecret
           ? <><Icon name="check" size={14} style={{ color: 'var(--green)' }} /> Client Secret configured</>
           : 'No Client Secret saved yet'}
@@ -2644,8 +2644,8 @@ function HomeCalendarViewCard({ isMobile, onGeneralSettingsSaved }) {
 
   return (
     <div style={s.card}>
-      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="calendar" size={18} /> Home Calendar View</div>
-      <div style={{ ...s.emptySmall, marginBottom: 10 }}>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="calendar" size={18} /> Home Calendar View</div>
+      <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
         Which view the Home tab's calendar always shows. Switching views on the Calendar page itself is just a live, per-visit choice and doesn't change this.
       </div>
       <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
@@ -2710,9 +2710,9 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
       <GoogleOAuthConfigCard isMobile={isMobile} onSaved={() => setAuthError('')} />
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="link" size={18} /> Connected Google Accounts</div>
-        {toast && <div style={{ ...s.noticeText, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="check" size={15} style={{ color: 'var(--green)' }} /> {toast}</div>}
-        {authError && <div style={{ ...s.noticeText, color: '#dc2626', display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="alert-triangle" size={15} /> {authError}</div>}
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="link" size={18} /> Connected Google Accounts</div>
+        {toast && <div style={{ ...s.noticeText, display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="check" size={15} style={{ color: 'var(--green)' }} /> {toast}</div>}
+        {authError && <div style={{ ...s.noticeText, color: '#dc2626', display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="alert-triangle" size={15} /> {authError}</div>}
 
         <div style={s.list}>
           {accounts.map(acc => (
@@ -2735,7 +2735,7 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
           {accounts.length === 0 && <div style={s.emptySmall}>No Google accounts connected yet</div>}
         </div>
 
-        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 14 }}>
+        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(14) }}>
           <button style={s.addBtn} onClick={() => api.startGoogleAuth()}>+ Connect Google Account</button>
         </div>
       </div>
@@ -2813,13 +2813,13 @@ function AccountCalendarsPicker({ accountId, isMobile }) {
     }
   }
 
-  if (error) return <div style={{ ...s.emptySmall, padding: '8px 11px' }}>{error}</div>;
-  if (!calendars) return <div style={{ ...s.emptySmall, padding: '8px 11px' }}>Loading calendars…</div>;
+  if (error) return <div style={{ ...s.emptySmall, padding: rem('8px 11px') }}>{error}</div>;
+  if (!calendars) return <div style={{ ...s.emptySmall, padding: rem('8px 11px') }}>Loading calendars…</div>;
 
   return (
     <div style={s.calPicker}>
       {calendars.length > 1 && (
-        <div style={{ ...s.emptySmall, marginBottom: 2 }}>
+        <div style={{ ...s.emptySmall, marginBottom: rem(2) }}>
           Drag to reorder — controls which calendar's all-day events show first. Timed events always sort by time.
         </div>
       )}
@@ -2849,7 +2849,7 @@ function AccountCalendarsPicker({ accountId, isMobile }) {
               type="checkbox"
               checked={cal.enabled}
               onChange={e => updateCal(cal.id, { enabled: e.target.checked })}
-              style={{ ...s.toggleCheckbox, marginLeft: 0 }}
+              style={{ ...s.toggleCheckbox, marginLeft: rem(0) }}
             />
             <input
               type="color"
@@ -2870,7 +2870,7 @@ function AccountCalendarsPicker({ accountId, isMobile }) {
         </div>
       ))}
       {calendars.length === 0 && <div style={s.emptySmall}>No calendars found for this account</div>}
-      <div style={{ ...s.addRow, marginTop: 10 }}>
+      <div style={{ ...s.addRow, marginTop: rem(10) }}>
         <button style={s.addBtn} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
         {saved && <span style={{ color: 'var(--green)', fontSize: rem(13), fontWeight: 600 }}>Saved</span>}
       </div>
@@ -2906,12 +2906,12 @@ function SpoonacularSettingsCard({ isMobile }) {
 
   return (
     <div style={s.card}>
-      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="search" size={18} /> Spoonacular</div>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="search" size={18} /> Spoonacular</div>
       <div style={s.emptySmall}>
         Primary recipe search/import source. Get a free key at{' '}
         <a href="https://spoonacular.com/food-api" target="_blank" rel="noreferrer">spoonacular.com/food-api</a>.
       </div>
-      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 10 }}>
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(10) }}>
         <input
           style={s.nameInput}
           type="password"
@@ -2921,7 +2921,7 @@ function SpoonacularSettingsCard({ isMobile }) {
         />
         <button style={s.addBtn} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
-      <div style={{ ...s.emptySmall, marginTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ ...s.emptySmall, marginTop: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) }}>
         {settings.hasKey
           ? <><Icon name="check" size={14} style={{ color: 'var(--green)' }} /> Key configured</>
           : 'No key saved yet'}
@@ -2963,12 +2963,12 @@ function MealieSettingsCard({ isMobile }) {
 
   return (
     <div style={s.card}>
-      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="link" size={18} /> Mealie</div>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="link" size={18} /> Mealie</div>
       <div style={s.emptySmall}>
         Used as a fallback for recipe search/import when Spoonacular doesn't have the recipe.
         Generate a long-lived API token in your Mealie instance under Profile → API Tokens.
       </div>
-      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 10 }}>
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(10) }}>
         <input
           style={s.nameInput}
           type="text"
@@ -2977,7 +2977,7 @@ function MealieSettingsCard({ isMobile }) {
           onChange={e => setUrlDraft(e.target.value)}
         />
       </div>
-      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: 8 }}>
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(8) }}>
         <input
           style={s.nameInput}
           type="password"
@@ -2987,7 +2987,7 @@ function MealieSettingsCard({ isMobile }) {
         />
         <button style={s.addBtn} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
-      <div style={{ ...s.emptySmall, marginTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ ...s.emptySmall, marginTop: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) }}>
         {settings.hasToken
           ? <><Icon name="check" size={14} style={{ color: 'var(--green)' }} /> Token configured</>
           : 'No token saved yet'}
@@ -3101,7 +3101,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
   return (
     <div style={{ ...s.grid, ...(isMobile ? s.gridMobile : {}) }}>
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="camera" size={18} /> Photos</div>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="camera" size={18} /> Photos</div>
 
         <div
           style={{ ...s.dropZone, ...(dragOver ? s.dropZoneActive : {}) }}
@@ -3118,7 +3118,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
             style={{ display: 'none' }}
             onChange={e => handleFiles(e.target.files)}
           />
-          <div style={{ ...s.dropZoneText, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <div style={{ ...s.dropZoneText, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: rem(8) }}>
             {uploading ? `Uploading… ${progress}%` : <><Icon name="upload" size={18} /> Drag photos here, or click to browse</>}
           </div>
           {uploading && (
@@ -3129,7 +3129,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
         </div>
 
         {uploadError && (
-          <div style={{ ...s.uploadError, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ ...s.uploadError, display: 'flex', alignItems: 'center', gap: rem(6) }}>
             <Icon name="alert-triangle" size={15} /> {uploadError}
             <button style={s.uploadErrorDismiss} onClick={() => setUploadError('')} title="Dismiss" aria-label="Dismiss"><Icon name="x" size={14} /></button>
           </div>
@@ -3163,7 +3163,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
       </div>
 
       <div style={s.card}>
-        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="timer" size={18} /> Screensaver Settings</div>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="timer" size={18} /> Screensaver Settings</div>
 
         <div style={s.settingRow}>
           <div style={s.settingLabel}>Inactivity timeout: {settings.inactivityMinutes} min</div>
@@ -3197,7 +3197,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
 
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
           <button
-            style={{ ...s.previewBtn, display: 'inline-flex', alignItems: 'center', gap: 7 }}
+            style={{ ...s.previewBtn, display: 'inline-flex', alignItems: 'center', gap: rem(7) }}
             onClick={e => { e.stopPropagation(); if (onPreviewScreensaver) onPreviewScreensaver(); }}
           >
             <Icon name="play" size={15} /> Preview Screensaver
@@ -3213,11 +3213,11 @@ const s = {
   wrap: { display: 'flex', flexDirection: 'column', height: '100%' },
   subNavWrap: { position: 'relative', flexShrink: 0 },
   subNav: {
-    display: 'flex', gap: 4, padding: '10px 16px 0 16px',
+    display: 'flex', gap: rem(4), padding: rem('10px 16px 0 16px'),
     overflowX: 'auto', WebkitOverflowScrolling: 'touch',
   },
   subNavMobile: {
-    padding: '8px 8px 0 8px',
+    padding: rem('8px 8px 0 8px'),
   },
   // Every side is its own longhand — NEVER the `border` shorthand — so that
   // borderBottom (the one border property that differs between states) is
@@ -3229,7 +3229,7 @@ const s = {
   // tab receding under the raised active tab/panel in front of it, like a
   // stack of physical index cards.
   subNavTab: {
-    padding: '9px 18px', fontSize: rem(15), fontWeight: 500,
+    padding: rem('9px 18px'), fontSize: rem(15), fontWeight: 500,
     color: 'var(--text-3)', background: 'var(--bg)',
     borderTop: '0.5px solid var(--border)', borderLeft: '0.5px solid var(--border)', borderRight: '0.5px solid var(--border)',
     borderBottom: '0.5px solid var(--border)',
@@ -3238,7 +3238,7 @@ const s = {
     boxShadow: 'var(--tab-shadow-inset)',
   },
   subNavTabMobile: {
-    padding: '8px 12px', fontSize: rem(14),
+    padding: rem('8px 12px'), fontSize: rem(14),
   },
   // Color (bold blue) carries the "this one's selected" signal. No bottom
   // border, so the active tab visually connects into its own panel below
@@ -3260,50 +3260,50 @@ const s = {
   subNavFadeRight: { right: 0, background: 'linear-gradient(to left, var(--bg), transparent)' },
   subNavArrow: {
     position: 'absolute', top: 4, width: 24, height: 24, borderRadius: '50%',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: rem(0),
     background: 'var(--surface)', border: '0.5px solid var(--border)',
     color: 'var(--text-2)', cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
   },
   subNavArrowLeft: { left: 4 },
   subNavArrowRight: { right: 4 },
-  body: { flex: 1, overflowY: 'auto', padding: 16 },
-  bodyMobile: { padding: 8 },
+  body: { flex: 1, overflowY: 'auto', padding: rem(16) },
+  bodyMobile: { padding: rem(8) },
 
-  empty: { padding: 20, color: 'var(--text-3)' },
-  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: '4px 0' },
+  empty: { padding: rem(20), color: 'var(--text-3)' },
+  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0') },
 
   // minmax(0, 1fr) rather than a bare 1fr — a bare 1fr track still won't
   // shrink narrower than its content's intrinsic min-width, so a card whose
   // rows (drag handle + inputs + select + stars + trash) add up to more
   // than half the available width pushes the whole grid wider than the
   // viewport instead of the row's own text input shrinking to fit.
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: rem(16) },
   gridMobile: { gridTemplateColumns: '1fr' },
   card: {
-    background: 'var(--surface)', borderRadius: 16, padding: 16,
+    background: 'var(--surface)', borderRadius: 16, padding: rem(16),
     boxShadow: 'var(--shadow-sm)', border: '0.5px solid var(--border)',
-    marginBottom: 16,
+    marginBottom: rem(16),
   },
   cardHidden: { opacity: 0.55 },
-  personHead: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 },
+  personHead: { display: 'flex', alignItems: 'center', gap: rem(12), marginBottom: rem(14) },
   avatar: { width: 39, height: 39, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: rem(16), flexShrink: 0 },
   visibilityBtn: {
-    display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto',
-    padding: '6px 12px', borderRadius: 10, fontSize: rem(13), fontWeight: 600,
+    display: 'flex', alignItems: 'center', gap: rem(6), marginLeft: 'auto',
+    padding: rem('6px 12px'), borderRadius: 10, fontSize: rem(13), fontWeight: 600,
     color: 'var(--text-2)', background: 'var(--bg)', border: '0.5px solid var(--border)',
     cursor: 'pointer', flexShrink: 0,
   },
-  personName: { fontSize: rem(17), fontWeight: 700, color: 'var(--text-1)', marginBottom: 10, fontFamily: 'var(--font-heading)' },
+  personName: { fontSize: rem(17), fontWeight: 700, color: 'var(--text-1)', marginBottom: rem(10), fontFamily: 'var(--font-heading)' },
   swatch: { width: 39, height: 39, borderRadius: '50%', flexShrink: 0, border: '1px solid var(--border)' },
   colorInput: {
-    width: 48, height: 39, padding: 2, borderRadius: 8,
+    width: 48, height: 39, padding: rem(2), borderRadius: 8,
     border: '1px solid var(--border-md)', background: 'var(--bg)', cursor: 'pointer',
   },
 
-  list: { display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 },
+  list: { display: 'flex', flexDirection: 'column', gap: rem(6), marginBottom: rem(14) },
   row: {
-    display: 'flex', alignItems: 'center', gap: 10,
-    padding: '9px 11px', borderRadius: 10,
+    display: 'flex', alignItems: 'center', gap: rem(10),
+    padding: rem('9px 11px'), borderRadius: 10,
     background: 'var(--bg)', border: '0.5px solid var(--border)',
   },
   choreRowWrap: { display: 'flex', flexDirection: 'column' },
@@ -3314,7 +3314,7 @@ const s = {
   },
   choreDragPlaceholder: {
     height: 3, borderRadius: 2, background: 'var(--blue)',
-    margin: '0 0 6px 0', opacity: 0.6,
+    margin: rem('0 0 6px 0'), opacity: 0.6,
   },
   rowEmoji: { fontSize: rem(21), width: 28, textAlign: 'center', flexShrink: 0 },
   rowName: { flex: 1, fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)' },
@@ -3330,23 +3330,23 @@ const s = {
   // border/background so it reads as editable without shouting over the row.
   rowEmojiInput: {
     fontSize: rem(21), width: 30, textAlign: 'center', flexShrink: 0,
-    background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: '2px 0',
+    background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 0'),
   },
   rowNameInput: {
     flex: 1, fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', minWidth: 0,
-    background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: '2px 6px',
+    background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 6px'),
   },
   rowResetSelect: {
     fontSize: rem(12), color: 'var(--text-3)', textTransform: 'uppercase',
     fontWeight: 600, letterSpacing: '0.04em', flexShrink: 0, cursor: 'pointer',
-    background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: '2px 4px',
+    background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 4px'),
   },
-  starPicker: { display: 'flex', gap: 1, flexShrink: 0 },
+  starPicker: { display: 'flex', gap: rem(1), flexShrink: 0 },
   starPickerIcon: { fontSize: rem(15), cursor: 'pointer', transition: 'opacity 0.15s' },
 
   starAdjustRow: {
-    display: 'flex', alignItems: 'center', gap: 6, marginBottom: 14,
-    padding: '6px 8px', borderRadius: 10, background: 'var(--bg)', border: '0.5px solid var(--border)',
+    display: 'flex', alignItems: 'center', gap: rem(6), marginBottom: rem(14),
+    padding: rem('6px 8px'), borderRadius: 10, background: 'var(--bg)', border: '0.5px solid var(--border)',
   },
   starAdjustTotal: { fontSize: rem(14), fontWeight: 700, color: 'var(--text-1)', flex: 1 },
   starAdjustBtn: {
@@ -3356,47 +3356,47 @@ const s = {
   },
   starAdjustBtnPlus: { color: 'var(--blue)', borderColor: 'var(--blue)' },
   starAdjustInput: {
-    width: 48, padding: '5px 6px', borderRadius: 8, border: '1px solid var(--border-md)',
+    width: 48, padding: rem('5px 6px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(14), textAlign: 'center', background: 'var(--surface)', flexShrink: 0,
   },
   trashBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)',
-    padding: 4, lineHeight: 1, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    padding: rem(4), lineHeight: 1, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
   },
 
   rewardEditor: {
-    marginTop: 14, paddingTop: 14, borderTop: '0.5px solid var(--border)',
+    marginTop: rem(14), paddingTop: rem(14), borderTop: '0.5px solid var(--border)',
   },
   rewardLabel: {
     fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
-    letterSpacing: '0.04em', marginBottom: 8, fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+    letterSpacing: '0.04em', marginBottom: rem(8), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   starsNumberInput: {
-    width: 64, padding: '7px 8px', borderRadius: 8, border: '1px solid var(--border-md)',
+    width: 64, padding: rem('7px 8px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(15), background: 'var(--bg)',
   },
 
-  addRow: { display: 'flex', gap: 6, alignItems: 'center' },
-  addRowMobile: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
+  addRow: { display: 'flex', gap: rem(6), alignItems: 'center' },
+  addRowMobile: { flexDirection: 'column', alignItems: 'stretch', gap: rem(8) },
   fullWidthInput: { width: '100%' },
   emojiInput: {
-    width: 42, padding: '7px 6px', borderRadius: 8, border: '1px solid var(--border-md)',
+    width: 42, padding: rem('7px 6px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(16), textAlign: 'center', background: 'var(--bg)',
   },
   timeInput: {
-    width: 100, padding: '7px 8px', borderRadius: 8, border: '1px solid var(--border-md)',
+    width: 100, padding: rem('7px 8px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(15), background: 'var(--bg)',
   },
   nameInput: {
-    flex: 1, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border-md)',
+    flex: 1, padding: rem('7px 10px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(15), background: 'var(--bg)', minWidth: 0,
   },
   select: {
-    padding: '7px 8px', borderRadius: 8, border: '1px solid var(--border-md)',
+    padding: rem('7px 8px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(15), background: 'var(--bg)',
   },
   addBtn: {
-    padding: '7px 16px', borderRadius: 8, border: 'none',
+    padding: rem('7px 16px'), borderRadius: 8, border: 'none',
     background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
@@ -3404,11 +3404,11 @@ const s = {
   toggleCheckbox: { width: 20, height: 20, cursor: 'pointer', flexShrink: 0, marginLeft: 'auto' },
 
   calPicker: {
-    display: 'flex', flexDirection: 'column', gap: 6,
-    padding: '10px 11px 11px 39px', marginTop: -2, marginBottom: 6,
+    display: 'flex', flexDirection: 'column', gap: rem(6),
+    padding: rem('10px 11px 11px 39px'), marginTop: rem(-2), marginBottom: rem(6),
   },
   calPickerRowWrap: { display: 'flex', flexDirection: 'column' },
-  calPickerRow: { display: 'flex', alignItems: 'center', gap: 8, transition: 'opacity 0.15s' },
+  calPickerRow: { display: 'flex', alignItems: 'center', gap: rem(8), transition: 'opacity 0.15s' },
   calDragHandle: {
     width: 14, flexShrink: 0, textAlign: 'center',
     fontSize: rem(16), lineHeight: 1, color: 'var(--text-3)', cursor: 'grab',
@@ -3416,45 +3416,45 @@ const s = {
   },
   calDragPlaceholder: {
     height: 3, borderRadius: 2, background: 'var(--blue)',
-    margin: '0 0 6px 22px', opacity: 0.6,
+    margin: rem('0 0 6px 22px'), opacity: 0.6,
   },
   calColorInput: {
-    width: 34, height: 30, padding: 2, borderRadius: 6, flexShrink: 0,
+    width: 34, height: 30, padding: rem(2), borderRadius: 6, flexShrink: 0,
     border: '1px solid var(--border-md)', background: 'var(--bg)', cursor: 'pointer',
   },
-  calPickerNames: { flex: 1, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
+  calPickerNames: { flex: 1, display: 'flex', alignItems: 'center', gap: rem(8), minWidth: 0 },
   calOriginalName: { fontSize: rem(12), color: 'var(--text-3)', flexShrink: 0, whiteSpace: 'nowrap' },
 
   cutoffLabel: {
-    display: 'flex', flexDirection: 'column', gap: 4, fontSize: rem(13),
+    display: 'flex', flexDirection: 'column', gap: rem(4), fontSize: rem(13),
     color: 'var(--text-2)', fontWeight: 600,
   },
   peopleCheckboxRow: {
-    display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 14,
+    display: 'flex', flexWrap: 'wrap', gap: rem(12), marginBottom: rem(14),
   },
   checkboxLabel: {
-    display: 'flex', alignItems: 'center', gap: 6, fontSize: rem(14),
+    display: 'flex', alignItems: 'center', gap: rem(6), fontSize: rem(14),
     color: 'var(--text-2)', fontWeight: 500, cursor: 'pointer',
   },
   peopleBadgesRow: {
-    display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10,
+    display: 'flex', flexWrap: 'wrap', gap: rem(6), marginBottom: rem(10),
   },
   peopleBadge: {
-    fontSize: rem(13), padding: '3px 9px', borderRadius: 20,
+    fontSize: rem(13), padding: rem('3px 9px'), borderRadius: 20,
     border: '1px solid var(--border-md)', fontWeight: 600,
     background: 'var(--surface)',
   },
   routineCardHead: {
-    display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6,
+    display: 'flex', alignItems: 'center', gap: rem(10), marginBottom: rem(6),
   },
 
-  weekBlock: { marginBottom: 10 },
+  weekBlock: { marginBottom: rem(10) },
   weekToggleBtn: {
     width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '10px 14px', borderRadius: 10, fontSize: rem(13), fontWeight: 700,
+    padding: rem('10px 14px'), borderRadius: 10, fontSize: rem(13), fontWeight: 700,
     color: 'var(--text-2)', background: 'var(--surface)', border: '0.5px solid var(--border)',
     cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em',
-    fontFamily: 'var(--font-heading)', fontStyle: 'italic', marginBottom: 8,
+    fontFamily: 'var(--font-heading)', fontStyle: 'italic', marginBottom: rem(8),
   },
   // Same chevron-rotate treatment as the Home panel's collapsible cards.
   weekToggleChevron: {
@@ -3462,11 +3462,11 @@ const s = {
     transition: 'transform 0.2s ease',
   },
 
-  daySelectorRow: { display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' },
-  daySelectorRowMobile: { gap: 4 },
+  daySelectorRow: { display: 'flex', gap: rem(6), marginBottom: rem(16), flexWrap: 'wrap' },
+  daySelectorRowMobile: { gap: rem(4) },
   dayPill: {
-    display: 'inline-flex', alignItems: 'center', gap: 5,
-    padding: '8px 16px', borderRadius: 20, fontSize: rem(14), fontWeight: 700,
+    display: 'inline-flex', alignItems: 'center', gap: rem(5),
+    padding: rem('8px 16px'), borderRadius: 20, fontSize: rem(14), fontWeight: 700,
     color: 'var(--text-2)', background: 'var(--surface)', border: '0.5px solid var(--border)',
     cursor: 'pointer',
   },
@@ -3482,57 +3482,57 @@ const s = {
     width: 13, height: 13, borderRadius: 3, border: '1.5px solid currentColor', opacity: 0.4, flexShrink: 0,
   },
 
-  currentMeals: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 },
+  currentMeals: { display: 'flex', flexWrap: 'wrap', gap: rem(6), marginBottom: rem(16) },
   currentPill: {
-    display: 'flex', alignItems: 'center', gap: 6, fontSize: rem(14),
-    padding: '5px 8px', borderRadius: 20, background: 'var(--bg)',
+    display: 'flex', alignItems: 'center', gap: rem(6), fontSize: rem(14),
+    padding: rem('5px 8px'), borderRadius: 20, background: 'var(--bg)',
     border: '0.5px solid var(--border)', color: 'var(--text-2)',
   },
   currentPillName: { cursor: 'pointer' },
   currentPillEditing: {
-    display: 'flex', alignItems: 'center', padding: '2px 4px', borderRadius: 20,
+    display: 'flex', alignItems: 'center', padding: rem('2px 4px'), borderRadius: 20,
     background: 'var(--bg)', border: '1px solid var(--border-md)',
   },
   currentPillInput: {
-    fontSize: rem(14), padding: '3px 6px', borderRadius: 16, border: 'none',
+    fontSize: rem(14), padding: rem('3px 6px'), borderRadius: 16, border: 'none',
     background: 'transparent', color: 'var(--text-1)', minWidth: 120,
   },
-  removeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', padding: 0, display: 'inline-flex', alignItems: 'center' },
+  removeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', padding: rem(0), display: 'inline-flex', alignItems: 'center' },
 
   overlay: {
     position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
     display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
   },
   shoppingPromptModal: {
-    background: 'var(--surface)', borderRadius: 16, padding: 20,
+    background: 'var(--surface)', borderRadius: 16, padding: rem(20),
     width: 340, maxWidth: '90vw', textAlign: 'center',
     boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
   },
-  noticeText: { fontSize: rem(16), color: 'var(--text-1)', marginBottom: 16, lineHeight: 1.5 },
-  shoppingPromptActions: { display: 'flex', gap: 10, justifyContent: 'center' },
+  noticeText: { fontSize: rem(16), color: 'var(--text-1)', marginBottom: rem(16), lineHeight: 1.5 },
+  shoppingPromptActions: { display: 'flex', gap: rem(10), justifyContent: 'center' },
   skipBtn: {
-    padding: '7px 16px', borderRadius: 8, border: '0.5px solid var(--border)',
+    padding: rem('7px 16px'), borderRadius: 8, border: '0.5px solid var(--border)',
     background: 'var(--bg)', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
 
   suggestions: {
-    marginTop: 6, border: '0.5px solid var(--border)', borderRadius: 8,
+    marginTop: rem(6), border: '0.5px solid var(--border)', borderRadius: 8,
     overflow: 'hidden', background: 'var(--bg)',
   },
   suggestionItem: {
-    padding: '7px 10px', fontSize: rem(14), cursor: 'pointer', color: 'var(--text-2)',
+    padding: rem('7px 10px'), fontSize: rem(14), cursor: 'pointer', color: 'var(--text-2)',
     borderBottom: '0.5px solid var(--border)',
   },
 
   searchBtn: {
-    width: '100%', padding: '9px', borderRadius: 8, border: '0.5px solid var(--border)',
+    width: '100%', padding: rem('9px'), borderRadius: 8, border: '0.5px solid var(--border)',
     background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(15), fontWeight: 600, cursor: 'pointer',
   },
-  resultsList: { display: 'flex', flexDirection: 'column', gap: 8 },
+  resultsList: { display: 'flex', flexDirection: 'column', gap: rem(8) },
 
   recipeResultCard: {
-    display: 'flex', alignItems: 'center', gap: 10, padding: 10,
+    display: 'flex', alignItems: 'center', gap: rem(10), padding: rem(10),
     borderRadius: 10, background: 'var(--bg)', border: '0.5px solid var(--border)',
   },
   recipeResultImg: { width: 48, height: 48, borderRadius: 8, objectFit: 'cover', flexShrink: 0 },
@@ -3542,36 +3542,36 @@ const s = {
   },
   recipeResultInfo: { flex: 1, minWidth: 0 },
   recipeResultIngredients: {
-    fontSize: rem(13), color: 'var(--text-3)', marginTop: 4,
+    fontSize: rem(13), color: 'var(--text-3)', marginTop: rem(4),
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
 
-  errorText: { color: '#dc2626', fontSize: rem(14), marginTop: 8 },
+  errorText: { color: '#dc2626', fontSize: rem(14), marginTop: rem(8) },
 
   dropZone: {
-    border: '2px dashed var(--border-md)', borderRadius: 12, padding: '28px 16px',
-    textAlign: 'center', cursor: 'pointer', marginBottom: 12, transition: 'all 0.15s',
+    border: '2px dashed var(--border-md)', borderRadius: 12, padding: rem('28px 16px'),
+    textAlign: 'center', cursor: 'pointer', marginBottom: rem(12), transition: 'all 0.15s',
     background: 'var(--bg)',
   },
   dropZoneActive: { borderColor: 'var(--accent-blue)', background: 'rgba(60,126,195,0.08)' },
   dropZoneText: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-2)' },
   progressBarTrack: {
-    marginTop: 12, height: 6, borderRadius: 99, background: 'var(--border)', overflow: 'hidden',
+    marginTop: rem(12), height: 6, borderRadius: 99, background: 'var(--border)', overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%', borderRadius: 99, background: 'var(--blue)', transition: 'width 0.15s ease',
   },
   uploadError: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(8),
     fontSize: rem(13), fontWeight: 600, color: '#b42318', background: '#fef3f2',
-    padding: '8px 12px', borderRadius: 8, marginBottom: 12,
+    padding: rem('8px 12px'), borderRadius: 8, marginBottom: rem(12),
   },
   uploadErrorDismiss: {
     border: 'none', background: 'transparent', color: '#b42318', cursor: 'pointer', lineHeight: 1,
     display: 'inline-flex', alignItems: 'center', marginLeft: 'auto',
   },
   photoGrid: {
-    display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))', gap: 8, marginTop: 14,
+    display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))', gap: rem(8), marginTop: rem(14),
   },
   photoThumbWrap: {
     position: 'relative', borderRadius: 10, overflow: 'hidden', aspectRatio: '1', background: 'var(--bg)',
@@ -3583,53 +3583,53 @@ const s = {
     display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none',
   },
 
-  settingRow: { marginBottom: 16 },
-  settingLabel: { fontSize: rem(14), fontWeight: 600, color: 'var(--text-2)', marginBottom: 6 },
+  settingRow: { marginBottom: rem(16) },
+  settingLabel: { fontSize: rem(14), fontWeight: 600, color: 'var(--text-2)', marginBottom: rem(6) },
   slider: { width: '100%', accentColor: 'var(--blue)' },
   previewBtn: {
-    padding: '7px 16px', borderRadius: 8, border: '0.5px solid var(--border-md)',
+    padding: rem('7px 16px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
     background: 'var(--surface)', color: 'var(--text-1)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
 
   dateInput: {
-    padding: '7px 8px', borderRadius: 8, border: '1px solid var(--border-md)',
+    padding: rem('7px 8px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(15), background: 'var(--bg)',
   },
   colorSwatchSmall: {
     width: 19, height: 19, borderRadius: '50%', flexShrink: 0, border: '1px solid var(--border)',
   },
   cancelBtn: {
-    padding: '7px 16px', borderRadius: 8, border: '0.5px solid var(--border-md)',
+    padding: rem('7px 16px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
     background: 'var(--surface)', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
   countdownEditBlock: {
-    padding: '10px 12px', borderRadius: 10, background: 'var(--bg)', border: '0.5px solid var(--border)',
+    padding: rem('10px 12px'), borderRadius: 10, background: 'var(--bg)', border: '0.5px solid var(--border)',
   },
   countdownEditFooter: {
-    display: 'flex', alignItems: 'center', gap: 14, marginTop: 12,
+    display: 'flex', alignItems: 'center', gap: rem(14), marginTop: rem(12),
   },
-  countdownEditButtons: { display: 'flex', gap: 6 },
-  countdownPreviewWrap: { marginTop: 14 },
+  countdownEditButtons: { display: 'flex', gap: rem(6) },
+  countdownPreviewWrap: { marginTop: rem(14) },
   previewLabelText: {
     fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
-    letterSpacing: '0.04em', marginBottom: 8, fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+    letterSpacing: '0.04em', marginBottom: rem(8), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   previewCard: {
     width: 128, height: 104, background: 'var(--surface)', borderRadius: 12,
     boxShadow: 'var(--shadow-sm)',
-    padding: '8px 10px', display: 'flex', flexDirection: 'column',
-    alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 1,
+    padding: rem('8px 10px'), display: 'flex', flexDirection: 'column',
+    alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: rem(1),
   },
   previewEmoji: { fontSize: rem(32), lineHeight: 1 },
   previewName: {
-    fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', marginTop: 2,
+    fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', marginTop: rem(2),
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%',
   },
-  previewDays: { fontSize: rem(38), fontWeight: 800, lineHeight: 1.1, marginTop: 1 },
+  previewDays: { fontSize: rem(38), fontWeight: 800, lineHeight: 1.1, marginTop: rem(1) },
   previewDaysLabel: { fontSize: rem(13), color: 'var(--text-3)', fontWeight: 500 },
-  previewToday: { fontSize: rem(17), fontWeight: 700, color: '#d97706', marginTop: 6 },
-  previewDone: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-3)', marginTop: 6 },
-  previewMuted: { fontSize: rem(15), color: 'var(--text-3)', marginTop: 6 },
+  previewToday: { fontSize: rem(17), fontWeight: 700, color: '#d97706', marginTop: rem(6) },
+  previewDone: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-3)', marginTop: rem(6) },
+  previewMuted: { fontSize: rem(15), color: 'var(--text-3)', marginTop: rem(6) },
 };
