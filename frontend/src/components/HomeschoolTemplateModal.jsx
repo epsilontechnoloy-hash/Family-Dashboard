@@ -255,8 +255,10 @@ const m = {
     padding: '5px 10px', borderRadius: 8, fontSize: 12, fontWeight: 600,
     color: 'var(--text-2)', background: 'var(--surface2)', border: '1px solid var(--border)',
   },
-  optionOn: { background: 'var(--accent-blue)', color: 'white', borderColor: 'var(--accent-blue)' },
-  optionDanger: { background: 'var(--red)', color: 'white', borderColor: 'var(--red)' },
+  // The `border` shorthand (not borderColor) in every state: mixing the two
+  // leaves a deselected option with currentColor borders when React diffs styles.
+  optionOn: { background: 'var(--accent-blue)', color: 'white', border: '1px solid var(--accent-blue)' },
+  optionDanger: { background: 'var(--red)', color: 'white', border: '1px solid var(--red)' },
   warn: { fontSize: 11, fontWeight: 600, color: 'var(--red)' },
   notice: { fontSize: 12, fontWeight: 600, color: 'var(--green)' },
   error: { fontSize: 12, fontWeight: 600, color: 'var(--red)' },
