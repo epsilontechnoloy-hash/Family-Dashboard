@@ -2805,7 +2805,6 @@ app.post('/api/homeschool/template/clear-day', (req, res) => {
 
 // Snapshot Mon–Fri of one week as the template. Days with no activities are
 // recorded as empty, so saving a week also clears weekdays you emptied.
-
 app.post('/api/homeschool/template/save-week', (req, res) => {
   const { personId, weekStart } = req.body;
   if (!personId) return res.status(400).json({ error: 'Missing personId' });
@@ -2827,6 +2826,81 @@ app.post('/api/homeschool/template/save-week', (req, res) => {
 // fill-empty (default) never touches a day that already has activities;
 // replace rebuilds the day from the template, which also drops that day's
 // completion state. Applied items are always fresh, unchecked instances.
+function applyTemplateToWeek(data, personId, start, applyMode) {
+  const template = data.templates[personId] || {};
+  data.schedules[personId] = data.schedules[personId] || {};
+
+  const applied = {};
+  const skipped = {};
+  const schedules = {};
+
+  for (const [day, offset] of Object.entries(HOMESCHOOL_DOW_OFFSET)) {
+    const date = toDateStr(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset));
+    const existing = data.schedules[personId][date] || [];
+    const items = template[day];
+
+    if (!Array.isArray(items) || items.length === 0) {
+      schedules[date] = existing;
+      continue;
+    }
+    if (applyMode === 'fill-empty' && existing.length > 0) {
+      skipped[day] = existing.length;
+      schedules[date] = existing;
+      continue;
+    }
+
+    schedules[date] = items.map(item => ({
+      id: `hs${Date.now()}${Math.random().toString(36).slice(2, 6)}`,
+      title: item.title,
+      type: item.type || 'anytime',
+      time: item.time || '',
+      url: item.url || '',
+      done: false,
+    }));
+    data.schedules[personId][date] = schedules[date];
+    applied[day] = schedules[date].length;
+  }
+
+  return { applied, skipped, schedules };
+}
+
+app.post('/api/homeschool/template/apply', (req, res) => {
+  const { personId, weekStart, mode } = req.body;
+  if (!personId) return res.status(400).json({ error: 'Missing personId' });
+  if (!weekStart || !TEMPLATE_DATE_RE.test(weekStart)) return res.status(400).json({ error: 'Invalid weekStart' });
+
+  const data = readHomeschool();
+  const applyMode = mode === 'replace' ? 'replace' : 'fill-empty';
+  const result = applyTemplateToWeek(data, personId, parseDateStr(weekStart), applyMode);
+  writeJSON(FILES.homeschool, data);
+  res.json({ ok: true, ...result, templates: data.templates });
+});
+
+// Every child at once. Scoped by template ownership rather than by a people
+// list: only someone with template days can be written to, so an adult — or a
+// child who was never set up — is untouched by construction.
+app.post('/api/homeschool/template/apply-all', (req, res) => {
+  const { weekStart, mode } = req.body;
+  if (!weekStart || !TEMPLATE_DATE_RE.test(weekStart)) return res.status(400).json({ error: 'Invalid weekStart' });
+
+  const data = readHomeschool();
+  const start = parseDateStr(weekStart);
+  const applyMode = mode === 'replace' ? 'replace' : 'fill-empty';
+  const results = {};
+  const schedules = {};
+
+  for (const [personId, days] of Object.entries(data.templates)) {
+    const hasAny = HOMESCHOOL_DAYS.some(d => Array.isArray(days[d]) && days[d].length > 0);
+    if (!hasAny) continue;
+    const result = applyTemplateToWeek(data, personId, start, applyMode);
+    results[personId] = { applied: result.applied, skipped: result.skipped };
+    schedules[personId] = result.schedules;
+  }
+
+  writeJSON(FILES.homeschool, data);
+  res.json({ ok: true, results, schedules, templates: data.templates });
+});
+
 app.post('/api/homeschool/activity/add', (req, res) => {
   const { personId, date, title, type, time, url } = req.body;
   if (!personId) return res.status(400).json({ error: 'Missing personId' });
