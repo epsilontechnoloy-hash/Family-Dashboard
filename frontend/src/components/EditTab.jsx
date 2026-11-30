@@ -3648,9 +3648,12 @@ const s = {
   colorSwatchSmall: {
     width: 19, height: 19, borderRadius: '50%', flexShrink: 0, border: '1px solid var(--border)',
   },
+  // Transparent rather than surface: in a countdown/reminder/routine edit block
+  // (a --bg panel) the card-coloured fill read as a lighter plate, the same
+  // mismatch the chore rows had. On a card it looks unchanged.
   cancelBtn: {
     padding: rem('7px 16px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
-    background: 'var(--surface)', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600,
+    background: 'transparent', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
   countdownEditBlock: {
