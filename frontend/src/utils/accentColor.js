@@ -4,7 +4,6 @@
 // helpers nudge a colour toward the theme's text direction only as far as it
 // needs to go.
 
-const DARK_TEXT = [11, 28, 34];
 const WHITE = [255, 255, 255];
 
 // The surface an accent is checked against comes from the tokens, not a copy of
@@ -119,6 +118,9 @@ export function onAccent(hex) {
   const rgb = parseHex(resolveToken(hex));
   if (!rgb) return '#ffffff';
   if (contrastRatio(WHITE, rgb) >= 4.5) return '#ffffff';
-  if (contrastRatio(DARK_TEXT, rgb) >= 4.5) return toHex(DARK_TEXT);
+  // --ink-on-fill, not --on-accent: the fill comes from data and doesn't change
+  // with the theme, so its fallback ink must not either.
+  const ink = tokenRgb('--ink-on-fill');
+  if (ink && contrastRatio(ink, rgb) >= 4.5) return toHex(ink);
   return '#ffffff';
 }

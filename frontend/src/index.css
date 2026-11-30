@@ -30,9 +30,13 @@
      being faint is the point. Never use it for text. */
   --text-faint: #7fd9da;
   --accent: #3CC1C3;
+  /* The ink used when a data colour is too light for white text (onAccent).
+     Theme-independent: whether a person's fill can carry white doesn't change
+     with the theme. --accent's own label (light) reuses it. */
+  --ink-on-fill: #0B1C22;
   /* --accent is a bright teal in light and a deep one in dark, so the label
      drawn inside it has to flip with the theme. */
-  --on-accent: #0B1C22;
+  --on-accent: var(--ink-on-fill);
   /* How much accent the today/selected calendar cell mixes into --surface.
      The cell paint and the event-text contrast check both read this one
      value, so they cannot disagree. */
