@@ -45,6 +45,20 @@ function luminance(rgb) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+// Read a hex theme token from the root element (the values in index.css), so
+// callers can build a surface from the same CSS the page paints with.
+export function tokenRgb(name) {
+  if (typeof document === 'undefined') return null;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return parseHex(raw);
+}
+
+// Linear mix of two colours, matching how color-mix(in srgb, a p%, b) resolves:
+// result = a * p + b * (1 - p).
+export function mixRgb(a, b, shareOfA) {
+  return a.map((c, i) => c + (b[i] - c) * shareOfA);
+}
+
 export function contrastRatio(a, b) {
   const la = luminance(a);
   const lb = luminance(b);

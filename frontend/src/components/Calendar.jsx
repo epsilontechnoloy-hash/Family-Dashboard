@@ -6,7 +6,7 @@ import AddEventModal from './AddEventModal';
 import Icon from './Icon';
 import { formatLongDateOrdinal } from '../utils/weekDates';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
-import { accentText } from '../utils/accentColor';
+import { accentText, tokenRgb, mixRgb } from '../utils/accentColor';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -163,14 +163,22 @@ function applyFilters(events, filters) {
 // theme's ink as the other data colours. `tint` mirrors the alpha passed to
 // eventBackground so the check sees the pill's real background.
 // Event text doesn't sit on --bg/--surface2: it sits on a calendar cell, and
-// the today/selected cell is the darkest paint in each theme. Neither the
+// the today/selected cell is the darkest paint in each theme — that cell is
+// `color-mix(in srgb, var(--accent) 22%, var(--surface))`, see
+// styles.todayCell / weekStyles.colToday. Rebuild that mix from the live
+// tokens so a theme tweak moves the contrast check with the CSS. Neither the
 // surface nor the wash is guessed — the wash comes from the same `alpha`
 // string eventBackground appends, so the ratio and the painted pill can't
 // drift apart.
-const CELL_LIGHT = [212, 241, 242];
-const CELL_DARK = [19, 47, 57];
+const CELL_ACCENT_SHARE = 0.22;
+function cellSurface() {
+  const surface = tokenRgb('--surface');
+  const accent = tokenRgb('--accent');
+  if (!surface || !accent) return undefined;
+  return mixRgb(surface, accent, CELL_ACCENT_SHARE);
+}
 function eventText(ev, isDark, alpha = '22') {
-  return accentText(ev.color, isDark, 5, parseInt(alpha, 16) / 255, isDark ? CELL_DARK : CELL_LIGHT);
+  return accentText(ev.color, isDark, 5, parseInt(alpha, 16) / 255, cellSurface());
 }
 
 // One call site needs the matching pair, never one without the other.
