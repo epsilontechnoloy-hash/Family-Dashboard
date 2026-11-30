@@ -1,8 +1,11 @@
 import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText } from '../utils/accentColor';
 
 export default function ShoppingList() {
+  const isDark = useIsDarkTheme();
   const [data, setData] = useState(null);
   const [people, setPeople] = useState([]);
   const [newItemName, setNewItemName] = useState('');
@@ -100,7 +103,7 @@ export default function ShoppingList() {
               key={mealSource}
               style={{ ...s.group, ...(personColor ? { borderLeft: `4px solid ${personColor}` } : {}) }}
             >
-              <div style={{ ...s.groupTitle, ...(personColor ? { color: personColor } : {}) }}>
+              <div style={{ ...s.groupTitle, ...(personColor ? { color: accentText(personColor, isDark) } : {}) }}>
                 {mealSource || 'Other'}
               </div>
               <div style={s.itemList}>

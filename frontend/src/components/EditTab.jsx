@@ -2216,6 +2216,7 @@ function PeopleEditor({ isMobile }) {
 // ── Countdowns Editor ────────────────────────────────────────────────────────
 
 function CountdownPreviewCard({ draft }) {
+  const isDark = useIsDarkTheme();
   const days = draft.date ? daysUntil(draft.date) : null;
   const color = draft.color || DEFAULT_COUNTDOWN_COLOR;
 
@@ -2226,7 +2227,7 @@ function CountdownPreviewCard({ draft }) {
       {days === null && <div style={s.previewMuted}>—</div>}
       {days !== null && days > 0 && (
         <>
-          <div style={{ ...s.previewDays, color }}>{days}</div>
+          <div style={{ ...s.previewDays, color: accentText(color, isDark, 3) }}>{days}</div>
           <div style={s.previewDaysLabel}>days to go</div>
         </>
       )}

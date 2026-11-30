@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import Icon from './Icon';
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText } from '../utils/accentColor';
 
 const REFRESH_MS = 60000;
 
@@ -14,6 +16,7 @@ export function daysUntil(dateStr) {
 }
 
 export default function CountdownWidget() {
+  const isDark = useIsDarkTheme();
   const [countdowns, setCountdowns] = useState([]);
   const [hideAfterDays, setHideAfterDays] = useState(1);
   const scrollRef = useRef(null);
@@ -77,7 +80,7 @@ export default function CountdownWidget() {
               <div style={s.name} title={cd.name}>{cd.name}</div>
               {days > 0 && (
                 <>
-                  <div style={{ ...s.days, color: cd.color }}>{days}</div>
+                  <div style={{ ...s.days, color: accentText(cd.color, isDark, 3) }}>{days}</div>
                   <div style={s.label}>days to go</div>
                 </>
               )}
