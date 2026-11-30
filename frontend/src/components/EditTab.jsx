@@ -3360,8 +3360,10 @@ const s = {
   // Fixed-width sibling to rowName for the nav-relabeling row, where the
   // default label just labels the row and the input (flex:1) does the work.
   navLabelDefault: { width: 100, flexShrink: 0, fontSize: rem(14), fontWeight: 600, color: 'var(--text-1)' },
+  // --text-2, not --text-3: on a --bg row text-3 is a pale aqua that nearly
+  // vanishes in the light theme (chore resets, reward stars, routine step counts).
   rowReset: {
-    fontSize: rem(12), color: 'var(--text-3)', textTransform: 'uppercase',
+    fontSize: rem(12), color: 'var(--text-2)', textTransform: 'uppercase',
     fontWeight: 600, letterSpacing: '0.04em',
   },
   // Editable counterparts to rowEmoji/rowName/rowReset — same sizing so
@@ -3383,7 +3385,7 @@ const s = {
     background: 'transparent', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 6px'),
   },
   rowResetSelect: {
-    fontSize: rem(12), color: 'var(--text-3)', textTransform: 'uppercase',
+    fontSize: rem(12), color: 'var(--text-2)', textTransform: 'uppercase',
     fontWeight: 600, letterSpacing: '0.04em', flexShrink: 0, cursor: 'pointer',
     background: 'transparent', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 4px'),
   },
@@ -3646,7 +3648,9 @@ const s = {
   // Stacks the member-type label over its select so the widest option stays
   // inside the card instead of widening the row past it.
   memberTypeField: { display: 'flex', flexDirection: 'column', marginBottom: rem(4) },
-  memberTypeHint: { fontSize: rem(12), color: 'var(--text-3)', marginTop: rem(4) },
+  // --text-2, not the --text-3 used for captions: text-3 is a pale aqua in the
+  // light theme and all but vanished under the select.
+  memberTypeHint: { fontSize: rem(12), color: 'var(--text-2)', marginTop: rem(4) },
   slider: { width: '100%', accentColor: 'var(--blue)' },
   previewBtn: {
     padding: rem('7px 16px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
@@ -3661,12 +3665,13 @@ const s = {
   colorSwatchSmall: {
     width: 19, height: 19, borderRadius: '50%', flexShrink: 0, border: '1px solid var(--border)',
   },
-  // Transparent rather than surface: in a countdown/reminder/routine edit block
-  // (a --bg panel) the card-coloured fill read as a lighter plate, the same
-  // mismatch the chore rows had. On a card it looks unchanged.
+  // --bg rather than surface: in a countdown/reminder/routine edit block (also
+  // --bg) the button stays flush with the panel, while on a card it gets the
+  // same inset fill as the fields there — a transparent fill left it reading as
+  // loose text in the light theme.
   cancelBtn: {
     padding: rem('7px 16px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
-    background: 'transparent', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600,
+    background: 'var(--bg)', color: 'var(--text-2)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
   countdownEditBlock: {
