@@ -1113,7 +1113,7 @@ function ChoresEditor({ isMobile }) {
                     <div key={reward.id} style={s.row}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: rem(3) }}>
                         <span style={s.rowEmoji}>{reward.emoji}</span>
-                        <EmojiPickerButton onSelect={emoji => saveRewardEmoji(person.id, reward.id, emoji)} label="Change reward emoji" />
+                        <EmojiPickerButton background="transparent" onSelect={emoji => saveRewardEmoji(person.id, reward.id, emoji)} label="Change reward emoji" />
                       </div>
                       <span style={s.rowName}>{reward.name}</span>
                       <span style={s.rowReset}>{reward.starsRequired} ⭐</span>
