@@ -1,5 +1,5 @@
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
-import { accentText } from '../utils/accentColor';
+import { accentText, onAccent } from '../utils/accentColor';
 import { rem } from '../ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
@@ -2177,7 +2177,7 @@ function PeopleEditor({ isMobile }) {
                 onChange={e => setDraft(person.id, { color: e.target.value })}
               />
               <button
-                style={{ ...s.addBtn, background: draft.color }}
+                style={{ ...s.addBtn, background: draft.color, color: onAccent(draft.color) }}
                 onClick={() => save(person.id)}
                 disabled={savingId === person.id}
               >
