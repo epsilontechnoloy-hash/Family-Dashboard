@@ -282,10 +282,10 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
     <div style={s.overlay} onClick={onClose}>
       <div style={s.detailModal} onClick={e => e.stopPropagation()}>
         <div style={s.modalHead}>
-          <div style={s.modalTitle}>{selected ? selected.name : 'Add Exercise'}</div>
+          <div style={s.modalTitle}>{editing ? 'Edit Exercise' : selected ? selected.name : 'Add Exercise'}</div>
           <div style={s.headActions}>
             {/* Only worth collapsing once there is a library to pick from. */}
-            {!selected && hasLibrary && (
+            {!selected && !editing && hasLibrary && (
               <button style={s.newExerciseBtn} onClick={() => setShowNewForm(v => !v)}>
                 {!showNewForm && <Icon name="plus" size={13} />}
                 {showNewForm ? 'Cancel' : 'New exercise'}
@@ -328,13 +328,13 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
                         title={`Edit ${ex.name}`}
                         aria-label={`Edit ${ex.name}`}
                       >
-                        <Icon name="pencil" size={11} />
+                        <Icon name="pencil" size={12} />
                       </button>
                       <RemoveButton
                         onConfirm={() => removeExercise(ex)}
                         title={`Remove ${ex.name} from the library`}
                         icon="x"
-                        size={11}
+                        size={12}
                         style={s.removeExBtn}
                       />
                     </div>
@@ -465,16 +465,18 @@ const s = {
     border: '0.5px solid var(--border)', background: 'var(--bg)',
   },
   exercisePickName: {
-    padding: rem('7px 4px 7px 12px'), border: 'none', background: 'transparent',
+    padding: rem('9px 4px 9px 12px'), border: 'none', background: 'transparent',
     color: 'var(--text-1)', fontSize: rem(14), cursor: 'pointer', fontFamily: 'inherit',
   },
+  // Square 32px targets: at 25px these two icons sat flush together and a thumb
+  // could not tell them apart.
   removeExBtn: {
-    padding: rem('7px 9px 7px 2px'), border: 'none', background: 'transparent',
-    cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center',
+    width: rem(32), height: rem(32), padding: 0, border: 'none', background: 'transparent',
+    cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
   editExBtn: {
-    padding: rem(7), border: 'none', background: 'transparent',
-    cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center',
+    width: rem(32), height: rem(32), padding: 0, border: 'none', background: 'transparent',
+    cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
   emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0'), marginBottom: rem(14) },
 

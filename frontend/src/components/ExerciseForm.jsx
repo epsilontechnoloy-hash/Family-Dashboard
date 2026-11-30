@@ -92,13 +92,13 @@ const s = {
   },
   error: { fontSize: rem(13), color: 'var(--red)' },
   submit: {
-    width: '100%', padding: rem('9px'), borderRadius: 8, border: 'none',
+    width: '100%', padding: rem('11px'), borderRadius: 8, border: 'none',
     background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 700,
     cursor: 'pointer', fontFamily: 'inherit',
   },
   submitDisabled: { opacity: 0.5, cursor: 'default' },
   cancel: {
-    width: '100%', padding: rem('8px'), borderRadius: 8, border: '0.5px solid var(--border)',
+    width: '100%', padding: rem('10px'), borderRadius: 8, border: '0.5px solid var(--border)',
     background: 'transparent', color: 'var(--text-2)', fontSize: rem(14), fontWeight: 600,
     cursor: 'pointer', fontFamily: 'inherit',
   },
