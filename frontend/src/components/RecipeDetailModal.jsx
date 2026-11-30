@@ -129,7 +129,7 @@ export default function RecipeDetailModal({ date, mealName, onClose, onRated, st
                 role="button"
                 aria-label={`Rate ${n} star${n > 1 ? 's' : ''}`}
               >
-                <StarIcon filled={n <= stars} size={30} style={{ color: n <= stars ? '#f59e0b' : 'var(--text-3)' }} />
+                <StarIcon filled={n <= stars} size={30} style={{ color: n <= stars ? '#f59e0b' : 'var(--text-faint)' }} />
               </span>
             ))}
           </div>

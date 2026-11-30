@@ -165,7 +165,7 @@ const s = {
   slot: { display: 'flex', alignItems: 'flex-start', gap: rem(6), paddingBottom: rem(12), transition: 'opacity 0.15s' },
   handle: {
     width: 14, flexShrink: 0, paddingTop: rem(5), textAlign: 'center',
-    fontSize: rem(16), lineHeight: 1, color: 'var(--text-3)', cursor: 'grab',
+    fontSize: rem(16), lineHeight: 1, color: 'var(--text-faint)', cursor: 'grab',
     userSelect: 'none', transition: 'opacity 0.15s',
   },
   time: { fontSize: rem(13), color: 'var(--text-3)', minWidth: 48, paddingTop: rem(6), textAlign: 'right', fontWeight: 600 },

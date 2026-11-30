@@ -119,7 +119,7 @@ export default function WeatherBar() {
         {!isMobile && (
           <div style={styles.meta}>
             <span style={styles.metaItem}><Icon name="droplet" size={15} style={{ color: '#5a9fd4' }} /> {cur.relative_humidity_2m}%</span>
-            <span style={styles.metaItem}><Icon name="wind" size={15} style={{ color: 'var(--text-3)' }} /> {Math.round(cur.windspeed_10m)} mph</span>
+            <span style={styles.metaItem}><Icon name="wind" size={15} style={{ color: 'var(--text-faint)' }} /> {Math.round(cur.windspeed_10m)} mph</span>
           </div>
         )}
       </div>

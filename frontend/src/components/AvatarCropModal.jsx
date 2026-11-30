@@ -124,7 +124,7 @@ export default function AvatarCropModal({ personName, color, onClose, onSave }) 
 
           {!imgSrc ? (
             <button style={s.dropZone} onClick={chooseFile}>
-              <Icon name="upload" size={28} style={{ color: 'var(--text-3)' }} />
+              <Icon name="upload" size={28} style={{ color: 'var(--text-faint)' }} />
               <div style={s.dropZoneText}>Click to choose a photo</div>
             </button>
           ) : (

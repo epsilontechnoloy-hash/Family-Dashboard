@@ -1483,7 +1483,7 @@ function RecipeResultCard({ image, title, sourceName, ingredients, onSelect, dis
       {image ? (
         <img src={image} alt={title} style={s.recipeResultImg} />
       ) : (
-        <div style={s.recipeResultImgPlaceholder}><Icon name="utensils" size={18} style={{ color: 'var(--text-3)' }} /></div>
+        <div style={s.recipeResultImgPlaceholder}><Icon name="utensils" size={18} style={{ color: 'var(--text-faint)' }} /></div>
       )}
       <div style={s.recipeResultInfo}>
         <div style={s.rowName}>{title}</div>
@@ -3257,8 +3257,6 @@ const s = {
   // Inset shadow along the bottom (inside edge) by default — reads as this
   // tab receding under the raised active tab/panel in front of it, like a
   // stack of physical index cards.
-  // --text-2, not text-3: text-3 is a pale aqua in the light theme, which left
-  // the inactive tab names almost unreadable on the --bg strip.
   subNavTab: {
     padding: rem('9px 18px'), fontSize: rem(15), fontWeight: 500,
     color: 'var(--text-2)', background: 'var(--bg)',
@@ -3300,10 +3298,6 @@ const s = {
   body: { flex: 1, overflowY: 'auto', padding: rem(16) },
   bodyMobile: { padding: rem(8) },
 
-  // --text-2, not --text-3: these hints and empty states sit on white cards,
-  // where text-3 is a pale aqua that barely reads in the light theme (the
-  // Chores shuffle hint, the Routines time-window explanation, the Workouts
-  // empty state).
   empty: { padding: rem(20), color: 'var(--text-2)' },
   emptySmall: { fontSize: rem(14), color: 'var(--text-2)', fontStyle: 'italic', padding: rem('4px 0') },
 
@@ -3356,7 +3350,7 @@ const s = {
   choreRowWrap: { display: 'flex', flexDirection: 'column' },
   choreDragHandle: {
     width: 14, flexShrink: 0, textAlign: 'center',
-    fontSize: rem(16), lineHeight: 1, color: 'var(--text-3)', cursor: 'grab',
+    fontSize: rem(16), lineHeight: 1, color: 'var(--text-faint)', cursor: 'grab',
     userSelect: 'none',
   },
   choreDragPlaceholder: {
@@ -3368,8 +3362,6 @@ const s = {
   // Fixed-width sibling to rowName for the nav-relabeling row, where the
   // default label just labels the row and the input (flex:1) does the work.
   navLabelDefault: { width: 100, flexShrink: 0, fontSize: rem(14), fontWeight: 600, color: 'var(--text-1)' },
-  // --text-2, not --text-3: on a --bg row text-3 is a pale aqua that nearly
-  // vanishes in the light theme (chore resets, reward stars, routine step counts).
   rowReset: {
     fontSize: rem(12), color: 'var(--text-2)', textTransform: 'uppercase',
     fontWeight: 600, letterSpacing: '0.04em',
@@ -3425,8 +3417,7 @@ const s = {
   rewardEditor: {
     marginTop: rem(14), paddingTop: rem(14), borderTop: '0.5px solid var(--border)',
   },
-  // Also the Workouts equipment headings (TREADMILL, DUMBBELLS…). --text-2 for
-  // the same reason as emptySmall: text-3 is too pale on a white card.
+  // Also the Workouts equipment headings (TREADMILL, DUMBBELLS…).
   rewardLabel: {
     fontSize: rem(13), fontWeight: 700, color: 'var(--text-2)', textTransform: 'uppercase',
     letterSpacing: '0.04em', marginBottom: rem(8), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
@@ -3482,7 +3473,7 @@ const s = {
   calPickerRow: { display: 'flex', alignItems: 'center', gap: rem(8), transition: 'opacity 0.15s' },
   calDragHandle: {
     width: 14, flexShrink: 0, textAlign: 'center',
-    fontSize: rem(16), lineHeight: 1, color: 'var(--text-3)', cursor: 'grab',
+    fontSize: rem(16), lineHeight: 1, color: 'var(--text-faint)', cursor: 'grab',
     userSelect: 'none', transition: 'opacity 0.15s',
   },
   calDragPlaceholder: {
@@ -3666,8 +3657,6 @@ const s = {
   // Stacks the member-type label over its select so the widest option stays
   // inside the card instead of widening the row past it.
   memberTypeField: { display: 'flex', flexDirection: 'column', marginBottom: rem(4) },
-  // --text-2, not the --text-3 used for captions: text-3 is a pale aqua in the
-  // light theme and all but vanished under the select.
   memberTypeHint: { fontSize: rem(12), color: 'var(--text-2)', marginTop: rem(4) },
   slider: { width: '100%', accentColor: 'var(--blue)' },
   previewBtn: {

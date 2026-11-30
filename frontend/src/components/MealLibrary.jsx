@@ -21,7 +21,7 @@ function renderStars(avg) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: rem(1) }}>
       {[1, 2, 3, 4, 5].map(n => (
-        <StarIcon key={n} filled={n <= rounded} size={15} style={{ color: n <= rounded ? '#f59e0b' : 'var(--text-3)' }} />
+        <StarIcon key={n} filled={n <= rounded} size={15} style={{ color: n <= rounded ? '#f59e0b' : 'var(--text-faint)' }} />
       ))}
     </span>
   );
@@ -108,7 +108,7 @@ export default function MealLibrary({ hideRecipeSourceLinks }) {
   if (meals.length === 0) {
     return (
       <div style={s.emptyState}>
-        <div style={s.emptyEmoji}><Icon name="utensils" size={48} style={{ color: 'var(--text-3)' }} /></div>
+        <div style={s.emptyEmoji}><Icon name="utensils" size={48} style={{ color: 'var(--text-faint)' }} /></div>
         <div style={s.emptyText}>No saved meals yet — search for recipes in the Meals tab</div>
       </div>
     );
@@ -165,7 +165,7 @@ export default function MealLibrary({ hideRecipeSourceLinks }) {
                   {meal.image ? (
                     <img src={meal.image} alt="" style={s.thumb} />
                   ) : (
-                    <div style={s.thumbPlaceholder}><Icon name="utensils" size={20} style={{ color: 'var(--text-3)' }} /></div>
+                    <div style={s.thumbPlaceholder}><Icon name="utensils" size={20} style={{ color: 'var(--text-faint)' }} /></div>
                   )}
                   <div style={s.cardMain}>
                     <div style={s.cardHead}>
@@ -287,7 +287,7 @@ const s = {
     display: 'flex', alignItems: 'center', gap: rem(10), flexWrap: 'wrap', marginBottom: rem(14),
   },
   searchWrap: { position: 'relative', flex: 1, minWidth: 180, display: 'flex', alignItems: 'center' },
-  searchIcon: { position: 'absolute', left: 12, color: 'var(--text-3)', pointerEvents: 'none' },
+  searchIcon: { position: 'absolute', left: 12, color: 'var(--text-faint)', pointerEvents: 'none' },
   searchInput: {
     flex: 1, width: '100%', padding: rem('9px 12px 9px 36px'), borderRadius: 10,
     border: '1px solid var(--border-md)', fontSize: rem(15), background: 'var(--surface)',

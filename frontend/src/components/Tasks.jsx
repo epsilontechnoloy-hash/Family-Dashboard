@@ -200,7 +200,7 @@ const s = {
     fontSize: rem(14), color: 'var(--text-1)', padding: rem('3px 0'), display: 'flex',
     alignItems: 'center', gap: rem(6), cursor: 'pointer',
   },
-  compactDot: { width: 5, height: 5, borderRadius: '50%', background: 'var(--text-3)', flexShrink: 0 },
+  compactDot: { width: 5, height: 5, borderRadius: '50%', background: 'var(--text-faint)', flexShrink: 0 },
   compactDone: { fontSize: rem(14), color: 'var(--text-3)' },
   compactMore: { fontSize: rem(13), color: 'var(--text-3)', marginTop: rem(2) },
 };

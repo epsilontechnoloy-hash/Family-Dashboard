@@ -21,7 +21,12 @@
   --border-md: rgba(18,76,77,0.14);
   --text-1: #124C4D;
   --text-2: #2F9B9D;
-  --text-3: #7fd9da;
+  /* 4.8:1 on white and 4.6:1 on --bg: the old #7fd9da sat at 1.6:1 and was
+     unreadable as copy. This tier is text, so it has to clear AA. */
+  --text-3: #1D7E80;
+  /* Decorative glyphs only — placeholder art, empty stars, grip dots — where
+     being faint is the point. Never use it for text. */
+  --text-faint: #7fd9da;
   --accent: #3CC1C3;
   --accent-blue: #3C7EC3;
 
@@ -70,7 +75,9 @@
   --event-time-text: rgba(255,255,255,0.85);
   --text-1: #e8f4f4;
   --text-2: #8fc4c6;
-  --text-3: #4a6b6d;
+  /* 6.2:1 on the night background (was 3.2:1). */
+  --text-3: #7d9c9e;
+  --text-faint: #4a6b6d;
   --accent: #1f6669;
   --accent-blue: #5a9fd4;
   --border: rgba(232,244,244,0.08);

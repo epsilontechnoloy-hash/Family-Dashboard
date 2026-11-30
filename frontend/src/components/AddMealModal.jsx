@@ -73,7 +73,7 @@ export default function AddMealModal({ date, dateLabel, onClose, onAdd }) {
               {meal.image ? (
                 <img src={meal.image} alt="" style={s.rowThumb} />
               ) : (
-                <div style={s.rowThumbPlaceholder}><Icon name="utensils" size={16} style={{ color: 'var(--text-3)' }} /></div>
+                <div style={s.rowThumbPlaceholder}><Icon name="utensils" size={16} style={{ color: 'var(--text-faint)' }} /></div>
               )}
               <div style={s.rowMain}>
                 <div style={s.rowName}>{meal.name}</div>
@@ -118,7 +118,7 @@ const s = {
     padding: rem('9px 12px'), borderRadius: 10, border: '1px solid var(--border-md)', background: 'var(--bg)',
     flexShrink: 0,
   },
-  searchIcon: { color: 'var(--text-3)', flexShrink: 0 },
+  searchIcon: { color: 'var(--text-faint)', flexShrink: 0 },
   searchInput: {
     flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: rem(15),
     color: 'var(--text-1)', fontFamily: 'inherit',
