@@ -263,9 +263,9 @@ const m = {
   // leaves a deselected option with currentColor borders when React diffs styles.
   optionOn: { background: 'var(--blue-fill)', color: 'var(--on-blue)', border: '1px solid var(--blue-fill)' },
   optionDanger: { background: 'var(--red)', color: 'white', border: '1px solid var(--red)' },
-  warn: { fontSize: rem(11), fontWeight: 600, color: 'var(--red)' },
+  warn: { fontSize: rem(11), fontWeight: 600, color: 'var(--red-text)' },
   notice: { fontSize: rem(12), fontWeight: 600, color: 'var(--green-text)' },
-  error: { fontSize: rem(12), fontWeight: 600, color: 'var(--red)' },
+  error: { fontSize: rem(12), fontWeight: 600, color: 'var(--red-text)' },
   actions: { display: 'flex', gap: rem(6), justifyContent: 'flex-end', alignItems: 'center' },
   cancel: {
     padding: rem('6px 12px'), borderRadius: 8, background: 'var(--surface2)',

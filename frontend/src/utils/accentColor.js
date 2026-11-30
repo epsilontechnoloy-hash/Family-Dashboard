@@ -7,7 +7,9 @@
 // --bg, not pure white: pills and badges sit on the light wash, which is a
 // little darker than #fff, so checking against it covers both.
 const LIGHT_SURFACE = [233, 254, 254];
-const DARK_SURFACE = [15, 31, 43];
+// --surface2, not --surface: the darkest card these accents sit on is the
+// nested card, so checking against it covers both.
+const DARK_SURFACE = [20, 40, 53];
 const DARK_TEXT = [11, 28, 34];
 const WHITE = [255, 255, 255];
 

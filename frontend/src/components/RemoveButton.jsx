@@ -46,8 +46,8 @@ export default function RemoveButton({ onConfirm, title, icon = 'trash', size = 
   // A word doesn't fit inside a day card's entry row, so tight spots arm into a
   // red confirm icon instead.
   const armedStyle = confirmIcon
-    ? { ...style, color: 'var(--red)' }
-    : { ...style, color: 'var(--red)', fontWeight: 700, fontSize: rem(12), padding: rem('4px 8px') };
+    ? { ...style, color: 'var(--red-text)' }
+    : { ...style, color: 'var(--red-text)', fontWeight: 700, fontSize: rem(12), padding: rem('4px 8px') };
 
   return (
     <button
@@ -57,7 +57,7 @@ export default function RemoveButton({ onConfirm, title, icon = 'trash', size = 
       aria-label={title}
     >
       {armed
-        ? (confirmIcon ? <Icon name={confirmIcon} size={size} style={{ color: 'var(--red)' }} /> : 'Remove?')
+                  ? (confirmIcon ? <Icon name={confirmIcon} size={size} style={{ color: 'var(--red-text)' }} /> : 'Remove?')
         : <Icon name={icon} size={size} />}
     </button>
   );

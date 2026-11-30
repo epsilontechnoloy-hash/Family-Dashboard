@@ -362,7 +362,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
           {THEME_OPTIONS.map(opt => (
             <button
               key={opt.id}
-              style={{ ...s.addBtn, background: themeOverride === opt.id ? 'var(--blue)' : 'var(--surface2)', color: themeOverride === opt.id ? 'white' : 'var(--text-2)' }}
+              style={{ ...s.addBtn, background: themeOverride === opt.id ? 'var(--blue-fill)' : 'var(--surface2)', color: themeOverride === opt.id ? 'var(--on-blue)' : 'var(--text-2)' }}
               onClick={() => selectThemeOverride(opt.id)}
             >
               {opt.label}
@@ -2684,7 +2684,7 @@ function HomeCalendarViewCard({ isMobile, onGeneralSettingsSaved }) {
         {HOME_CALENDAR_VIEW_OPTIONS.map(opt => (
           <button
             key={opt.id}
-            style={{ ...s.addBtn, background: view === opt.id ? 'var(--blue)' : 'var(--surface2)', color: view === opt.id ? 'white' : 'var(--text-2)' }}
+            style={{ ...s.addBtn, background: view === opt.id ? 'var(--blue-fill)' : 'var(--surface2)', color: view === opt.id ? 'var(--on-blue)' : 'var(--text-2)' }}
             onClick={() => selectView(opt.id)}
             disabled={saving}
           >
@@ -2744,7 +2744,7 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
       <div style={s.card}>
         <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="link" size={18} /> Connected Google Accounts</div>
         {toast && <div style={{ ...s.noticeText, display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="check" size={15} style={{ color: 'var(--green-text)' }} /> {toast}</div>}
-        {authError && <div style={{ ...s.noticeText, color: '#dc2626', display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="alert-triangle" size={15} /> {authError}</div>}
+        {authError && <div style={{ ...s.noticeText, color: 'var(--red-text)', display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="alert-triangle" size={15} /> {authError}</div>}
 
         <div style={s.list}>
           {accounts.map(acc => (
