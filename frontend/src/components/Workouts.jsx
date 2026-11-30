@@ -36,7 +36,7 @@ function formatEntryDetail(entry) {
 }
 
 export default function Workouts() {
-  const [people, setPeople] = useState([]);
+  const [people, setPeople] = useState(null);
   const [personId, setPersonId] = useState(null);
   const [library, setLibrary] = useState(null);
   const [data, setData] = useState(null);
@@ -56,7 +56,7 @@ export default function Workouts() {
       // group used for shared chores, so it isn't a person who trains.
       const list = (res.people || []).filter(p => p.type !== 'group');
       setPeople(list);
-      if (list.length) setPersonId(prev => (list.some(p => p.id === prev) ? prev : list[0].id));
+      setPersonId(list[0]?.id ?? null);
     }).catch(console.error);
   }, []);
 
@@ -106,7 +106,7 @@ export default function Workouts() {
     });
   }
 
-  if (!data || !library) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Loading workouts…</div>;
+  if (!people || !data || !library) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Loading workouts…</div>;
   if (!people.length) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Add family members in Manage → Family to plan workouts.</div>;
 
   return (
@@ -272,7 +272,7 @@ function ExercisePickerModal({ library, date, onClose, onAdd }) {
               </div>
             ))}
             {library.exercises.length === 0 && (
-              <div style={s.emptySmall}>No exercises in your library yet. Add some in Manage → Workouts, then pick them here.</div>
+              <div style={s.emptySmall}>No exercises in your library yet. Add some in Manage → Workouts.</div>
             )}
           </div>
         ) : (
