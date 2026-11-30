@@ -33,6 +33,10 @@
   /* --accent is a bright teal in light and a deep one in dark, so the label
      drawn inside it has to flip with the theme. */
   --on-accent: #0B1C22;
+  /* How much accent the today/selected calendar cell mixes into --surface.
+     The cell paint and the event-text contrast check both read this one
+     value, so they cannot disagree. */
+  --cell-accent-share: 22%;
   --accent-blue: #3C7EC3;
 
   /* 6.2:1 on white and with white on it, so links/tabs and filled buttons both

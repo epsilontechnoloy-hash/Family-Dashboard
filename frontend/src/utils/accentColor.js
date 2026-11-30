@@ -53,6 +53,15 @@ export function tokenRgb(name) {
   return parseHex(raw);
 }
 
+// A percentage custom property ("22%") as a 0-1 fraction, for callers that
+// have to reproduce a color-mix share the CSS paints with.
+export function tokenPercent(name) {
+  if (typeof document === 'undefined') return null;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const match = /^([\d.]+)%$/.exec(raw);
+  return match ? Number(match[1]) / 100 : null;
+}
+
 // Linear mix of two colours, matching how color-mix(in srgb, a p%, b) resolves:
 // result = a * p + b * (1 - p).
 export function mixRgb(a, b, shareOfA) {

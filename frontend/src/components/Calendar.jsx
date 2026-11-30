@@ -6,7 +6,7 @@ import AddEventModal from './AddEventModal';
 import Icon from './Icon';
 import { formatLongDateOrdinal } from '../utils/weekDates';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
-import { accentText, tokenRgb, mixRgb } from '../utils/accentColor';
+import { accentText, tokenRgb, tokenPercent, mixRgb } from '../utils/accentColor';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -164,18 +164,18 @@ function applyFilters(events, filters) {
 // eventBackground so the check sees the pill's real background.
 // Event text doesn't sit on --bg/--surface2: it sits on a calendar cell, and
 // the today/selected cell is the darkest paint in each theme — that cell is
-// `color-mix(in srgb, var(--accent) 22%, var(--surface))`, see
-// styles.todayCell / weekStyles.colToday. Rebuild that mix from the live
-// tokens so a theme tweak moves the contrast check with the CSS. Neither the
-// surface nor the wash is guessed — the wash comes from the same `alpha`
-// string eventBackground appends, so the ratio and the painted pill can't
-// drift apart.
-const CELL_ACCENT_SHARE = 0.22;
+// `color-mix(in srgb, var(--accent) var(--cell-accent-share), var(--surface))`,
+// see styles.todayCell / weekStyles.colToday. The share, the surface and the
+// accent all come from the live tokens, so a theme tweak moves the contrast
+// check with the CSS. Neither the surface nor the wash is guessed — the wash
+// comes from the same `alpha` string eventBackground appends, so the ratio and
+// the painted pill can't drift apart.
 function cellSurface() {
   const surface = tokenRgb('--surface');
   const accent = tokenRgb('--accent');
-  if (!surface || !accent) return undefined;
-  return mixRgb(surface, accent, CELL_ACCENT_SHARE);
+  const share = tokenPercent('--cell-accent-share');
+  if (!surface || !accent || share === null) return undefined;
+  return mixRgb(surface, accent, share);
 }
 function eventText(ev, isDark, alpha = '22') {
   return accentText(ev.color, isDark, 5, parseInt(alpha, 16) / 255, cellSurface());
@@ -828,7 +828,7 @@ const styles = {
   // Same subtle accent blend as the week/2-week view's today column
   // (weekStyles.colToday) — a flat var(--accent) fill here was much more
   // saturated than that, so the "today" cue looked inconsistent across views.
-  todayCell: { background: 'color-mix(in srgb, var(--accent) 22%, var(--surface))' },
+  todayCell: { background: 'color-mix(in srgb, var(--accent) var(--cell-accent-share), var(--surface))' },
   selectedCell: { background: 'rgba(60,126,195,0.15)', outline: '2px solid var(--accent-blue)', outlineOffset: -2 },
   dayNum: { fontSize: rem(14), fontWeight: 500, color: 'var(--text-2)', width: 26, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', marginBottom: rem(2) },
   // Solid white + a fixed dark ink (not a theme variable) so the number stays
@@ -899,7 +899,7 @@ const weekStyles = {
   // backgrounds and hurt text contrast. Mixing a small amount of accent into
   // the surface color keeps the "this is today" cue without drowning out
   // whatever's inside the column.
-  colToday: { background: 'color-mix(in srgb, var(--accent) 22%, var(--surface))' },
+  colToday: { background: 'color-mix(in srgb, var(--accent) var(--cell-accent-share), var(--surface))' },
   colHead: { display: 'flex', alignItems: 'center', gap: rem(6), flexShrink: 0 },
   dow: { fontSize: rem(12), fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.05em' },
   dowToday: { color: 'var(--text-1)' },
