@@ -120,7 +120,9 @@ const s = {
   },
   searchIcon: { color: 'var(--text-faint)', flexShrink: 0 },
   searchInput: {
-    flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: rem(15),
+    // No inline outline: the global :focus-visible ring is the only thing that
+    // shows this borderless field has keyboard focus.
+    flex: 1, border: 'none', background: 'none', fontSize: rem(15),
     color: 'var(--text-1)', fontFamily: 'inherit',
   },
 
