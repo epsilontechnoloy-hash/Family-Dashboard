@@ -6,7 +6,6 @@ import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWee
 import Icon from './Icon';
 
 const DAY_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
-const WORKOUT_PEOPLE = ['parent1', 'parent2'];
 const EQUIPMENT_ICONS = { 'Treadmill': 'footprints', 'Air Bike': 'activity', 'Dumbbells': 'dumbbell' };
 
 function equipmentIcon(name) {
@@ -38,7 +37,7 @@ function formatEntryDetail(entry) {
 
 export default function Workouts() {
   const [people, setPeople] = useState([]);
-  const [personId, setPersonId] = useState('parent1');
+  const [personId, setPersonId] = useState(null);
   const [library, setLibrary] = useState(null);
   const [data, setData] = useState(null);
   const [addTarget, setAddTarget] = useState(null); // dateKey
@@ -53,10 +52,11 @@ export default function Workouts() {
 
   useEffect(() => {
     api.people().then(res => {
-      const filtered = WORKOUT_PEOPLE
-        .map(id => (res.people || []).find(p => p.id === id))
-        .filter(Boolean);
-      setPeople(filtered.length ? filtered : WORKOUT_PEOPLE.map(id => ({ id, name: id[0].toUpperCase() + id.slice(1), color: '#3b82f6' })));
+      // Anyone in the household can have a plan — kids included. "Family" is a
+      // group used for shared chores, so it isn't a person who trains.
+      const list = (res.people || []).filter(p => p.type !== 'group');
+      setPeople(list);
+      if (list.length) setPersonId(prev => (list.some(p => p.id === prev) ? prev : list[0].id));
     }).catch(console.error);
   }, []);
 
@@ -107,6 +107,7 @@ export default function Workouts() {
   }
 
   if (!data || !library) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Loading workouts…</div>;
+  if (!people.length) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Add family members in Manage → Family to plan workouts.</div>;
 
   return (
     <div style={s.tabWrap}>
@@ -271,7 +272,7 @@ function ExercisePickerModal({ library, date, onClose, onAdd }) {
               </div>
             ))}
             {library.exercises.length === 0 && (
-              <div style={s.emptySmall}>No exercises in your library yet. Add some in Edit → Workouts.</div>
+              <div style={s.emptySmall}>No exercises in your library yet. Add some in Manage → Workouts, then pick them here.</div>
             )}
           </div>
         ) : (
@@ -316,7 +317,8 @@ function ExercisePickerModal({ library, date, onClose, onAdd }) {
 
 const s = {
   tabWrap: { display: 'flex', flexDirection: 'column', height: '100%' },
-  subNav: { display: 'flex', gap: rem(4), padding: rem('10px 16px 0 16px'), flexShrink: 0 },
+  // Wraps because every family member gets a tab, not just the two adults.
+  subNav: { display: 'flex', flexWrap: 'wrap', gap: rem(4), padding: rem('10px 16px 0 16px'), flexShrink: 0 },
   subNavTab: {
     padding: rem('9px 18px'), fontSize: rem(15), fontWeight: 500,
     color: 'var(--text-2)', background: 'var(--surface)',
