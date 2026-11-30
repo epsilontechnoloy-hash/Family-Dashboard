@@ -3389,15 +3389,17 @@ const s = {
     padding: rem('6px 8px'), borderRadius: 10, background: 'var(--bg)', border: '0.5px solid var(--border)',
   },
   starAdjustTotal: { fontSize: rem(14), fontWeight: 700, color: 'var(--text-1)', flex: 1 },
+  // Transparent like the chore and reward rows: a surface fill read as lighter
+  // plates floating on the stepper's own dark background.
   starAdjustBtn: {
     width: 28, height: 28, borderRadius: 8, border: '1px solid var(--border-md)',
-    background: 'var(--surface)', color: 'var(--text-1)', fontSize: rem(16), fontWeight: 700,
+    background: 'transparent', color: 'var(--text-1)', fontSize: rem(16), fontWeight: 700,
     cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
   starAdjustBtnPlus: { color: 'var(--blue)', borderColor: 'var(--blue)' },
   starAdjustInput: {
     width: 48, padding: rem('5px 6px'), borderRadius: 8, border: '1px solid var(--border-md)',
-    fontSize: rem(14), textAlign: 'center', background: 'var(--surface)', flexShrink: 0,
+    fontSize: rem(14), textAlign: 'center', background: 'transparent', flexShrink: 0,
   },
   trashBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)',
