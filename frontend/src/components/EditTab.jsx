@@ -803,7 +803,7 @@ function ChoresEditor({ isMobile }) {
                 {dragOverIndex === i && dragChore?.listId === 'grabs' && dragChore.index !== i && (
                   <div style={s.choreDragPlaceholder} />
                 )}
-                                    <div style={{ ...s.row, ...(isMobile ? s.rowMobile : {}), opacity: dragChore?.listId === 'grabs' && dragChore.index === i ? 0.4 : 1 }}>
+                                    <div style={{ ...s.row, ...s.rowWrap, opacity: dragChore?.listId === 'grabs' && dragChore.index === i ? 0.4 : 1 }}>
                   <div
                     draggable
                     onDragStart={e => handleChoreDragStart(e, 'grabs', i)}
@@ -825,7 +825,7 @@ function ChoresEditor({ isMobile }) {
                     <EmojiPickerButton onSelect={emoji => { updateGrabsChoreField(chore.id, { emoji }); saveGrabsChoreEdit(chore.id, { emoji }); }} />
                   </div>
                   <input
-                    style={{ ...s.rowNameInput, ...(isMobile ? s.rowNameInputMobile : {}) }}
+                    style={{ ...s.rowNameInput, ...s.rowNameInputFloor }}
                     type="text"
                     value={chore.name}
                     onChange={e => updateGrabsChoreField(chore.id, { name: e.target.value })}
@@ -864,7 +864,7 @@ function ChoresEditor({ isMobile }) {
           {upForGrabs.length === 0 && <div style={s.emptySmall}>No up-for-grabs chores yet</div>}
         </div>
 
-        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
+        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), ...s.addRowChore }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: rem(4) }}>
             <input
               style={s.emojiInput}
@@ -955,7 +955,7 @@ function ChoresEditor({ isMobile }) {
                     {dragOverIndex === i && dragChore?.listId === person.id && dragChore.index !== i && (
                       <div style={s.choreDragPlaceholder} />
                     )}
-                    <div style={{ ...s.row, ...(isMobile ? s.rowMobile : {}), opacity: dragChore?.listId === person.id && dragChore.index === i ? 0.4 : 1 }}>
+                    <div style={{ ...s.row, ...s.rowWrap, opacity: dragChore?.listId === person.id && dragChore.index === i ? 0.4 : 1 }}>
                       <div
                         draggable
                         onDragStart={e => handleChoreDragStart(e, person.id, i)}
@@ -977,7 +977,7 @@ function ChoresEditor({ isMobile }) {
                         <EmojiPickerButton onSelect={emoji => { updateChoreField(person.id, chore.id, { emoji }); saveChoreEdit(person.id, chore.id, { emoji }); }} />
                       </div>
                       <input
-                        style={{ ...s.rowNameInput, ...(isMobile ? s.rowNameInputMobile : {}) }}
+                        style={{ ...s.rowNameInput, ...s.rowNameInputFloor }}
                         type="text"
                         value={chore.name}
                         onChange={e => updateChoreField(person.id, chore.id, { name: e.target.value })}
@@ -1041,7 +1041,7 @@ function ChoresEditor({ isMobile }) {
               {person.chores.length === 0 && <div style={s.emptySmall}>No chores yet</div>}
             </div>
 
-            <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
+            <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), ...s.addRowChore }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: rem(4) }}>
                 <input
                   style={s.emojiInput}
@@ -1053,7 +1053,7 @@ function ChoresEditor({ isMobile }) {
                 <EmojiPickerButton onSelect={emoji => setDraft(person.id, { emoji })} />
               </div>
               <input
-                style={s.nameInput}
+                style={{ ...s.nameInput, ...s.nameInputFloor }}
                 type="text"
                 placeholder="New chore name"
                 value={draft.name}
@@ -3328,9 +3328,10 @@ const s = {
     padding: rem('9px 11px'), borderRadius: 10,
     background: 'var(--bg)', border: '0.5px solid var(--border)',
   },
-  // The row can't fit drag + emoji + name + reset + stars + trash on a phone, so
-  // the controls after the name wrap onto their own line.
-  rowMobile: { flexWrap: 'wrap', rowGap: rem(8) },
+  // Drag + emoji + name + reset + stars + trash don't fit on one line in a phone
+  // card or in the two-column layout just above the mobile breakpoint (~340px
+  // cards), so the controls after the name wrap instead of being clipped.
+  rowWrap: { flexWrap: 'wrap', rowGap: rem(8) },
   periodLabel: {
     display: 'inline-flex', alignItems: 'center', gap: rem(6), minHeight: rem(28),
     padding: rem('2px 2px'), fontSize: rem(12), color: 'var(--text-2)', cursor: 'pointer',
@@ -3362,9 +3363,9 @@ const s = {
     fontSize: rem(21), width: 30, textAlign: 'center', flexShrink: 0,
     background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 0'),
   },
-  // On a phone the reset select would otherwise keep the name squeezed to a few
-  // letters on the first line; a floor makes the select wrap instead.
-  rowNameInputMobile: { minWidth: rem(90) },
+  // Without a floor the flexing name input shrinks to a few letters so the reset
+  // select can stay on line one; the floor makes the select wrap to the next line.
+  rowNameInputFloor: { minWidth: rem(90) },
   rowNameInput: {
     flex: 1, fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', minWidth: 0,
     background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 6px'),
@@ -3411,6 +3412,10 @@ const s = {
 
   addRow: { display: 'flex', gap: rem(6), alignItems: 'center' },
   addRowMobile: { flexDirection: 'column', alignItems: 'stretch', gap: rem(8) },
+  // The chore add row (name + reset + stars + period ticks + Add) is wider than a
+  // two-column card below ~900px, so let it wrap there too instead of clipping Add.
+  addRowChore: { flexWrap: 'wrap' },
+  nameInputFloor: { minWidth: rem(90) },
   fullWidthInput: { width: '100%' },
   emojiInput: {
     width: 42, padding: rem('7px 6px'), borderRadius: 8, border: '1px solid var(--border-md)',
