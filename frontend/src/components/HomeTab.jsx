@@ -162,8 +162,15 @@ export default function HomeTab({ view, filters, onNavigate, hiddenPanels = [], 
               const navTarget = PANEL_NAV_TARGET[activePanel];
               return (
                 <div
+                  role={navTarget ? 'link' : undefined}
+                  tabIndex={navTarget ? 0 : undefined}
                   style={{ ...s.panelTitle, ...(navTarget ? s.panelTitleLink : {}) }}
                   onClick={navTarget ? () => onNavigate?.(navTarget) : undefined}
+                  onKeyDown={navTarget ? e => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    onNavigate?.(navTarget);
+                  } : undefined}
                   title={navTarget ? `Open ${activeTitle}` : undefined}
                 >
                   {activeTitle}

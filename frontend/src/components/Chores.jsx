@@ -252,7 +252,15 @@ export default function Chores({ compact = false }) {
           const collapsed = collapsedCards.has(person.id);
           return (
             <div key={person.id} style={{ ...s.compactList, borderLeft: `3px solid ${color}` }}>
-              <div style={s.compactCardHeader} onClick={() => toggleCardCollapsed(person.id)}>
+              <div
+                role="button"
+                aria-expanded={!collapsed}
+                aria-label={`${person.name}, ${done}/${total} done`}
+                tabIndex={0}
+                style={s.compactCardHeader}
+                onClick={() => toggleCardCollapsed(person.id)}
+                onKeyDown={e => onActivateKey(e, () => toggleCardCollapsed(person.id))}
+              >
                 <Avatar person={{ name: person.name, color, photoUrl: person.photoUrl }} size={30} />
                 <div style={{ ...s.compactCardName, color: nameColor }}>{person.name}</div>
                 <div style={s.compactProgressWrap}>
@@ -300,7 +308,15 @@ export default function Chores({ compact = false }) {
         })}
 
         <div style={{ ...s.compactList, borderLeft: `3px solid ${GRABS_COLOR}` }}>
-          <div style={s.compactCardHeader} onClick={() => toggleCardCollapsed('grabs')}>
+          <div
+            role="button"
+            aria-expanded={!collapsedCards.has('grabs')}
+            aria-label={`Up for Grabs, ${claimed.length}/${upForGrabs.length} claimed`}
+            tabIndex={0}
+            style={s.compactCardHeader}
+            onClick={() => toggleCardCollapsed('grabs')}
+            onKeyDown={e => onActivateKey(e, () => toggleCardCollapsed('grabs'))}
+          >
             <div style={s.compactGrabsIcon}>🎯</div>
             <div style={s.compactCardName}>Up for Grabs</div>
             <div style={s.compactProgressWrap}>
