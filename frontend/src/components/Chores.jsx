@@ -48,8 +48,22 @@ function makeConfetti() {
 }
 
 function ChoreCard({ chore, color, isMobile, onToggle, floatingStars }) {
+  // The row is a toggle, so it behaves like a checkbox for pointers and
+  // keyboards alike: Space or Enter ticks it off, and screen readers announce
+  // the state instead of reading a run of emoji.
+  function handleKeyDown(e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); // Space would otherwise scroll the column
+    onToggle();
+  }
+
+  const stars = chore.stars || 1;
   return (
     <div
+      role="checkbox"
+      aria-checked={!!chore.done}
+      aria-label={`${chore.name}, ${stars} star${stars === 1 ? '' : 's'}`}
+      tabIndex={0}
       style={{
         ...s.choreCard,
         ...(isMobile ? s.choreCardMobile : {}),
@@ -57,6 +71,7 @@ function ChoreCard({ chore, color, isMobile, onToggle, floatingStars }) {
         borderLeft: `4px solid ${chore.done ? '#86efac' : color}`,
       }}
       onClick={onToggle}
+      onKeyDown={handleKeyDown}
     >
       <div style={{ ...s.thumb, ...(isMobile ? s.thumbMobile : {}) }}>
         {chore.emoji}
