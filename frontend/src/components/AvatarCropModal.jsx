@@ -224,7 +224,7 @@ const s = {
     fontSize: rem(13), fontWeight: 600, color: 'var(--blue)', background: 'transparent',
     border: 'none', cursor: 'pointer', padding: 0,
   },
-  error: { color: '#dc2626', fontSize: rem(14) },
+  error: { color: 'var(--red-text)', fontSize: rem(14) },
   footer: {
     display: 'flex', justifyContent: 'flex-end', gap: rem(10),
     padding: rem('14px 20px'), borderTop: '0.5px solid var(--border)',

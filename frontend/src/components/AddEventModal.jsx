@@ -255,7 +255,7 @@ const s = {
     display: 'flex', alignItems: 'center', gap: rem(8), fontSize: rem(15),
     color: 'var(--text-2)', fontWeight: 500, cursor: 'pointer',
   },
-  error: { color: '#dc2626', fontSize: rem(14) },
+  error: { color: 'var(--red-text)', fontSize: rem(14) },
   saveBtn: {
     padding: rem('10px 16px'), borderRadius: 8, border: 'none',
     background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(15), fontWeight: 600,

@@ -3618,7 +3618,7 @@ const s = {
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
   },
 
-  errorText: { color: '#dc2626', fontSize: rem(14), marginTop: rem(8) },
+  errorText: { color: 'var(--red-text)', fontSize: rem(14), marginTop: rem(8) },
 
   dropZone: {
     border: '2px dashed var(--border-md)', borderRadius: 12, padding: rem('28px 16px'),

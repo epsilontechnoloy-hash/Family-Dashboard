@@ -916,7 +916,7 @@ const modal = {
   deleteBtn: {
     display: 'flex', alignItems: 'center', gap: rem(6),
     padding: rem('6px 12px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
-    background: 'var(--surface)', color: '#dc2626', fontSize: rem(14), fontWeight: 600, cursor: 'pointer',
+    background: 'var(--surface)', color: 'var(--red-text)', fontSize: rem(14), fontWeight: 600, cursor: 'pointer',
   },
   confirmRow: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: rem(8) },
   confirmText: { fontSize: rem(13), color: 'var(--text-2)', flex: '1 1 100%' },
