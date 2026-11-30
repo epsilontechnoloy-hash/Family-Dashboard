@@ -2164,9 +2164,11 @@ function PeopleEditor({ isMobile }) {
                 </button>
               )}
             </div>
-            <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
+            {/* Stays a row at every width: stacked and stretched, the colour
+                field turned into a full-width bar above Save. */}
+            <div style={s.addRow}>
               <input
-                style={{ ...s.colorInput, ...(isMobile ? s.fullWidthInput : {}) }}
+                style={s.colorInput}
                 type="color"
                 value={draft.color}
                 onChange={e => setDraft(person.id, { color: e.target.value })}
