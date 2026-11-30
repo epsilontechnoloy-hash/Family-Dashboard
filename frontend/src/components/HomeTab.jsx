@@ -194,8 +194,17 @@ export default function HomeTab({ view, filters, onNavigate, hiddenPanels = [], 
             {visiblePanels.map((p, i) => (
               <span
                 key={p}
+                role="button"
+                tabIndex={0}
+                aria-label={`Show ${TITLES[p]} panel`}
+                aria-current={i === activeIndex ? 'true' : undefined}
                 style={{ ...s.dot, ...(i === activeIndex ? s.dotActive : {}) }}
                 onClick={() => setPanelIndex(i)}
+                onKeyDown={e => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return;
+                  e.preventDefault();
+                  setPanelIndex(i);
+                }}
               />
             ))}
           </div>
