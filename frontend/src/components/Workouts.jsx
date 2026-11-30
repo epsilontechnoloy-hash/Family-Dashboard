@@ -66,8 +66,12 @@ export default function Workouts() {
     api.getExerciseLibrary().then(setLibrary).catch(console.error);
   }, []);
 
-  useEffect(() => {
+  function loadWorkouts() {
     api.getWorkouts(toDateStr(weeks[0].start), toDateStr(weeks[2].end)).then(setData).catch(console.error);
+  }
+
+  useEffect(() => {
+    loadWorkouts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -151,6 +155,11 @@ export default function Workouts() {
           onAdd={addEntry}
           onExerciseAdded={exercise => setLibrary(prev => ({ exercises: [...prev.exercises, exercise] }))}
           onExerciseRemoved={id => setLibrary(prev => ({ exercises: prev.exercises.filter(e => e.id !== id) }))}
+          onExerciseUpdated={updated => {
+            setLibrary(prev => ({ exercises: prev.exercises.map(e => (e.id === updated.id ? updated : e)) }));
+            // An edit rewrites the planned entries' copy of the name, so re-read them.
+            loadWorkouts();
+          }}
         />
       )}
     </div>
@@ -224,11 +233,12 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, c
   );
 }
 
-function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, onExerciseRemoved }) {
+function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, onExerciseRemoved, onExerciseUpdated }) {
   const [selected, setSelected] = useState(null);
   const [fields, setFields] = useState({ sets: 3, reps: 10, weight: '', duration: 20, distance: '' });
   const [saving, setSaving] = useState(false);
   const [showNewForm, setShowNewForm] = useState(false);
+  const [editing, setEditing] = useState(null);
   const hasLibrary = library.exercises.length > 0;
 
   function selectExercise(ex) {
@@ -285,14 +295,24 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
           </div>
         </div>
 
-        {!selected ? (
+        {editing ? (
+          <div>
+            <button style={s.backBtn} onClick={() => setEditing(null)}><Icon name="chevron-left" size={16} /> Back to exercises</button>
+            <ExerciseForm
+              key={editing.id}
+              exercise={editing}
+              onSaved={updated => { onExerciseUpdated(updated); setEditing(null); }}
+              onCancel={() => setEditing(null)}
+            />
+          </div>
+        ) : !selected ? (
           <div>
             {!hasLibrary && (
               <div style={s.emptySmall}>No exercises in your library yet. Create one below and it shows up here.</div>
             )}
             {(showNewForm || !hasLibrary) && (
               <div style={s.detailSection}>
-                <ExerciseForm onAdded={handleExerciseAdded} />
+                <ExerciseForm onSaved={handleExerciseAdded} />
               </div>
             )}
             {Object.entries(grouped).map(([equipment, exercises]) => (
@@ -302,6 +322,14 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
                   {exercises.map(ex => (
                     <div key={ex.id} style={s.exercisePickItem}>
                       <button style={s.exercisePickName} onClick={() => selectExercise(ex)}>{ex.name}</button>
+                      <button
+                        style={s.editExBtn}
+                        onClick={() => setEditing(ex)}
+                        title={`Edit ${ex.name}`}
+                        aria-label={`Edit ${ex.name}`}
+                      >
+                        <Icon name="pencil" size={11} />
+                      </button>
                       <RemoveButton
                         onConfirm={() => removeExercise(ex)}
                         title={`Remove ${ex.name} from the library`}
@@ -442,6 +470,10 @@ const s = {
   },
   removeExBtn: {
     padding: rem('7px 9px 7px 2px'), border: 'none', background: 'transparent',
+    cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center',
+  },
+  editExBtn: {
+    padding: rem(7), border: 'none', background: 'transparent',
     cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center',
   },
   emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0'), marginBottom: rem(14) },

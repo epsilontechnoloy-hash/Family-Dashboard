@@ -5,10 +5,15 @@ import Icon from './Icon';
 
 const TYPES = ['strength', 'cardio'];
 
-// Shared by the Manage → Workouts editor and the Workouts tab's picker, so the
-// two can't drift apart on fields or validation.
-export default function ExerciseForm({ onAdded }) {
-  const [draft, setDraft] = useState({ name: '', equipment: '', type: 'strength' });
+// Shared by the Manage → Workouts editor and the Workouts tab's picker, for
+// creating and editing, so the two can't drift apart on fields or validation.
+export default function ExerciseForm({ exercise, onSaved, onCancel }) {
+  const editing = Boolean(exercise);
+  const [draft, setDraft] = useState({
+    name: exercise?.name || '',
+    equipment: exercise?.equipment || '',
+    type: exercise?.type || 'strength',
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const canSubmit = Boolean(draft.name.trim() && draft.equipment.trim()) && !saving;
@@ -19,13 +24,16 @@ export default function ExerciseForm({ onAdded }) {
     setSaving(true);
     setError('');
     try {
-      const res = await api.addExercise(draft.name.trim(), draft.equipment.trim(), draft.type);
+      const fields = { name: draft.name.trim(), equipment: draft.equipment.trim(), type: draft.type };
+      const res = editing
+        ? await api.updateExercise(exercise.id, fields)
+        : await api.addExercise(fields.name, fields.equipment, fields.type);
       // Keep the equipment and type: adding a batch to one group is the common case.
-      setDraft(prev => ({ name: '', equipment: prev.equipment, type: prev.type }));
-      onAdded(res.exercise);
+      if (!editing) setDraft(prev => ({ name: '', equipment: prev.equipment, type: prev.type }));
+      onSaved(res.exercise);
     } catch (err) {
       console.error(err);
-      setError('Could not add that exercise.');
+      setError(editing ? 'Could not save that exercise.' : 'Could not add that exercise.');
     } finally {
       setSaving(false);
     }
@@ -33,7 +41,9 @@ export default function ExerciseForm({ onAdded }) {
 
   return (
     <form onSubmit={submit} style={s.form}>
-      <div style={s.label}><Icon name="plus" size={15} /> New exercise</div>
+      <div style={s.label}>
+        <Icon name={editing ? 'pencil' : 'plus'} size={15} /> {editing ? 'Edit exercise' : 'New exercise'}
+      </div>
       <label style={s.field}>
         Name
         <input
@@ -59,8 +69,11 @@ export default function ExerciseForm({ onAdded }) {
       </label>
       {error && <div style={s.error}>{error}</div>}
       <button type="submit" style={{ ...s.submit, ...(canSubmit ? {} : s.submitDisabled) }} disabled={!canSubmit}>
-        {saving ? 'Adding…' : 'Create exercise'}
+        {saving ? 'Saving…' : editing ? 'Save changes' : 'Create exercise'}
       </button>
+      {editing && onCancel && (
+        <button type="button" style={s.cancel} onClick={onCancel}>Cancel</button>
+      )}
     </form>
   );
 }
@@ -84,4 +97,9 @@ const s = {
     cursor: 'pointer', fontFamily: 'inherit',
   },
   submitDisabled: { opacity: 0.5, cursor: 'default' },
+  cancel: {
+    width: '100%', padding: rem('8px'), borderRadius: 8, border: '0.5px solid var(--border)',
+    background: 'transparent', color: 'var(--text-2)', fontSize: rem(14), fontWeight: 600,
+    cursor: 'pointer', fontFamily: 'inherit',
+  },
 };

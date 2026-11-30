@@ -2121,6 +2121,37 @@ app.post('/api/exercise-library/add', (req, res) => {
   res.json({ ok: true, exercise });
 });
 
+app.post('/api/exercise-library/update', (req, res) => {
+  const { id, name, equipment, type } = req.body;
+  if (!id) return res.status(400).json({ error: 'Missing id' });
+  if (!name) return res.status(400).json({ error: 'Missing name' });
+  if (!equipment) return res.status(400).json({ error: 'Missing equipment' });
+  if (!['strength', 'cardio'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
+
+  const data = readJSON(FILES.exerciseLibrary, { exercises: [] });
+  const exercise = data.exercises.find(e => e.id === id);
+  if (!exercise) return res.status(404).json({ error: 'Exercise not found' });
+  Object.assign(exercise, { name, equipment, type });
+  writeJSON(FILES.exerciseLibrary, data);
+
+  // Planned entries carry their own copy of the name and type, so a rename has
+  // to reach them too or old entries keep showing the typo.
+  const workouts = readJSON(FILES.workouts, { days: {} });
+  for (const day of Object.values(workouts.days)) {
+    for (const entries of Object.values(day)) {
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        if (entry.exerciseId !== id) continue;
+        entry.exerciseName = name;
+        entry.type = type;
+      }
+    }
+  }
+  writeJSON(FILES.workouts, workouts);
+
+  res.json({ ok: true, exercise });
+});
+
 app.delete('/api/exercise-library/:id', (req, res) => {
   const data = readJSON(FILES.exerciseLibrary, { exercises: [] });
   data.exercises = data.exercises.filter(e => e.id !== req.params.id);

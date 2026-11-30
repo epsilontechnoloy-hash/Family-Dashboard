@@ -133,6 +133,7 @@ export const api = {
   updateRoutine: (id, title, timeOfDay, people) => post('/routines/update', { id, title, timeOfDay, people }),
   getExerciseLibrary: () => get('/exercise-library'),
   addExercise: (name, equipment, type) => post('/exercise-library/add', { name, equipment, type }),
+  updateExercise: (id, fields) => post('/exercise-library/update', { id, ...fields }),
   deleteExercise: (id) => del(`/exercise-library/${encodeURIComponent(id)}`),
   getWorkouts: (start, end) => get(start && end ? `/workouts?start=${start}&end=${end}` : '/workouts'),
   addWorkoutExercise: (date, personId, exerciseId, fields) => post('/workouts/add-exercise', { date, personId, exerciseId, ...fields }),

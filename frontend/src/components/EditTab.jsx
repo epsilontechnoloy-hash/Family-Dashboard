@@ -1940,6 +1940,7 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
 
 function WorkoutsEditor() {
   const [library, setLibrary] = useState(null);
+  const [editingId, setEditingId] = useState(null);
 
   useEffect(() => { api.getExerciseLibrary().then(setLibrary).catch(console.error); }, []);
 
@@ -1965,20 +1966,37 @@ function WorkoutsEditor() {
           <div style={s.rewardLabel}>{equipment}</div>
           <div style={s.list}>
             {exercises.map(ex => (
-              <div key={ex.id} style={s.row}>
-                <span style={s.rowReset}>{ex.type}</span>
-                <span style={s.rowName}>{ex.name}</span>
-                <RemoveButton onConfirm={() => deleteExercise(ex.id)} title="Delete exercise" size={16} style={s.trashBtn} />
-              </div>
+              editingId === ex.id ? (
+                <ExerciseForm
+                  key={ex.id}
+                  exercise={ex}
+                  onSaved={updated => {
+                    setLibrary(prev => ({ exercises: prev.exercises.map(e => (e.id === updated.id ? updated : e)) }));
+                    setEditingId(null);
+                  }}
+                  onCancel={() => setEditingId(null)}
+                />
+              ) : (
+                <div key={ex.id} style={s.row}>
+                  <span style={s.rowReset}>{ex.type}</span>
+                  <span style={s.rowName}>{ex.name}</span>
+                  <button style={s.trashBtn} onClick={() => setEditingId(ex.id)} title="Edit exercise" aria-label="Edit exercise">
+                    <Icon name="pencil" size={16} />
+                  </button>
+                  <RemoveButton onConfirm={() => deleteExercise(ex.id)} title="Delete exercise" size={16} style={s.trashBtn} />
+                </div>
+              )
             ))}
           </div>
         </div>
       ))}
       {library.exercises.length === 0 && <div style={s.emptySmall}>No exercises yet</div>}
 
-      <div style={{ marginTop: rem(14) }}>
-        <ExerciseForm onAdded={exercise => setLibrary(prev => ({ exercises: [...prev.exercises, exercise] }))} />
-      </div>
+      {!editingId && (
+        <div style={{ marginTop: rem(14) }}>
+          <ExerciseForm onSaved={exercise => setLibrary(prev => ({ exercises: [...prev.exercises, exercise] }))} />
+        </div>
+      )}
     </div>
   );
 }
