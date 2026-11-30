@@ -3494,10 +3494,13 @@ const s = {
   peopleBadgesRow: {
     display: 'flex', flexWrap: 'wrap', gap: rem(6), marginBottom: rem(10),
   },
+  // Transparent like the row controls: the pills sit on a routine's --bg block,
+  // so a surface fill made them lighter plates on it. Their colour comes from
+  // the border/text set per person.
   peopleBadge: {
     fontSize: rem(13), padding: rem('3px 9px'), borderRadius: 20,
     border: '1px solid var(--border-md)', fontWeight: 600,
-    background: 'var(--surface)',
+    background: 'transparent',
   },
   routineCardHead: {
     display: 'flex', alignItems: 'center', gap: rem(10), marginBottom: rem(6),
