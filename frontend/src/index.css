@@ -20,7 +20,9 @@
   --border: rgba(18,76,77,0.08);
   --border-md: rgba(18,76,77,0.14);
   --text-1: #124C4D;
-  --text-2: #2F9B9D;
+  /* 6.25:1 on white and 6:1 on --bg, so secondary text stays stronger than the
+     4.8:1 tertiary tier instead of reading weaker than it. */
+  --text-2: #166B6D;
   /* 4.8:1 on white and 4.6:1 on --bg: the old #7fd9da sat at 1.6:1 and was
      unreadable as copy. This tier is text, so it has to clear AA. */
   --text-3: #1D7E80;
