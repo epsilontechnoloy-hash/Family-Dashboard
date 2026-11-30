@@ -935,17 +935,30 @@ function resetChores() {
 // The kids' weekly shuffle: on the first check after a new Sunday-starting week,
 // every chore flagged "Weekly random" is pulled off the kids, shuffled and dealt
 // back out evenly, clearing its done state. Unflagged chores never move.
+function chorePeriods(chore) {
+  return Array.isArray(chore.periods) && chore.periods.length ? chore.periods : ['morning'];
+}
+
+// The same chore can legitimately run at more than one time of day, so a shared
+// name only means "same chore" when the two occurrences share a period. "Wipe
+// table" in the morning and again at night are separate jobs.
+function sameOccurrence(a, b) {
+  if (a.name !== b.name) return false;
+  const periods = chorePeriods(a);
+  return chorePeriods(b).some(p => periods.includes(p));
+}
+
 // Deal the pool so each kid gets the same number of chores (within one) and a
-// similar star total, and so a kid doesn't end up with two chores of the same
-// name while another kid has room. Big chores go out first so the greedy can't
-// leave one kid holding the expensive ones.
+// similar star total, and so a kid doesn't end up with two occurrences of the
+// same chore at the same time of day while another kid has room. Big chores go
+// out first so the greedy can't leave one kid holding the expensive ones.
 function dealPoolToKids(pool, kids) {
   const cap = Math.ceil(pool.length / kids.length);
   const seats = kids.map(kid => ({
     kid,
     count: 0,
     stars: 0,
-    names: new Set((kid.chores || []).map(c => c.name)),
+    held: [...(kid.chores || [])],
   }));
 
   const ordered = pool
@@ -955,7 +968,7 @@ function dealPoolToKids(pool, kids) {
 
   for (const chore of ordered) {
     const open = seats.filter(seat => seat.count < cap);
-    const free = open.filter(seat => !seat.names.has(chore.name));
+    const free = open.filter(seat => !seat.held.some(existing => sameOccurrence(existing, chore)));
     const candidates = (free.length ? free : open)
       .slice()
       .sort((a, b) => a.stars - b.stars || a.count - b.count || Math.random() - 0.5);
@@ -971,7 +984,7 @@ function dealPoolToKids(pool, kids) {
     seat.kid.chores.push(chore);
     seat.count += 1;
     seat.stars += stars;
-    seat.names.add(chore.name);
+    seat.held.push(chore);
   }
 }
 
