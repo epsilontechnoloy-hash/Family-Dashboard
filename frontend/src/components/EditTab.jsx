@@ -864,7 +864,7 @@ function ChoresEditor({ isMobile }) {
           {upForGrabs.length === 0 && <div style={s.emptySmall}>No up-for-grabs chores yet</div>}
         </div>
 
-        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), ...s.addRowChore }}>
+        <div style={{ ...s.addRow, ...s.addRowChore, ...(isMobile ? s.addRowMobile : {}) }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: rem(4) }}>
             <input
               style={s.emojiInput}
@@ -1041,7 +1041,7 @@ function ChoresEditor({ isMobile }) {
               {person.chores.length === 0 && <div style={s.emptySmall}>No chores yet</div>}
             </div>
 
-            <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), ...s.addRowChore }}>
+            <div style={{ ...s.addRow, ...s.addRowChore, ...(isMobile ? s.addRowMobile : {}) }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: rem(4) }}>
                 <input
                   style={s.emojiInput}
@@ -1110,7 +1110,7 @@ function ChoresEditor({ isMobile }) {
                 <div style={s.rewardLabel}>Redeemable Rewards</div>
                 <div style={s.list}>
                   {[...(person.rewards || [])].sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true })).map(reward => (
-                    <div key={reward.id} style={s.row}>
+                    <div key={reward.id} style={{ ...s.row, ...s.rowWrap }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: rem(3) }}>
                         <span style={s.rowEmoji}>{reward.emoji}</span>
                         <EmojiPickerButton background="transparent" onSelect={emoji => saveRewardEmoji(person.id, reward.id, emoji)} label="Change reward emoji" />
@@ -3296,8 +3296,12 @@ const s = {
   body: { flex: 1, overflowY: 'auto', padding: rem(16) },
   bodyMobile: { padding: rem(8) },
 
-  empty: { padding: rem(20), color: 'var(--text-3)' },
-  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0') },
+  // --text-2, not --text-3: these hints and empty states sit on white cards,
+  // where text-3 is a pale aqua that barely reads in the light theme (the
+  // Chores shuffle hint, the Routines time-window explanation, the Workouts
+  // empty state).
+  empty: { padding: rem(20), color: 'var(--text-2)' },
+  emptySmall: { fontSize: rem(14), color: 'var(--text-2)', fontStyle: 'italic', padding: rem('4px 0') },
 
   // minmax(0, 1fr) rather than a bare 1fr — a bare 1fr track still won't
   // shrink narrower than its content's intrinsic min-width, so a card whose
@@ -3417,8 +3421,10 @@ const s = {
   rewardEditor: {
     marginTop: rem(14), paddingTop: rem(14), borderTop: '0.5px solid var(--border)',
   },
+  // Also the Workouts equipment headings (TREADMILL, DUMBBELLS…). --text-2 for
+  // the same reason as emptySmall: text-3 is too pale on a white card.
   rewardLabel: {
-    fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-2)', textTransform: 'uppercase',
     letterSpacing: '0.04em', marginBottom: rem(8), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   starsNumberInput: {
@@ -3427,9 +3433,13 @@ const s = {
   },
 
   addRow: { display: 'flex', gap: rem(6), alignItems: 'center' },
-  addRowMobile: { flexDirection: 'column', alignItems: 'stretch', gap: rem(8) },
+  // flexWrap: nowrap — in a column, wrapping makes the browser size every child
+  // to the widest control's intrinsic width (a text input's ~192px default),
+  // which pushed the name field and Add button past a 320px card's padding.
+  addRowMobile: { flexDirection: 'column', alignItems: 'stretch', gap: rem(8), flexWrap: 'nowrap' },
   // The chore add row (name + reset + stars + period ticks + Add) is wider than a
   // two-column card below ~900px, so let it wrap there too instead of clipping Add.
+  // Applies to the horizontal row only; addRowMobile (column) overrides it.
   addRowChore: { flexWrap: 'wrap' },
   nameInputFloor: { minWidth: rem(90) },
   fullWidthInput: { width: '100%' },
@@ -3504,8 +3514,12 @@ const s = {
     border: '1px solid var(--border-md)', fontWeight: 600,
     background: 'transparent',
   },
+  // Wraps for the same reason as the chore rows: a long routine title plus the
+  // step count and both icon buttons is wider than a phone-width card, which
+  // pushed the delete icon outside the routine's own block.
   routineCardHead: {
-    display: 'flex', alignItems: 'center', gap: rem(10), marginBottom: rem(6),
+    display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: rem(10),
+    rowGap: rem(6), marginBottom: rem(6),
   },
 
   weekBlock: { marginBottom: rem(10) },
