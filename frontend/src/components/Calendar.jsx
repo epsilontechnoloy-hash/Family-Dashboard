@@ -5,6 +5,8 @@ import { useScreenSize } from '../hooks/useScreenSize';
 import AddEventModal from './AddEventModal';
 import Icon from './Icon';
 import { formatLongDateOrdinal } from '../utils/weekDates';
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText } from '../utils/accentColor';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -15,6 +17,7 @@ const DAY_END_HOUR = 22;
 const SOLO_HOLD_MS = 500;
 
 function EventDetail({ events, date, onClose, onChanged }) {
+  const isDark = useIsDarkTheme();
   const [editingEvent, setEditingEvent] = useState(null);
   const [confirmDeleteIdx, setConfirmDeleteIdx] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -62,7 +65,7 @@ function EventDetail({ events, date, onClose, onChanged }) {
                       {ev.location && <div style={modal.eventLocation}><Icon name="map-pin" size={13} /> {ev.location}</div>}
                       {ev.description && <div style={modal.eventDesc}>{ev.description}</div>}
                     </div>
-                    <div style={{ ...modal.calBadge, background: ev.color + '22', color: ev.color }}>{ev.calendarName || ev.source}</div>
+                    <div style={{ ...modal.calBadge, background: ev.color + '22', color: eventText(ev, isDark) }}>{ev.calendarName || ev.source}</div>
                   </div>
 
                   {!ev.editable && (
@@ -155,6 +158,17 @@ function applyFilters(events, filters) {
 // that it's the same event on several calendars rather than a fully
 // opaque block (which would lose the app's existing tinted-pill look this
 // is meant to preserve for the single-calendar case).
+// Calendar colours are data (Google's palette, or whatever a CalDAV source
+// hands over), so the text drawn on their wash needs the same nudge toward the
+// theme's ink as the other data colours. `tint` mirrors the alpha passed to
+// eventBackground so the check sees the pill's real background.
+const TINT_PILL = 0x22 / 255;
+// 5 rather than 4.5: pills sit on calendar cells, and the today/selected cell
+// paint is a step darker than --bg / --surface2, which costs a little ratio.
+function eventText(ev, isDark, tint = TINT_PILL) {
+  return accentText(ev.color, isDark, 5, tint);
+}
+
 function eventBackground(ev, alpha = '22') {
   const colors = ev.colors && ev.colors.length > 0 ? ev.colors : [ev.color];
   if (colors.length <= 1) return colors[0] + alpha;
@@ -168,6 +182,7 @@ function eventBackground(ev, alpha = '22') {
 }
 
 export default function Calendar({ view = 'month', filters = {}, refreshToken, showLegend = false }) {
+  const isDark = useIsDarkTheme();
   const today = new Date();
   const [cur, setCur] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [anchor, setAnchor] = useState(() => { const d = new Date(); d.setHours(0,0,0,0); return d; });
@@ -490,7 +505,7 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                     ) : (
                       <div style={{ ...styles.pills, marginTop: pillsTop }}>
                         {singleEvts.slice(0, Math.max(0, 3 - slotCount)).map((ev, j) => (
-                          <div key={j} style={{ ...styles.pill, background: eventBackground(ev), color: ev.color, borderLeft: `4px solid ${ev.color}` }}>
+                          <div key={j} style={{ ...styles.pill, background: eventBackground(ev), color: eventText(ev, isDark), borderLeft: `4px solid ${ev.color}` }}>
                             {!ev.allDay && ev.start && ev.start.includes('T') && (
                               <span style={styles.pillTime}>
                                 {new Date(ev.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
@@ -532,7 +547,7 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                       borderLeft: seg.isStart ? `3px solid ${seg.ev.color}` : 'none',
                       borderRight: seg.isEnd ? `1px solid ${seg.ev.color}44` : 'none',
                       borderRadius: seg.isStart && seg.isEnd ? 4 : seg.isStart ? '4px 0 0 4px' : seg.isEnd ? '0 4px 4px 0' : 0,
-                      color: seg.ev.color,
+                      color: eventText(seg.ev, isDark, 0x28 / 255),
                       fontSize: rem(13),
                       fontWeight: 600,
                       padding: rem('2px 6px'),
@@ -646,6 +661,7 @@ function layoutDayEvents(items) {
 }
 
 function DayGrid({ date, events, onChanged }) {
+  const isDark = useIsDarkTheme();
   const [openDate, setOpenDate] = useState(null);
   const hours = [];
   for (let h = DAY_START_HOUR; h <= DAY_END_HOUR; h++) hours.push(h);
@@ -676,7 +692,7 @@ function DayGrid({ date, events, onChanged }) {
       {allDayEvents.length > 0 && (
         <div style={dayStyles.allDayRow}>
           {allDayEvents.map((ev, i) => (
-            <div key={i} style={{ ...dayStyles.allDayPill, background: eventBackground(ev), color: ev.color, borderLeft: `3px solid ${ev.color}` }}>
+            <div key={i} style={{ ...dayStyles.allDayPill, background: eventBackground(ev), color: eventText(ev, isDark), borderLeft: `3px solid ${ev.color}` }}>
               {ev.title}
             </div>
           ))}
@@ -704,7 +720,7 @@ function DayGrid({ date, events, onChanged }) {
                     top: `${top}%`, height: `${height}%`,
                     left: `calc(${DAY_EVENT_OUTER_INSET}px + ${cellWidth} * ${col} + ${DAY_EVENT_COL_GAP / 2}px)`,
                     width: `calc(${cellWidth} - ${DAY_EVENT_COL_GAP}px)`,
-                    background: eventBackground(ev, '26'), borderLeft: `3px solid ${ev.color}`, color: ev.color,
+                    background: eventBackground(ev, '26'), borderLeft: `3px solid ${ev.color}`, color: eventText(ev, isDark, 0x26 / 255),
                   }}
                   onClick={() => setOpenDate(date)}
                 >
@@ -733,6 +749,7 @@ const WEEK_VIEW_MAX_EVENTS = 9;
 const TWO_WEEK_VIEW_MAX_EVENTS = 5;
 
 function WeekGrid({ start, numDays, eventsForDate, today, onChanged }) {
+  const isDark = useIsDarkTheme();
   const [openDate, setOpenDate] = useState(null);
   const rows = numDays / 7;
   const maxVisible = rows === 1 ? WEEK_VIEW_MAX_EVENTS : TWO_WEEK_VIEW_MAX_EVENTS;
@@ -754,7 +771,7 @@ function WeekGrid({ start, numDays, eventsForDate, today, onChanged }) {
                 </div>
                 <div style={weekStyles.pills} className="no-scrollbar">
                   {dayEvents.slice(0, maxVisible).map((ev, j) => (
-                    <div key={j} style={{ ...weekStyles.pill, background: eventBackground(ev), color: ev.color, borderLeft: `3px solid ${ev.color}` }}>
+                    <div key={j} style={{ ...weekStyles.pill, background: eventBackground(ev), color: eventText(ev, isDark), borderLeft: `3px solid ${ev.color}` }}>
                       {!ev.allDay && ev.start && ev.start.includes('T') && (
                         <span style={styles.pillTime}>
                           {new Date(ev.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
