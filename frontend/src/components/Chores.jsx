@@ -308,13 +308,13 @@ export default function Chores({ compact = false }) {
     );
   }
 
-  // One column per visible person plus "Up for Grabs" — grid tracks are all
-  // 1fr, so hiding a person shrinks the column count and lets the remaining
-  // columns stretch to fill the freed-up width, instead of leaving a gap.
+  // One column per visible person plus "Up for Grabs" — hiding a person
+  // shrinks the column count and lets the remaining columns stretch to fill
+  // the freed-up width, instead of leaving a gap.
   const columnCount = visiblePeople.length + 1;
 
   return (
-    <div style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, 1fr)` }) }}>
+    <div style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` }) }}>
       {visiblePeople.map(person => {
         const occurrences = person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })));
         const done = occurrences.filter(({ chore, period }) => periodDone(chore, period)).length;
@@ -506,6 +506,10 @@ const s = {
   wrap: {
     display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: rem(12),
     height: '100%', padding: rem(4),
+    // Past a handful of kids the 1fr columns squeeze chore names to nothing,
+    // so each column keeps a readable minimum and the board pans sideways
+    // instead (native touch panning — no drag handlers live on this page).
+    overflowX: 'auto',
   },
   wrapMobile: {
     gridTemplateColumns: '1fr', height: 'auto', overflowY: 'auto', gap: rem(10),
