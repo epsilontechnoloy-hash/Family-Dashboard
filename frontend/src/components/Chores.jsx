@@ -47,16 +47,17 @@ function makeConfetti() {
   });
 }
 
-function ChoreCard({ chore, color, isMobile, onToggle, floatingStars }) {
-  // The row is a toggle, so it behaves like a checkbox for pointers and
-  // keyboards alike: Space or Enter ticks it off, and screen readers announce
-  // the state instead of reading a run of emoji.
-  function handleKeyDown(e) {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault(); // Space would otherwise scroll the column
-    onToggle();
-  }
+// Rows on this page are divs acting as buttons or checkboxes, so they need the
+// keyboard equivalent of a click: Enter or Space, with Space not scrolling.
+function onActivateKey(e, activate) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  activate();
+}
 
+function ChoreCard({ chore, color, isMobile, onToggle, floatingStars }) {
+  // A chore row is a toggle, so it is announced as a checkbox rather than a
+  // run of emoji, and Space/Enter ticks it off exactly like a click does.
   const stars = chore.stars || 1;
   return (
     <div
@@ -71,7 +72,7 @@ function ChoreCard({ chore, color, isMobile, onToggle, floatingStars }) {
         borderLeft: `4px solid ${chore.done ? '#86efac' : color}`,
       }}
       onClick={onToggle}
-      onKeyDown={handleKeyDown}
+      onKeyDown={e => onActivateKey(e, onToggle)}
     >
       <div style={{ ...s.thumb, ...(isMobile ? s.thumbMobile : {}) }}>
         {chore.emoji}
@@ -273,7 +274,16 @@ export default function Chores({ compact = false }) {
                       const done = periodDone(chore, period);
                       const label = CHORE_PERIODS.find(p => p.id === period)?.label || 'Morning';
                       return (
-                        <div key={`${chore.id}-${period}`} style={s.compactStepRow} onClick={() => toggle(person, chore, period)}>
+                        <div
+                          key={`${chore.id}-${period}`}
+                          role="checkbox"
+                          aria-checked={done}
+                          aria-label={`${chore.name}, ${label}, ${chore.stars || 1} star${(chore.stars || 1) === 1 ? '' : 's'}`}
+                          tabIndex={0}
+                          style={s.compactStepRow}
+                          onClick={() => toggle(person, chore, period)}
+                          onKeyDown={e => onActivateKey(e, () => toggle(person, chore, period))}
+                        >
                           <div style={{ ...s.compactStepCircle, ...(done ? s.compactStepCircleDone : {}) }}>{done && <Icon name="check" size={13} />}</div>
                           <span style={s.compactEmoji}>{chore.emoji}</span>
                           <span style={{ ...s.compactItemName, ...(done ? s.compactItemDone : {}) }}>{chore.name} <span style={{ color: 'var(--text-3)', fontSize: rem(11) }}>· {label}</span></span>
@@ -490,6 +500,9 @@ export default function Chores({ compact = false }) {
           <div style={s.columnBody}>
             <div style={s.choreList}>
               {unclaimed.map(chore => (
+                // Clicking anywhere on the card opens the picker, but the card
+                // holds a Claim button — a nested button can't sit inside a
+                // focusable button, so that button is the keyboard path.
                 <div
                   key={chore.id}
                   style={s.grabsCard}
@@ -529,8 +542,12 @@ export default function Chores({ compact = false }) {
                 return (
                   <div
                     key={chore.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Unclaim ${chore.name}`}
                     style={{ ...s.grabsCard, ...s.grabsCardDone }}
                     onClick={() => unclaimChore(chore)}
+                    onKeyDown={e => onActivateKey(e, () => unclaimChore(chore))}
                     title="Click to unclaim and remove the stars"
                   >
                     <div style={s.grabsCardHead}>
