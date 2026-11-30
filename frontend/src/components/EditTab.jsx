@@ -530,6 +530,7 @@ const isChildPerson = person => person.type === 'child' || person.id.startsWith(
 function ChoresEditor({ isMobile }) {
   const [data, setData] = useState(null);
   const [drafts, setDrafts] = useState({}); // personId -> { name, emoji, reset }
+  const [randomizing, setRandomizing] = useState(false);
   const [rewardDrafts, setRewardDrafts] = useState({}); // personId -> { name, stars }
   const [grabsDraft, setGrabsDraft] = useState({ name: '', emoji: '', stars: 1, reset: 'weekly' });
   const [rewardItemDrafts, setRewardItemDrafts] = useState({}); // personId -> { name, emoji, starsRequired }
@@ -731,6 +732,19 @@ function ChoresEditor({ isMobile }) {
     setDraft(personId, { periods: periods.length ? periods : [period] });
   }
 
+  async function randomizeNow() {
+    setRandomizing(true);
+    try {
+      await api.randomizeChores();
+      // Chores moved between people, so take the server's copy rather than patching.
+      setData(await api.chores());
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setRandomizing(false);
+    }
+  }
+
   function toggleChorePeriod(personId, chore, period) {
     const current = Array.isArray(chore.periods) && chore.periods.length ? chore.periods : ['morning'];
     const periods = current.includes(period) ? current.filter(p => p !== period) : [...current, period];
@@ -888,6 +902,13 @@ function ChoresEditor({ isMobile }) {
         </div>
       </div>
 
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(10), flexWrap: 'wrap', marginBottom: rem(12) }}>
+        <div style={s.emptySmall}>Chores ticked “Weekly random” are shuffled among the kids each Sunday.</div>
+        <button style={s.addBtn} onClick={randomizeNow} disabled={randomizing}>
+          {randomizing ? 'Shuffling…' : 'Shuffle now'}
+        </button>
+      </div>
+
       <div style={{ ...s.grid, ...(isMobile ? s.gridMobile : {}) }}>
       {data.people.map(person => {
         const draft = getDraft(person.id);
@@ -996,6 +1017,22 @@ function ChoresEditor({ isMobile }) {
                           <input type="checkbox" checked={selected} onChange={() => toggleChorePeriod(person.id, chore, period.id)} />{period.label}
                         </label>;
                       })}
+                      {isChildPerson(person) && (
+                        <label
+                          title="Include this chore in the weekly shuffle among the kids"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: rem(4), marginLeft: 'auto', fontSize: rem(12), color: 'var(--text-2)', cursor: 'pointer' }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={!!chore.randomPool}
+                            onChange={e => {
+                              updateChoreField(person.id, chore.id, { randomPool: e.target.checked });
+                              saveChoreEdit(person.id, chore.id, { randomPool: e.target.checked });
+                            }}
+                          />
+                          🔀 Weekly random
+                        </label>
+                      )}
                     </div>
                   </div>
                 );

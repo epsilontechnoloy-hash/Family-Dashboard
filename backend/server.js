@@ -932,7 +932,62 @@ function resetChores() {
   if (changed) writeJSON(FILES.chores, data);
 }
 
-cron.schedule('0 * * * *', resetChores);
+// The kids' weekly shuffle: on the first check after a new Sunday-starting week,
+// every chore flagged "Weekly random" is pulled off the kids, shuffled and dealt
+// back out evenly, clearing its done state. Unflagged chores never move.
+function randomizeWeeklyChores({ force = false } = {}) {
+  const data = readJSON(FILES.chores, { people: [], upForGrabs: [] });
+  const week = toDateStr(getWeekBounds(new Date()).start);
+  if (!force && data.lastRandomWeek === week) return { changed: false, week, dealt: 0 };
+
+  const peopleData = readJSON(FILES.people, { people: [] });
+  const kidIds = new Set((peopleData.people || [])
+    .filter(p => (p.type || (p.id.startsWith('kid') ? 'child' : 'adult')) === 'child')
+    .map(p => p.id));
+  const kids = (data.people || []).filter(p => kidIds.has(p.id));
+
+  // Nothing to deal out with fewer than two kids, but the week still counts so
+  // we don't retry the shuffle every hour.
+  const pool = [];
+  if (kids.length >= 2) {
+    for (const kid of kids) {
+      kid.chores = (kid.chores || []).filter(chore => {
+        if (!chore.randomPool) return true;
+        pool.push(chore);
+        return false;
+      });
+    }
+  }
+
+  if (pool.length) {
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const start = Math.floor(Math.random() * kids.length);
+    pool.forEach((chore, i) => {
+      const kid = kids[(start + i) % kids.length];
+      chore.done = false;
+      chore.doneAt = null;
+      chore.periodDone = {};
+      chore.periodDoneAt = {};
+      kid.chores.push(chore);
+    });
+  }
+
+  data.lastRandomWeek = week;
+  writeJSON(FILES.chores, data);
+  return { changed: pool.length > 0, week, dealt: pool.length };
+}
+
+app.post('/api/chores/randomize', (req, res) => {
+  res.json({ ok: true, ...randomizeWeeklyChores({ force: true }) });
+});
+
+cron.schedule('0 * * * *', () => {
+  resetChores();
+  randomizeWeeklyChores();
+});
 
 // ── Auto-reset routines (once per calendar day) ──────────────────────────────
 
@@ -1723,7 +1778,7 @@ app.post('/api/chores/add', (req, res) => {
 });
 
 app.post('/api/chores/edit', (req, res) => {
-  const { personId, choreId, name, emoji, reset, periods } = req.body;
+  const { personId, choreId, name, emoji, reset, periods, randomPool } = req.body;
   const data = readJSON(FILES.chores, { people: [] });
   const person = data.people.find(p => p.id === personId);
   if (!person) return res.status(404).json({ error: 'Person not found' });
@@ -1732,6 +1787,7 @@ app.post('/api/chores/edit', (req, res) => {
   if (name !== undefined) chore.name = name;
   if (emoji !== undefined) chore.emoji = emoji;
   if (reset !== undefined) chore.reset = reset;
+  if (randomPool !== undefined) chore.randomPool = !!randomPool;
   if (periods !== undefined) {
     chore.periods = Array.isArray(periods) && periods.length ? periods : ['morning'];
     chore.periodDone = Object.fromEntries(chore.periods.filter(p => chore.periodDone?.[p]).map(p => [p, true]));
@@ -3233,6 +3289,7 @@ migrateMealsToDays();
 migrateMealLibrary();
 migrateHomeschoolToDates();
 resetChores();
+randomizeWeeklyChores();
 
 const PORT = process.env.PORT || 3001;
 console.log(`[startup] using timezone "${APP_TIMEZONE}" — local time now: ${new Date().toLocaleString('en-US', { timeZone: APP_TIMEZONE })}`);
