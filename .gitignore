@@ -15,6 +15,9 @@ build/
 data/*
 !data/.gitkeep
 
+# graphify graph output
+graphify-out/
+
 # Logs
 *.log
 npm-debug.log*
