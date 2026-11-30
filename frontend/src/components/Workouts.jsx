@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges } from '../utils/weekDates';
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText, onAccent } from '../utils/accentColor';
 import Icon from './Icon';
 import ExerciseForm from './ExerciseForm';
 import RemoveButton from './RemoveButton';
@@ -167,6 +169,7 @@ export default function Workouts() {
 }
 
 function WeekSection({ week, todayMidnight, days, personId, library, isMobile, columns, onToggle, onDelete, onAddClick }) {
+  const isDark = useIsDarkTheme();
   const dayDates = Array.from({ length: 7 }, (_, i) => addDays(week.start, i));
   const equipmentById = {};
   library.exercises.forEach(ex => { equipmentById[ex.id] = ex.equipment; });
@@ -180,6 +183,7 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, c
           const entries = days[dateKey]?.[personId] || [];
           const isToday = isSameDate(date, todayMidnight);
           const color = DAY_COLORS[i];
+          const accent = accentText(color, isDark, 4.5, 0.05);
           return (
             <div
               key={dateKey}
@@ -189,9 +193,9 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, c
                 ...(isToday ? { border: `2px solid ${color}`, background: color + '0d' } : {}),
               }}
             >
-              <div style={{ ...s.dayLabel, color }}>
+              <div style={{ ...s.dayLabel, color: accent }}>
                 {DOW_SHORT[i]} {date.getDate()}
-                {isToday && <span style={{ ...s.todayBadge, background: color, color: 'white' }}>Today</span>}
+                {isToday && <span style={{ ...s.todayBadge, background: color, color: onAccent(color) }}>Today</span>}
               </div>
               <div style={s.exerciseList}>
                 {entries.length ? (
@@ -493,6 +497,6 @@ const s = {
   },
   rateSubmitBtn: {
     width: '100%', marginTop: rem(4), padding: rem('9px'), borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 700, cursor: 'pointer',
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(15), fontWeight: 700, cursor: 'pointer',
   },
 };

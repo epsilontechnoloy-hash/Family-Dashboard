@@ -298,7 +298,7 @@ const s = {
     color: 'var(--text-2)', background: 'var(--surface)', border: '0.5px solid var(--border)',
     cursor: 'pointer', whiteSpace: 'nowrap',
   },
-  sortPillActive: { color: 'white', background: 'var(--blue)', borderColor: 'var(--blue)' },
+  sortPillActive: { color: 'var(--on-blue)', background: 'var(--blue-fill)', borderColor: 'var(--blue)' },
 
   toast: {
     fontSize: rem(14), fontWeight: 600, color: 'var(--green-text)', background: 'var(--green-bg)',

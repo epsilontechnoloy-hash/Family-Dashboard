@@ -1,4 +1,6 @@
 import { rem } from '../ui/scale';
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText } from '../utils/accentColor';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import Icon from './Icon';
@@ -6,6 +8,7 @@ import Icon from './Icon';
 const LIST_COLORS = ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2'];
 
 export default function Tasks({ compact = false }) {
+  const isDark = useIsDarkTheme();
   const [data, setData] = useState(null);
   const [newListName, setNewListName] = useState('');
   const [draft, setDraft] = useState({});
@@ -66,7 +69,7 @@ export default function Tasks({ compact = false }) {
           const active = list.tasks.filter(t => !t.done);
           return (
             <div key={list.id} style={{ ...s.compactList, borderLeft: `3px solid ${list.color}` }}>
-              <div style={{ ...s.compactTitle, color: list.color }}>
+              <div style={{ ...s.compactTitle, color: accentText(list.color, isDark) }}>
                 {list.name} <span style={s.compactCount}>{active.length}</span>
               </div>
               {active.length === 0 ? (
@@ -108,7 +111,7 @@ export default function Tasks({ compact = false }) {
           return (
             <div key={list.id} style={{ ...s.list, borderTop: `4px solid ${list.color}` }}>
               <div style={s.listHead}>
-                <div style={{ ...s.listTitle, color: list.color }}>{list.name}</div>
+                <div style={{ ...s.listTitle, color: accentText(list.color, isDark) }}>{list.name}</div>
                 <div style={s.listCount}>{done}/{list.tasks.length}</div>
                 <button style={s.deleteListBtn} onClick={() => deleteList(list.id)} aria-label="Delete list"><Icon name="x" size={16} /></button>
               </div>
@@ -161,7 +164,7 @@ const s = {
     background: 'var(--surface)', fontSize: rem(15),
   },
   addListBtn: {
-    padding: rem('10px 16px'), borderRadius: 10, background: 'var(--blue)', color: 'white',
+    padding: rem('10px 16px'), borderRadius: 10, background: 'var(--blue-fill)', color: 'var(--on-blue)',
     fontSize: rem(15), fontWeight: 600, whiteSpace: 'nowrap',
   },
   lists: { display: 'flex', flexDirection: 'column', gap: rem(14) },

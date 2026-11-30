@@ -1,0 +1,80 @@
+// Accent colours (people, meal days, workouts) come from data, not the theme:
+// arbitrary hexes picked for identity. As text they still have to clear AA
+// against whichever surface the current theme paints behind them, so these
+// helpers nudge a colour toward the theme's text direction only as far as it
+// needs to go.
+
+const LIGHT_SURFACE = [255, 255, 255];
+const DARK_SURFACE = [15, 31, 43];
+const DARK_TEXT = [11, 28, 34];
+const WHITE = [255, 255, 255];
+
+const cache = new Map();
+
+function parseHex(hex) {
+  if (typeof hex !== 'string' || hex[0] !== '#') return null;
+  const body = hex.slice(1);
+  if (body.length === 3) return body.split('').map(c => parseInt(c + c, 16));
+  if (body.length === 6) return [body.slice(0, 2), body.slice(2, 4), body.slice(4, 6)].map(c => parseInt(c, 16));
+  return null;
+}
+
+function toHex(rgb) {
+  return '#' + rgb.map(c => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0')).join('');
+}
+
+function luminance(rgb) {
+  const [r, g, b] = rgb.map(v => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(a, b) {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+// The colour to use for accent text on the theme's surface. Passes through
+// anything that isn't a plain hex (CSS variables, named colours). `tint` is
+// the alpha of the accent wash painted behind the text (the codebase uses
+// `color + '14'` style washes), so the check uses the real background.
+export function accentText(hex, isDark, min = 4.5, tint = 0) {
+  const key = `${hex}|${isDark ? 'd' : 'l'}|${min}|${tint}`;
+  if (cache.has(key)) return cache.get(key);
+
+  const rgb = parseHex(hex);
+  if (!rgb) return hex;
+
+  const surface = isDark ? DARK_SURFACE : LIGHT_SURFACE;
+  const bg = tint ? surface.map((c, i) => c + (rgb[i] - c) * tint) : surface;
+  const towards = isDark ? WHITE : [0, 0, 0];
+  let result = hex;
+
+  if (contrastRatio(rgb, bg) < min) {
+    // Walk toward black (light theme) or white (dark theme) in small steps so
+    // the hue survives as much as possible.
+    for (let t = 0.05; t <= 1.0001; t += 0.05) {
+      const mixed = rgb.map((c, i) => c + (towards[i] - c) * t);
+      if (contrastRatio(mixed, bg) >= min) {
+        result = toHex(mixed);
+        break;
+      }
+      result = toHex(mixed);
+    }
+  }
+
+  cache.set(key, result);
+  return result;
+}
+
+// The colour to use for text drawn on a solid accent fill (badges, pills).
+export function onAccent(hex) {
+  const rgb = parseHex(hex);
+  if (!rgb) return '#ffffff';
+  if (contrastRatio(WHITE, rgb) >= 4.5) return '#ffffff';
+  if (contrastRatio(DARK_TEXT, rgb) >= 4.5) return toHex(DARK_TEXT);
+  return '#ffffff';
+}

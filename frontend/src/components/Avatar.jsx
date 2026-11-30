@@ -4,8 +4,16 @@
 // visually separate overlapping avatars instead of clashing color rings).
 // `solid` switches the initials fallback to a solid color fill with white
 // text (the Routines stack's original look) instead of the tinted default.
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText, onAccent } from '../utils/accentColor';
+
 export default function Avatar({ person, size = 36, ring, solid, style, ...rest }) {
+  const isDark = useIsDarkTheme();
   const color = person?.color || 'var(--text-3)';
+  // Person colours are arbitrary hexes: on the light card a mid-tone pink is
+  // ~3.5:1 and on the dark card a navy is ~1.5:1, so the initial is nudged to
+  // clear AA while the tint and the ring keep the person's actual colour.
+  const textColor = solid ? onAccent(color) : accentText(color, isDark, 4.5, 0.13);
   const base = {
     width: size, height: size, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box',
     display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
@@ -28,7 +36,7 @@ export default function Avatar({ person, size = 36, ring, solid, style, ...rest 
       style={{
         ...base,
         background: solid ? color : color + '22',
-        color: solid ? 'white' : color,
+        color: textColor,
         fontWeight: 700, fontSize: Math.round(size * 0.41),
         ...style,
       }}

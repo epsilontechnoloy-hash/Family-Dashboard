@@ -2,6 +2,8 @@ import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText } from '../utils/accentColor';
 import Icon from './Icon';
 
 const RISING_COLOR = '#16a34a';
@@ -38,8 +40,11 @@ export default function Beach() {
 }
 
 function BeachCard({ beach }) {
+  const isDark = useIsDarkTheme();
   const rising = beach.state === 'rising';
   const tint = rising ? RISING_COLOR : FALLING_COLOR;
+  const tintText = accentText(tint, isDark);
+  const badgeText = accentText(tint, isDark, 4.5, 0.13);
 
   return (
     <div style={s.card}>
@@ -53,8 +58,8 @@ function BeachCard({ beach }) {
       ) : (
         <>
           <div style={s.stateRow}>
-            <Icon name={rising ? 'trending-up' : 'trending-down'} size={20} style={{ color: tint }} />
-            <span style={{ ...s.stateLabel, color: tint }}>
+            <Icon name={rising ? 'trending-up' : 'trending-down'} size={20} style={{ color: tintText }} />
+            <span style={{ ...s.stateLabel, color: tintText }}>
               {rising ? 'Rising' : 'Falling'}
             </span>
           </div>
@@ -62,7 +67,7 @@ function BeachCard({ beach }) {
           <div style={s.events}>
             {beach.events.map((ev, i) => (
               <div key={i} style={s.eventRow}>
-                <span style={{ ...s.eventBadge, ...(ev.type === 'high' ? s.eventBadgeHigh : s.eventBadgeLow) }}>
+                <span style={{ ...s.eventBadge, ...(ev.type === 'high' ? s.eventBadgeHigh : s.eventBadgeLow), color: badgeText }}>
                   {ev.type === 'high' ? 'High' : 'Low'}
                 </span>
                 <span style={s.eventTime}>{formatTime(ev.time)}</span>

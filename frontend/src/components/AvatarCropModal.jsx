@@ -235,6 +235,6 @@ const s = {
   },
   saveBtn: {
     padding: rem('10px 16px'), borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600, cursor: 'pointer',
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(15), fontWeight: 600, cursor: 'pointer',
   },
 };

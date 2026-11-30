@@ -249,8 +249,8 @@ const s = {
   },
   customColon: { fontSize: rem(24), fontWeight: 700, color: 'var(--text-2)' },
   customStartBtn: {
-    padding: rem('16px 28px'), borderRadius: 12, background: 'var(--accent-blue)',
-    color: 'white', fontSize: rem(18), fontWeight: 700, cursor: 'pointer',
+    padding: rem('16px 28px'), borderRadius: 12, background: 'var(--blue-fill)',
+    color: 'var(--on-blue)', fontSize: rem(18), fontWeight: 700, cursor: 'pointer',
   },
 
   ringOuter: {
@@ -287,8 +287,8 @@ const s = {
   controls: { display: 'flex', gap: rem(18) },
   controlBtn: {
     display: 'flex', alignItems: 'center', gap: rem(10),
-    padding: rem('20px 36px'), borderRadius: 16, background: 'var(--accent-blue)',
-    color: 'white', fontSize: rem(20), fontWeight: 700, cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
+    padding: rem('20px 36px'), borderRadius: 16, background: 'var(--blue-fill)',
+    color: 'var(--on-blue)', fontSize: rem(20), fontWeight: 700, cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
   },
   resetBtn: { background: 'var(--bg)', color: 'var(--text-2)', border: '0.5px solid var(--border-md)' },
 };

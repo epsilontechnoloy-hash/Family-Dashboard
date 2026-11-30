@@ -32,7 +32,10 @@
   --accent: #3CC1C3;
   --accent-blue: #3C7EC3;
 
-  --blue:   #3C7EC3; --blue-bg:   #dbeafe; --blue-text:   #1e40af;
+  /* 6.2:1 on white and with white on it, so links/tabs and filled buttons both
+     clear AA. Filled surfaces use --blue-fill and put --on-blue text on it. */
+  --blue:   #2D63A0; --blue-fill: #2D63A0; --on-blue: #ffffff;
+  --blue-bg:   #dbeafe; --blue-text:   #1e40af;
   --purple: #7c3aed; --purple-bg: #ede9fe; --purple-text: #5b21b6;
   --green:  #059669; --green-bg:  #d1fae5; --green-text:  #065f46;
   --amber:  #d97706; --amber-bg:  #fef3c7; --amber-text:  #92400e;
@@ -82,6 +85,9 @@
   --text-faint: #4a6b6d;
   --accent: #1f6669;
   --accent-blue: #5a9fd4;
+  /* Text and accents need a light blue on the dark surface (7.7:1); filled
+     buttons need a dark enough blue to keep white text at 5.5:1. */
+  --blue: #7FB4E8; --blue-fill: #2F6BA8; --on-blue: #ffffff;
   --border: rgba(232,244,244,0.08);
   --border-md: rgba(232,244,244,0.14);
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.35);

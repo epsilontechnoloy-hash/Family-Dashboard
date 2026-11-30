@@ -167,7 +167,7 @@ const s = {
   },
   addBtn: {
     padding: rem('9px 16px'), borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
   groups: { display: 'flex', flexDirection: 'column', gap: rem(16), maxWidth: 640 },

@@ -249,7 +249,7 @@ const s = {
   instructionsList: { display: 'flex', flexDirection: 'column', gap: rem(14) },
   instructionRow: { display: 'flex', gap: rem(12), alignItems: 'flex-start' },
   instructionNumber: {
-    width: 28, height: 28, borderRadius: '50%', background: 'var(--blue)', color: 'white',
+    width: 28, height: 28, borderRadius: '50%', background: 'var(--blue-fill)', color: 'var(--on-blue)',
     fontSize: rem(14), fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
   instructionText: { fontSize: rem(15), color: 'var(--text-1)', lineHeight: 1.6, paddingTop: rem(2) },
@@ -282,7 +282,7 @@ const s = {
   previousNoteMeta: { fontWeight: 700, color: 'var(--text-2)' },
   rateSubmitBtn: {
     width: '100%', marginTop: rem(12), padding: rem('9px'), borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 700, cursor: 'pointer',
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(15), fontWeight: 700, cursor: 'pointer',
   },
   // Same "claim" picker used by the Up for Grabs chores — picking a person
   // is the action itself, rather than a separate confirm step.

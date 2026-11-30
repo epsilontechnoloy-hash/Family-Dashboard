@@ -1,3 +1,5 @@
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText } from '../utils/accentColor';
 import { rem } from '../ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
@@ -1180,6 +1182,7 @@ const EMPTY_ROUTINE_DRAFT = { title: '', timeOfDay: 'morning', people: [], steps
 const DEFAULT_ROUTINE_TIME_CUTOFFS = { morning: '11:00', afternoon: '17:00', evening: '21:00', bedtime: '23:59' };
 
 function RoutinesEditor({ isMobile }) {
+  const isDark = useIsDarkTheme();
   const [routines, setRoutines] = useState(null);
   const [peopleList, setPeopleList] = useState([]);
   const [newDraft, setNewDraft] = useState(EMPTY_ROUTINE_DRAFT);
@@ -1325,7 +1328,7 @@ function RoutinesEditor({ isMobile }) {
     return peopleValue.map(pid => {
       const p = peopleList.find(pp => pp.id === pid);
       if (!p) return null;
-      return <span key={pid} style={{ ...s.peopleBadge, borderColor: p.color, color: p.color }}>{p.name}</span>;
+      return <span key={pid} style={{ ...s.peopleBadge, borderColor: p.color, color: accentText(p.color, isDark) }}>{p.name}</span>;
     });
   }
 
@@ -3456,7 +3459,7 @@ const s = {
   },
   addBtn: {
     padding: rem('7px 16px'), borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
   // Chores tab only: the shuffle row and add rows are the tap targets that were
@@ -3540,7 +3543,7 @@ const s = {
     cursor: 'pointer',
   },
   dayPillToday: { border: '0.5px solid var(--blue)', color: 'var(--blue)' },
-  dayPillActive: { color: 'white', background: 'var(--blue)', border: '0.5px solid var(--blue)' },
+  dayPillActive: { color: 'var(--on-blue)', background: 'var(--blue-fill)', border: '0.5px solid var(--blue)' },
   // Marks whether a day has meals planned, independent of selected/today
   // styling (which both use blue) so it reads clearly in every state.
   dayPillCheckIcon: { color: 'var(--green)', flexShrink: 0 },

@@ -7,6 +7,8 @@ import Icon from './Icon';
 import RecipeDetailModal from './RecipeDetailModal';
 import AddMealModal from './AddMealModal';
 import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges, formatLongDateOrdinal } from '../utils/weekDates';
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText, onAccent } from '../utils/accentColor';
 
 const MEAL_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 
@@ -45,6 +47,7 @@ function WeekSection({
   week, todayMidnight, days, isMobile, onEmptyClick,
   dragMeal, dragOverDate, pressedMeal, onMealPointerDown, onDragPointerMove, onDragPointerUp, onMealClick,
 }) {
+  const isDark = useIsDarkTheme();
   const dayDates = Array.from({ length: 7 }, (_, i) => addDays(week.start, i));
 
   return (
@@ -57,6 +60,8 @@ function WeekSection({
           const isToday = isSameDate(date, todayMidnight);
           const isPast = date < todayMidnight;
           const color = MEAL_COLORS[i];
+          const accent = accentText(color, isDark, 4.5, 0.05);
+          const pillAccent = accentText(color, isDark, 4.5, 0.09);
           const isDragOver = dragOverDate === dateKey && dragMeal?.date !== dateKey;
           return (
             <div
@@ -71,9 +76,9 @@ function WeekSection({
               }}
               onClick={() => onEmptyClick(dateKey, formatLongDateOrdinal(date, { month: 'short' }))}
             >
-              <div style={{ ...s.dayLabel, color }}>
+              <div style={{ ...s.dayLabel, color: accent }}>
                 {DOW_SHORT[i]} {date.getDate()}
-                {isToday && <span style={{ ...s.todayBadge, background: color, color: 'white' }}>Today</span>}
+                {isToday && <span style={{ ...s.todayBadge, background: color, color: onAccent(color) }}>Today</span>}
               </div>
               <div style={s.mealContent}>
                 {dayData.meals.length ? (
@@ -84,7 +89,7 @@ function WeekSection({
                       <div
                         key={j}
                         style={{
-                          ...s.mealPill, background: color + '18', color, borderLeft: `3px solid ${color}`,
+                          ...s.mealPill, background: color + '18', color: pillAccent, borderLeft: `3px solid ${color}`,
                           ...(isPressed ? s.mealPillPressed : {}),
                           ...(isBeingDragged ? s.mealPillDragging : {}),
                         }}

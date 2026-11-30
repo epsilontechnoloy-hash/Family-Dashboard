@@ -2,6 +2,8 @@ import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText } from '../utils/accentColor';
 import Avatar from './Avatar';
 import Icon from './Icon';
 
@@ -87,6 +89,7 @@ export default function Chores({ compact = false }) {
   // personId or 'grabs'. Everything starts expanded.
   const [collapsedCards, setCollapsedCards] = useState(() => new Set());
   const { isMobile } = useScreenSize();
+  const isDark = useIsDarkTheme();
 
   function toggleCardCollapsed(key) {
     setCollapsedCards(prev => {
@@ -188,6 +191,7 @@ export default function Chores({ compact = false }) {
         {visiblePeople.length === 0 && <div style={s.empty}>No one to show here yet.</div>}
         {visiblePeople.map(person => {
           const color = personColors[person.id] || person.color;
+          const nameColor = accentText(color, isDark, 4.5, 0.08);
           const compactOccurrences = sortChoreOccurrences(
             person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })))
           );
@@ -199,7 +203,7 @@ export default function Chores({ compact = false }) {
             <div key={person.id} style={{ ...s.compactList, borderLeft: `3px solid ${color}` }}>
               <div style={s.compactCardHeader} onClick={() => toggleCardCollapsed(person.id)}>
                 <Avatar person={{ name: person.name, color, photoUrl: person.photoUrl }} size={30} />
-                <div style={{ ...s.compactCardName, color }}>{person.name}</div>
+                <div style={{ ...s.compactCardName, color: nameColor }}>{person.name}</div>
                 <div style={s.compactProgressWrap}>
                   <div style={s.compactProgressTrack}>
                     <div style={{ ...s.compactProgressFill, width: `${pct}%`, background: color }} />
@@ -669,7 +673,7 @@ const s = {
   grabsDoneBy: { fontSize: rem(12), color: 'var(--text-3)', fontWeight: 500 },
   claimBtn: {
     flexShrink: 0, padding: rem('5px 12px'), borderRadius: 8,
-    background: 'var(--blue)', color: 'white', fontSize: rem(13), fontWeight: 600,
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(13), fontWeight: 600,
   },
   pickerRow: { display: 'flex', gap: rem(5), alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' },
   pickerAvatarBtn: { background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 },

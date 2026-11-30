@@ -623,7 +623,7 @@ const s = {
   dayDateToday: { color: 'var(--blue)', fontWeight: 700 },
   todayBadge: {
     fontSize: rem(9), padding: rem('1px 6px'), borderRadius: 20, fontWeight: 700,
-    background: 'var(--blue)', color: 'white', textTransform: 'uppercase',
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', textTransform: 'uppercase',
   },
 
   dayBody: { flex: 1, overflowY: 'visible', padding: rem(10), display: 'flex', flexDirection: 'column', gap: rem(10) },
@@ -711,7 +711,7 @@ const s = {
     color: 'var(--text-2)', fontSize: rem(13), fontWeight: 600,
   },
   saveBtn: {
-    padding: rem('6px 14px'), borderRadius: 8, background: 'var(--accent-blue)',
-    color: 'white', fontSize: rem(13), fontWeight: 600,
+    padding: rem('6px 14px'), borderRadius: 8, background: 'var(--blue-fill)',
+    color: 'var(--on-blue)', fontSize: rem(13), fontWeight: 600,
   },
 };

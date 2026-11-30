@@ -409,7 +409,7 @@ const s = {
     color: 'var(--text-2)', background: 'transparent',
   },
   viewPillActive: {
-    background: 'var(--accent-blue)', color: 'white',
+    background: 'var(--blue-fill)', color: 'var(--on-blue)',
     boxShadow: '0 2px 6px rgba(60,126,195,0.35)',
   },
   filterChips: {
@@ -432,7 +432,7 @@ const s = {
   addEventBtn: {
     display: 'flex', alignItems: 'center', gap: 6,
     padding: '8px 16px', borderRadius: 10, border: 'none',
-    background: 'var(--accent-blue)', color: 'white', fontSize: rem(14), fontWeight: 600,
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(14), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0, marginLeft: 'auto',
     boxShadow: '0 2px 8px rgba(60,126,195,0.35)',
   },

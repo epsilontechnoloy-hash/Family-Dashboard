@@ -93,7 +93,7 @@ const s = {
   error: { fontSize: rem(13), color: 'var(--red)' },
   submit: {
     width: '100%', padding: rem('11px'), borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 700,
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(15), fontWeight: 700,
     cursor: 'pointer', fontFamily: 'inherit',
   },
   submitDisabled: { opacity: 0.5, cursor: 'default' },

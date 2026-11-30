@@ -258,7 +258,7 @@ const s = {
   error: { color: '#dc2626', fontSize: rem(14) },
   saveBtn: {
     padding: rem('10px 16px'), borderRadius: 8, border: 'none',
-    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
+    background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', marginTop: rem(4),
   },
 };

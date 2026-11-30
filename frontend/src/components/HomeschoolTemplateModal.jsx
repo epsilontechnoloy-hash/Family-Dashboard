@@ -1,3 +1,5 @@
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { accentText } from '../utils/accentColor';
 import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
@@ -14,6 +16,7 @@ function plural(n, one, many) {
 export default function HomeschoolTemplateModal({
   person, people, days, weeks, templates, onClose, onTemplatesChanged, onSchedulesApplied,
 }) {
+  const isDark = useIsDarkTheme();
   const mine = templates[person.id] || {};
   const multiChild = people.length > 1;
   const [scope, setScope] = useState(multiChild ? 'all' : 'one');
@@ -111,7 +114,7 @@ export default function HomeschoolTemplateModal({
             return (
               <div key={day.key} style={m.row}>
                 <div style={m.rowHead}>
-                  <span style={{ ...m.day, color: day.color }}>{day.name}</span>
+                  <span style={{ ...m.day, color: accentText(day.color, isDark) }}>{day.name}</span>
                   <span style={m.count}>{items.length ? plural(items.length, 'activity', 'activities') : 'No template'}</span>
                 </div>
                 {items.length > 0 && (
@@ -258,7 +261,7 @@ const m = {
   },
   // The `border` shorthand (not borderColor) in every state: mixing the two
   // leaves a deselected option with currentColor borders when React diffs styles.
-  optionOn: { background: 'var(--accent-blue)', color: 'white', border: '1px solid var(--accent-blue)' },
+  optionOn: { background: 'var(--blue-fill)', color: 'var(--on-blue)', border: '1px solid var(--blue-fill)' },
   optionDanger: { background: 'var(--red)', color: 'white', border: '1px solid var(--red)' },
   warn: { fontSize: rem(11), fontWeight: 600, color: 'var(--red)' },
   notice: { fontSize: rem(12), fontWeight: 600, color: 'var(--green)' },
@@ -269,8 +272,8 @@ const m = {
     color: 'var(--text-2)', fontSize: rem(13), fontWeight: 600,
   },
   primary: {
-    padding: rem('6px 14px'), borderRadius: 8, background: 'var(--accent-blue)',
-    color: 'white', fontSize: rem(13), fontWeight: 600,
+    padding: rem('6px 14px'), borderRadius: 8, background: 'var(--blue-fill)',
+    color: 'var(--on-blue)', fontSize: rem(13), fontWeight: 600,
   },
   primaryDanger: { background: 'var(--red)' },
   primaryOff: { opacity: 0.5, cursor: 'not-allowed' },
