@@ -935,6 +935,46 @@ function resetChores() {
 // The kids' weekly shuffle: on the first check after a new Sunday-starting week,
 // every chore flagged "Weekly random" is pulled off the kids, shuffled and dealt
 // back out evenly, clearing its done state. Unflagged chores never move.
+// Deal the pool so each kid gets the same number of chores (within one) and a
+// similar star total, and so a kid doesn't end up with two chores of the same
+// name while another kid has room. Big chores go out first so the greedy can't
+// leave one kid holding the expensive ones.
+function dealPoolToKids(pool, kids) {
+  const cap = Math.ceil(pool.length / kids.length);
+  const seats = kids.map(kid => ({
+    kid,
+    count: 0,
+    stars: 0,
+    names: new Set((kid.chores || []).map(c => c.name)),
+  }));
+
+  const ordered = pool
+    .map(chore => ({ chore, tie: Math.random() }))
+    .sort((a, b) => (Number(b.chore.stars) || 1) - (Number(a.chore.stars) || 1) || a.tie - b.tie)
+    .map(entry => entry.chore);
+
+  for (const chore of ordered) {
+    const open = seats.filter(seat => seat.count < cap);
+    const free = open.filter(seat => !seat.names.has(chore.name));
+    const candidates = (free.length ? free : open)
+      .slice()
+      .sort((a, b) => a.stars - b.stars || a.count - b.count || Math.random() - 0.5);
+
+    // cap = ceil(pool / kids), so there is always a seat; the fallback only
+    // guards against a chore being dropped.
+    const seat = candidates[0] || seats.slice().sort((a, b) => a.count - b.count)[0];
+    const stars = Number(chore.stars) || 1;
+    chore.done = false;
+    chore.doneAt = null;
+    chore.periodDone = {};
+    chore.periodDoneAt = {};
+    seat.kid.chores.push(chore);
+    seat.count += 1;
+    seat.stars += stars;
+    seat.names.add(chore.name);
+  }
+}
+
 function randomizeWeeklyChores({ force = false } = {}) {
   const data = readJSON(FILES.chores, { people: [], upForGrabs: [] });
   const week = toDateStr(getWeekBounds(new Date()).start);
@@ -959,21 +999,7 @@ function randomizeWeeklyChores({ force = false } = {}) {
     }
   }
 
-  if (pool.length) {
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    const start = Math.floor(Math.random() * kids.length);
-    pool.forEach((chore, i) => {
-      const kid = kids[(start + i) % kids.length];
-      chore.done = false;
-      chore.doneAt = null;
-      chore.periodDone = {};
-      chore.periodDoneAt = {};
-      kid.chores.push(chore);
-    });
-  }
+  dealPoolToKids(pool, kids);
 
   data.lastRandomWeek = week;
   writeJSON(FILES.chores, data);
