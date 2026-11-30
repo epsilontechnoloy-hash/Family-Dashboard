@@ -55,15 +55,17 @@ export function contrastRatio(a, b) {
 // anything that isn't a plain hex (CSS variables, named colours). `tint` is
 // the alpha of the accent wash painted behind the text (the codebase uses
 // `color + '14'` style washes), so the check uses the real background.
-export function accentText(hex, isDark, min = 4.5, tint = 0) {
-  const key = `${hex}|${isDark ? 'd' : 'l'}|${min}|${tint}`;
+// `surface` overrides the assumed background for callers whose accents sit on
+// something darker than the page/card (calendar cells under an event wash).
+export function accentText(hex, isDark, min = 4.5, tint = 0, surface) {
+  const base = surface || (isDark ? DARK_SURFACE : LIGHT_SURFACE);
+  const key = `${hex}|${isDark ? 'd' : 'l'}|${min}|${tint}|${base.join(',')}`;
   if (cache.has(key)) return cache.get(key);
 
   const rgb = parseHex(resolveToken(hex));
   if (!rgb) return hex;
 
-  const surface = isDark ? DARK_SURFACE : LIGHT_SURFACE;
-  const bg = tint ? surface.map((c, i) => c + (rgb[i] - c) * tint) : surface;
+  const bg = tint ? base.map((c, i) => c + (rgb[i] - c) * tint) : base;
   const towards = isDark ? WHITE : [0, 0, 0];
   let result = hex;
 

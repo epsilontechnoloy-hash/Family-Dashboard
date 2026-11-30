@@ -65,7 +65,7 @@ function EventDetail({ events, date, onClose, onChanged }) {
                       {ev.location && <div style={modal.eventLocation}><Icon name="map-pin" size={13} /> {ev.location}</div>}
                       {ev.description && <div style={modal.eventDesc}>{ev.description}</div>}
                     </div>
-                    <div style={{ ...modal.calBadge, background: ev.color + '22', color: eventText(ev, isDark) }}>{ev.calendarName || ev.source}</div>
+                    <div style={{ ...modal.calBadge, ...eventPaint(ev, isDark) }}>{ev.calendarName || ev.source}</div>
                   </div>
 
                   {!ev.editable && (
@@ -162,11 +162,20 @@ function applyFilters(events, filters) {
 // hands over), so the text drawn on their wash needs the same nudge toward the
 // theme's ink as the other data colours. `tint` mirrors the alpha passed to
 // eventBackground so the check sees the pill's real background.
-const TINT_PILL = 0x22 / 255;
-// 5 rather than 4.5: pills sit on calendar cells, and the today/selected cell
-// paint is a step darker than --bg / --surface2, which costs a little ratio.
-function eventText(ev, isDark, tint = TINT_PILL) {
-  return accentText(ev.color, isDark, 5, tint);
+// Event text doesn't sit on --bg/--surface2: it sits on a calendar cell, and
+// the today/selected cell is the darkest paint in each theme. Neither the
+// surface nor the wash is guessed — the wash comes from the same `alpha`
+// string eventBackground appends, so the ratio and the painted pill can't
+// drift apart.
+const CELL_LIGHT = [212, 241, 242];
+const CELL_DARK = [19, 47, 57];
+function eventText(ev, isDark, alpha = '22') {
+  return accentText(ev.color, isDark, 5, parseInt(alpha, 16) / 255, isDark ? CELL_DARK : CELL_LIGHT);
+}
+
+// One call site needs the matching pair, never one without the other.
+function eventPaint(ev, isDark, alpha = '22') {
+  return { background: eventBackground(ev, alpha), color: eventText(ev, isDark, alpha) };
 }
 
 function eventBackground(ev, alpha = '22') {
@@ -505,7 +514,7 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                     ) : (
                       <div style={{ ...styles.pills, marginTop: pillsTop }}>
                         {singleEvts.slice(0, Math.max(0, 3 - slotCount)).map((ev, j) => (
-                          <div key={j} style={{ ...styles.pill, background: eventBackground(ev), color: eventText(ev, isDark), borderLeft: `4px solid ${ev.color}` }}>
+                          <div key={j} style={{ ...styles.pill, ...eventPaint(ev, isDark), borderLeft: `4px solid ${ev.color}` }}>
                             {!ev.allDay && ev.start && ev.start.includes('T') && (
                               <span style={styles.pillTime}>
                                 {new Date(ev.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
@@ -543,11 +552,10 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                       left: `calc(${leftPct}% + ${startInset})`,
                       width: `calc(${widthPct}% - ${startInset} - ${endInset})`,
                       height: rem(22),
-                      background: eventBackground(seg.ev, '28'),
+                      ...eventPaint(seg.ev, isDark, '28'),
                       borderLeft: seg.isStart ? `3px solid ${seg.ev.color}` : 'none',
                       borderRight: seg.isEnd ? `1px solid ${seg.ev.color}44` : 'none',
                       borderRadius: seg.isStart && seg.isEnd ? 4 : seg.isStart ? '4px 0 0 4px' : seg.isEnd ? '0 4px 4px 0' : 0,
-                      color: eventText(seg.ev, isDark, 0x28 / 255),
                       fontSize: rem(13),
                       fontWeight: 600,
                       padding: rem('2px 6px'),
@@ -692,7 +700,7 @@ function DayGrid({ date, events, onChanged }) {
       {allDayEvents.length > 0 && (
         <div style={dayStyles.allDayRow}>
           {allDayEvents.map((ev, i) => (
-            <div key={i} style={{ ...dayStyles.allDayPill, background: eventBackground(ev), color: eventText(ev, isDark), borderLeft: `3px solid ${ev.color}` }}>
+            <div key={i} style={{ ...dayStyles.allDayPill, ...eventPaint(ev, isDark), borderLeft: `3px solid ${ev.color}` }}>
               {ev.title}
             </div>
           ))}
@@ -720,7 +728,7 @@ function DayGrid({ date, events, onChanged }) {
                     top: `${top}%`, height: `${height}%`,
                     left: `calc(${DAY_EVENT_OUTER_INSET}px + ${cellWidth} * ${col} + ${DAY_EVENT_COL_GAP / 2}px)`,
                     width: `calc(${cellWidth} - ${DAY_EVENT_COL_GAP}px)`,
-                    background: eventBackground(ev, '26'), borderLeft: `3px solid ${ev.color}`, color: eventText(ev, isDark, 0x26 / 255),
+                    ...eventPaint(ev, isDark, '26'), borderLeft: `3px solid ${ev.color}`,
                   }}
                   onClick={() => setOpenDate(date)}
                 >
@@ -771,7 +779,7 @@ function WeekGrid({ start, numDays, eventsForDate, today, onChanged }) {
                 </div>
                 <div style={weekStyles.pills} className="no-scrollbar">
                   {dayEvents.slice(0, maxVisible).map((ev, j) => (
-                    <div key={j} style={{ ...weekStyles.pill, background: eventBackground(ev), color: eventText(ev, isDark), borderLeft: `3px solid ${ev.color}` }}>
+                    <div key={j} style={{ ...weekStyles.pill, ...eventPaint(ev, isDark), borderLeft: `3px solid ${ev.color}` }}>
                       {!ev.allDay && ev.start && ev.start.includes('T') && (
                         <span style={styles.pillTime}>
                           {new Date(ev.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
@@ -888,7 +896,7 @@ const weekStyles = {
   dow: { fontSize: rem(12), fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.05em' },
   dowToday: { color: 'var(--text-1)' },
   dayNum: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%' },
-  dayNumToday: { background: 'var(--accent)', color: 'white' },
+  dayNumToday: { background: 'var(--accent)', color: 'var(--on-accent)' },
   // flex:1 + minHeight:0 lets this scroll within whatever room the column
   // has left (rather than the day's events getting hard-clipped by col's
   // own overflow:hidden when there isn't room to show them all); the
@@ -904,7 +912,7 @@ const weekStyles = {
     flexShrink: 0,
   },
   more: { fontSize: rem(12), color: 'var(--text-3)', fontWeight: 600, flexShrink: 0 },
-  moreToday: { color: 'white' },
+  moreToday: { color: 'var(--text-1)' },
 };
 
 const modal = {
