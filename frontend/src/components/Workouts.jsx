@@ -226,6 +226,8 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
   const [selected, setSelected] = useState(null);
   const [fields, setFields] = useState({ sets: 3, reps: 10, weight: '', duration: 20, distance: '' });
   const [saving, setSaving] = useState(false);
+  const [showNewForm, setShowNewForm] = useState(false);
+  const hasLibrary = library.exercises.length > 0;
 
   function selectExercise(ex) {
     setSelected(ex);
@@ -241,6 +243,7 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
 
   function handleExerciseAdded(exercise) {
     onExerciseAdded(exercise);
+    setShowNewForm(false);
     // Straight into the entry fields — creating one from here means using it.
     selectExercise(exercise);
   }
@@ -268,11 +271,28 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
       <div style={s.detailModal} onClick={e => e.stopPropagation()}>
         <div style={s.modalHead}>
           <div style={s.modalTitle}>{selected ? selected.name : 'Add Exercise'}</div>
-          <button style={s.closeBtn} onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button>
+          <div style={s.headActions}>
+            {/* Only worth collapsing once there is a library to pick from. */}
+            {!selected && hasLibrary && (
+              <button style={s.newExerciseBtn} onClick={() => setShowNewForm(v => !v)}>
+                <Icon name={showNewForm ? 'x' : 'plus'} size={13} />
+                {showNewForm ? 'Cancel' : 'New exercise'}
+              </button>
+            )}
+            <button style={s.closeBtn} onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button>
+          </div>
         </div>
 
         {!selected ? (
           <div>
+            {!hasLibrary && (
+              <div style={s.emptySmall}>No exercises in your library yet. Create one below and it shows up here.</div>
+            )}
+            {(showNewForm || !hasLibrary) && (
+              <div style={s.detailSection}>
+                <ExerciseForm onAdded={handleExerciseAdded} />
+              </div>
+            )}
             {Object.entries(grouped).map(([equipment, exercises]) => (
               <div key={equipment} style={s.detailSection}>
                 <div style={s.label}><Icon name={equipmentIcon(equipment)} size={15} /> {equipment}</div>
@@ -293,13 +313,6 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
                 </div>
               </div>
             ))}
-            {library.exercises.length === 0 && (
-              <div style={s.emptySmall}>No exercises in your library yet. Create one below and it shows up here.</div>
-            )}
-
-            <div style={s.detailSection}>
-              <ExerciseForm onAdded={handleExerciseAdded} />
-            </div>
           </div>
         ) : (
           <div>
@@ -401,6 +414,12 @@ const s = {
     boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
   },
   modalHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: rem(8) },
+  headActions: { display: 'flex', alignItems: 'center', gap: rem(10) },
+  newExerciseBtn: {
+    display: 'flex', alignItems: 'center', gap: rem(5),
+    padding: rem('5px 11px'), borderRadius: 20, border: '0.5px solid var(--border)', background: 'var(--surface2)',
+    color: 'var(--text-2)', fontSize: rem(13), fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+  },
   modalTitle: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)' },
   closeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center' },
 
