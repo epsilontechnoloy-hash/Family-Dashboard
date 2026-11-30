@@ -275,7 +275,7 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
             {/* Only worth collapsing once there is a library to pick from. */}
             {!selected && hasLibrary && (
               <button style={s.newExerciseBtn} onClick={() => setShowNewForm(v => !v)}>
-                <Icon name={showNewForm ? 'x' : 'plus'} size={13} />
+                {!showNewForm && <Icon name="plus" size={13} />}
                 {showNewForm ? 'Cancel' : 'New exercise'}
               </button>
             )}
@@ -413,14 +413,16 @@ const s = {
     width: rem(460), maxWidth: '92vw', maxHeight: '86vh', overflowY: 'auto',
     boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
   },
-  modalHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: rem(8) },
-  headActions: { display: 'flex', alignItems: 'center', gap: rem(10) },
+  // Wraps so a narrow phone drops the actions to their own row instead of
+  // squeezing the title and the pill into two lines each.
+  modalHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: rem(8), marginBottom: rem(8) },
+  headActions: { display: 'flex', alignItems: 'center', gap: rem(10), flexShrink: 0, marginLeft: 'auto' },
   newExerciseBtn: {
     display: 'flex', alignItems: 'center', gap: rem(5),
     padding: rem('5px 11px'), borderRadius: 20, border: '0.5px solid var(--border)', background: 'var(--surface2)',
-    color: 'var(--text-2)', fontSize: rem(13), fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+    color: 'var(--text-2)', fontSize: rem(13), fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
   },
-  modalTitle: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)' },
+  modalTitle: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)', minWidth: 0 },
   closeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center' },
 
   detailSection: { marginBottom: rem(18) },
