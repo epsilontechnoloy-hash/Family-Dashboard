@@ -177,15 +177,19 @@ export default function Chores({ compact = false }) {
 
   // The board pans sideways once there are more columns than fit. A 4px
   // scrollbar is the only other cue and it all but disappears against the
-  // dark theme, so a fade on the right edge marks the columns still out of
-  // view — and clears itself once the board is scrolled to the end.
+  // dark theme, so a fade on each edge marks the columns still out of view on
+  // that side — and clears itself once that side has been scrolled to.
   const boardRef = useRef(null);
-  const [moreRight, setMoreRight] = useState(false);
+  const [edges, setEdges] = useState({ left: false, right: false });
   const boardColumns = data ? data.people.filter(p => !p.hidden).length + 1 : 0;
   useEffect(() => {
     const el = boardRef.current;
     if (!el) return;
-    const update = () => setMoreRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
+    const update = () => {
+      const hidden = el.scrollWidth - el.clientWidth;
+      const next = { left: el.scrollLeft > 2, right: hidden - el.scrollLeft > 2 };
+      setEdges(prev => (prev.left === next.left && prev.right === next.right ? prev : next));
+    };
     update();
     el.addEventListener('scroll', update, { passive: true });
     const ro = new ResizeObserver(update);
@@ -518,7 +522,8 @@ export default function Chores({ compact = false }) {
           </div>
         </div>
       </div>
-      {moreRight && <div style={s.edgeFade} aria-hidden="true" />}
+      {edges.left && <div style={{ ...s.edgeFade, ...s.edgeFadeLeft }} aria-hidden="true" />}
+      {edges.right && <div style={{ ...s.edgeFade, ...s.edgeFadeRight }} aria-hidden="true" />}
     </div>
   );
 }
@@ -536,12 +541,13 @@ const s = {
   // columns pinned to the pane's right edge instead of scrolling with them.
   board: { position: 'relative', height: '100%', minHeight: 0 },
   // --surface is the pane behind the board in both themes, so the fade blends
-  // into the background instead of tinting the last visible card.
+  // into the background instead of tinting the card it covers.
   edgeFade: {
-    position: 'absolute', top: 0, right: 0, bottom: 0, width: rem(44),
-    background: 'linear-gradient(to right, transparent, var(--surface))',
+    position: 'absolute', top: 0, bottom: 0, width: rem(44),
     pointerEvents: 'none',
   },
+  edgeFadeLeft: { left: 0, background: 'linear-gradient(to left, transparent, var(--surface))' },
+  edgeFadeRight: { right: 0, background: 'linear-gradient(to right, transparent, var(--surface))' },
   wrapMobile: {
     gridTemplateColumns: '1fr', height: 'auto', overflowY: 'auto', gap: rem(10),
   },
