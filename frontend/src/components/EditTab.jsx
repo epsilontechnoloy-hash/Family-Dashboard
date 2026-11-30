@@ -2015,13 +2015,15 @@ function WorkoutsEditor() {
                   onCancel={() => setEditingId(null)}
                 />
               ) : (
-                <div key={ex.id} style={s.row}>
+                <div key={ex.id} style={{ ...s.row, ...s.rowWrap }}>
                   <span style={s.rowReset}>{ex.type}</span>
                   <span style={s.rowName}>{ex.name}</span>
-                  <button style={s.trashBtn} onClick={() => setEditingId(ex.id)} title="Edit exercise" aria-label="Edit exercise">
-                    <Icon name="pencil" size={16} />
-                  </button>
-                  <RemoveButton onConfirm={() => deleteExercise(ex.id)} title="Delete exercise" size={16} style={s.trashBtn} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: rem(2), marginLeft: 'auto', flexShrink: 0 }}>
+                    <button style={s.trashBtn} onClick={() => setEditingId(ex.id)} title="Edit exercise" aria-label="Edit exercise">
+                      <Icon name="pencil" size={16} />
+                    </button>
+                    <RemoveButton onConfirm={() => deleteExercise(ex.id)} title="Delete exercise" size={16} style={s.trashBtn} />
+                  </div>
                 </div>
               )
             ))}
@@ -3366,9 +3368,11 @@ const s = {
   // Without a floor the flexing name input shrinks to a few letters so the reset
   // select can stay on line one; the floor makes the select wrap to the next line.
   rowNameInputFloor: { minWidth: rem(90) },
+  // Transparent rather than surface: a card-coloured fill made the name read as a
+  // lighter plate sitting outside the row's dark background.
   rowNameInput: {
     flex: 1, fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', minWidth: 0,
-    background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 6px'),
+    background: 'transparent', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 6px'),
   },
   rowResetSelect: {
     fontSize: rem(12), color: 'var(--text-3)', textTransform: 'uppercase',
