@@ -470,7 +470,7 @@ const CHORE_EMOJIS = [
   '⭐','🌟','✨','💫','🏆','🥇','🎖️','🎁','🎀','🎉','🎊','❤️','💖','💗','💝','👍','👏','🙌','😊','😎','🤩','🏠','🔑','📱','💻','🔋','💡','🔔','⏰','📅','💰','🪙','💎','🛠️','🔧','🧰','🧹','🧺',
 ];
 
-function EmojiPickerButton({ onSelect, label = 'Choose emoji' }) {
+function EmojiPickerButton({ onSelect, label = 'Choose emoji', background = 'var(--surface)' }) {
   const [open, setOpen] = useState(false);
   const [popupStyle, setPopupStyle] = useState({});
   const buttonRef = useRef(null);
@@ -501,7 +501,7 @@ function EmojiPickerButton({ onSelect, label = 'Choose emoji' }) {
         title={label}
         aria-label={label}
         aria-expanded={open}
-        style={{ border: '1px solid var(--border-md)', borderRadius: 7, background: 'var(--surface)', cursor: 'pointer', padding: rem('5px 7px'), fontSize: rem(15), lineHeight: 1.2 }}
+        style={{ border: '1px solid var(--border-md)', borderRadius: 7, background, cursor: 'pointer', padding: rem('5px 7px'), fontSize: rem(15), lineHeight: 1.2 }}
       >
         ☺️ ▾
       </button>
@@ -822,7 +822,7 @@ function ChoresEditor({ isMobile }) {
                       onBlur={e => saveGrabsChoreEdit(chore.id, { emoji: e.target.value })}
                       title="Emoji (type or paste)"
                     />
-                    <EmojiPickerButton onSelect={emoji => { updateGrabsChoreField(chore.id, { emoji }); saveGrabsChoreEdit(chore.id, { emoji }); }} />
+                    <EmojiPickerButton background="transparent" onSelect={emoji => { updateGrabsChoreField(chore.id, { emoji }); saveGrabsChoreEdit(chore.id, { emoji }); }} />
                   </div>
                   <input
                     style={{ ...s.rowNameInput, ...s.rowNameInputFloor }}
@@ -974,7 +974,7 @@ function ChoresEditor({ isMobile }) {
                           onBlur={e => saveChoreEdit(person.id, chore.id, { emoji: e.target.value })}
                           title="Emoji (type or paste)"
                         />
-                        <EmojiPickerButton onSelect={emoji => { updateChoreField(person.id, chore.id, { emoji }); saveChoreEdit(person.id, chore.id, { emoji }); }} />
+                        <EmojiPickerButton background="transparent" onSelect={emoji => { updateChoreField(person.id, chore.id, { emoji }); saveChoreEdit(person.id, chore.id, { emoji }); }} />
                       </div>
                       <input
                         style={{ ...s.rowNameInput, ...s.rowNameInputFloor }}
@@ -3361,9 +3361,11 @@ const s = {
   // Editable counterparts to rowEmoji/rowName/rowReset — same sizing so
   // swapping a row from display to edit mode doesn't reflow, with a subtle
   // border/background so it reads as editable without shouting over the row.
+  // Transparent so the emoji and reset controls sit on the row's dark background
+  // instead of reading as card-coloured plates punched through it.
   rowEmojiInput: {
     fontSize: rem(21), width: 30, textAlign: 'center', flexShrink: 0,
-    background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 0'),
+    background: 'transparent', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 0'),
   },
   // Without a floor the flexing name input shrinks to a few letters so the reset
   // select can stay on line one; the floor makes the select wrap to the next line.
@@ -3377,7 +3379,7 @@ const s = {
   rowResetSelect: {
     fontSize: rem(12), color: 'var(--text-3)', textTransform: 'uppercase',
     fontWeight: 600, letterSpacing: '0.04em', flexShrink: 0, cursor: 'pointer',
-    background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 4px'),
+    background: 'transparent', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 4px'),
   },
   starPicker: { display: 'flex', gap: rem(1), flexShrink: 0 },
   starPickerIcon: { fontSize: rem(15), cursor: 'pointer', transition: 'opacity 0.15s' },
