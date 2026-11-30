@@ -147,6 +147,7 @@ export default function Workouts() {
           date={addTarget}
           onClose={() => setAddTarget(null)}
           onAdd={addEntry}
+          onExerciseAdded={exercise => setLibrary(prev => ({ exercises: [...prev.exercises, exercise] }))}
         />
       )}
     </div>
@@ -219,10 +220,30 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, c
   );
 }
 
-function ExercisePickerModal({ library, date, onClose, onAdd }) {
+function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded }) {
   const [selected, setSelected] = useState(null);
   const [fields, setFields] = useState({ sets: 3, reps: 10, weight: '', duration: 20, distance: '' });
   const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState({ name: '', equipment: '', type: 'strength' });
+  const [creating, setCreating] = useState(false);
+
+  const canCreate = Boolean(draft.name.trim() && draft.equipment.trim()) && !creating;
+
+  async function createExercise() {
+    if (!canCreate) return;
+    setCreating(true);
+    try {
+      const res = await api.addExercise(draft.name.trim(), draft.equipment.trim(), draft.type);
+      onExerciseAdded(res.exercise);
+      setDraft(prev => ({ name: '', equipment: prev.equipment, type: prev.type }));
+      // Straight into the entry fields — creating one from here means using it.
+      selectExercise(res.exercise);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setCreating(false);
+    }
+  }
 
   function selectExercise(ex) {
     setSelected(ex);
@@ -272,8 +293,50 @@ function ExercisePickerModal({ library, date, onClose, onAdd }) {
               </div>
             ))}
             {library.exercises.length === 0 && (
-              <div style={s.emptySmall}>No exercises in your library yet. Add some in Manage → Workouts.</div>
+              <div style={s.emptySmall}>No exercises in your library yet. Create one below and it shows up here.</div>
             )}
+
+            <div style={s.detailSection}>
+              <div style={s.label}><Icon name="plus" size={15} /> New exercise</div>
+              <div style={s.fieldsGrid}>
+                <label style={s.fieldLabel}>
+                  Name
+                  <input
+                    style={s.fieldInput} type="text" placeholder="e.g. Bench press"
+                    value={draft.name}
+                    onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
+                    onKeyDown={e => { if (e.key === 'Enter') createExercise(); }}
+                  />
+                </label>
+                <label style={s.fieldLabel}>
+                  Equipment
+                  <input
+                    style={s.fieldInput} type="text" placeholder="e.g. Dumbbells"
+                    value={draft.equipment}
+                    onChange={e => setDraft(prev => ({ ...prev, equipment: e.target.value }))}
+                    onKeyDown={e => { if (e.key === 'Enter') createExercise(); }}
+                  />
+                </label>
+                <label style={s.fieldLabel}>
+                  Type
+                  <select
+                    style={{ ...s.fieldInput, fontFamily: 'inherit' }}
+                    value={draft.type}
+                    onChange={e => setDraft(prev => ({ ...prev, type: e.target.value }))}
+                  >
+                    <option value="strength">strength</option>
+                    <option value="cardio">cardio</option>
+                  </select>
+                </label>
+              </div>
+              <button
+                style={{ ...s.rateSubmitBtn, ...(canCreate ? {} : s.btnDisabled) }}
+                onClick={createExercise}
+                disabled={!canCreate}
+              >
+                {creating ? 'Adding…' : 'Create exercise'}
+              </button>
+            </div>
           </div>
         ) : (
           <div>
@@ -388,7 +451,7 @@ const s = {
     padding: rem('7px 12px'), borderRadius: 20, border: '0.5px solid var(--border)',
     background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(14), cursor: 'pointer', fontFamily: 'inherit',
   },
-  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0') },
+  emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0'), marginBottom: rem(14) },
 
   backBtn: {
     display: 'flex', alignItems: 'center', gap: rem(4),
@@ -405,4 +468,5 @@ const s = {
     width: '100%', marginTop: rem(4), padding: rem('9px'), borderRadius: 8, border: 'none',
     background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 700, cursor: 'pointer',
   },
+  btnDisabled: { opacity: 0.5, cursor: 'default' },
 };
