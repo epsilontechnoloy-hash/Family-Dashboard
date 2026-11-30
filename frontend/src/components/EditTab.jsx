@@ -6,6 +6,7 @@ import { daysUntil } from './CountdownWidget';
 import { DOW_SHORT, DOW_LONG, toDateStr, parseDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges, formatLongDateOrdinal } from '../utils/weekDates';
 import Icon from './Icon';
 import ExerciseForm from './ExerciseForm';
+import RemoveButton from './RemoveButton';
 import Avatar from './Avatar';
 import AvatarCropModal from './AvatarCropModal';
 import { TABS as NAV_TABS, TOGGLEABLE_TAB_IDS } from './Sidebar';
@@ -1967,9 +1968,7 @@ function WorkoutsEditor() {
               <div key={ex.id} style={s.row}>
                 <span style={s.rowReset}>{ex.type}</span>
                 <span style={s.rowName}>{ex.name}</span>
-                <button style={s.trashBtn} onClick={() => deleteExercise(ex.id)} title="Delete exercise" aria-label="Delete exercise">
-                  <Icon name="trash" size={16} />
-                </button>
+                <RemoveButton onConfirm={() => deleteExercise(ex.id)} title="Delete exercise" size={16} style={s.trashBtn} />
               </div>
             ))}
           </div>

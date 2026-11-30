@@ -5,6 +5,7 @@ import { useScreenSize } from '../hooks/useScreenSize';
 import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges } from '../utils/weekDates';
 import Icon from './Icon';
 import ExerciseForm from './ExerciseForm';
+import RemoveButton from './RemoveButton';
 
 const DAY_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 const EQUIPMENT_ICONS = { 'Treadmill': 'footprints', 'Air Bike': 'activity', 'Dumbbells': 'dumbbell' };
@@ -300,14 +301,13 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
                   {exercises.map(ex => (
                     <div key={ex.id} style={s.exercisePickItem}>
                       <button style={s.exercisePickName} onClick={() => selectExercise(ex)}>{ex.name}</button>
-                      <button
-                        style={s.removeExBtn}
-                        onClick={() => removeExercise(ex)}
+                      <RemoveButton
+                        onConfirm={() => removeExercise(ex)}
                         title={`Remove ${ex.name} from the library`}
-                        aria-label={`Remove ${ex.name} from the library`}
-                      >
-                        <Icon name="x" size={11} />
-                      </button>
+                        icon="x"
+                        size={11}
+                        style={s.removeExBtn}
+                      />
                     </div>
                   ))}
                 </div>
