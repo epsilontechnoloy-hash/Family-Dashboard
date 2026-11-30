@@ -803,7 +803,7 @@ function ChoresEditor({ isMobile }) {
                 {dragOverIndex === i && dragChore?.listId === 'grabs' && dragChore.index !== i && (
                   <div style={s.choreDragPlaceholder} />
                 )}
-                <div style={{ ...s.row, opacity: dragChore?.listId === 'grabs' && dragChore.index === i ? 0.4 : 1 }}>
+                                    <div style={{ ...s.row, ...(isMobile ? s.rowMobile : {}), opacity: dragChore?.listId === 'grabs' && dragChore.index === i ? 0.4 : 1 }}>
                   <div
                     draggable
                     onDragStart={e => handleChoreDragStart(e, 'grabs', i)}
@@ -825,7 +825,7 @@ function ChoresEditor({ isMobile }) {
                     <EmojiPickerButton onSelect={emoji => { updateGrabsChoreField(chore.id, { emoji }); saveGrabsChoreEdit(chore.id, { emoji }); }} />
                   </div>
                   <input
-                    style={s.rowNameInput}
+                    style={{ ...s.rowNameInput, ...(isMobile ? s.rowNameInputMobile : {}) }}
                     type="text"
                     value={chore.name}
                     onChange={e => updateGrabsChoreField(chore.id, { name: e.target.value })}
@@ -916,7 +916,7 @@ function ChoresEditor({ isMobile }) {
         const rewardDraft = getRewardDraft(person);
         return (
           <div key={person.id} style={{ ...s.card, ...(person.hidden ? s.cardHidden : {}) }}>
-            <div style={s.personHead}>
+            <div style={{ ...s.personHead, ...(isMobile ? s.personHeadMobile : {}) }}>
               <Avatar person={person} size={39} />
               <div style={s.personName}>{person.name}</div>
               <button
@@ -955,7 +955,7 @@ function ChoresEditor({ isMobile }) {
                     {dragOverIndex === i && dragChore?.listId === person.id && dragChore.index !== i && (
                       <div style={s.choreDragPlaceholder} />
                     )}
-                    <div style={{ ...s.row, opacity: dragChore?.listId === person.id && dragChore.index === i ? 0.4 : 1 }}>
+                    <div style={{ ...s.row, ...(isMobile ? s.rowMobile : {}), opacity: dragChore?.listId === person.id && dragChore.index === i ? 0.4 : 1 }}>
                       <div
                         draggable
                         onDragStart={e => handleChoreDragStart(e, person.id, i)}
@@ -977,7 +977,7 @@ function ChoresEditor({ isMobile }) {
                         <EmojiPickerButton onSelect={emoji => { updateChoreField(person.id, chore.id, { emoji }); saveChoreEdit(person.id, chore.id, { emoji }); }} />
                       </div>
                       <input
-                        style={s.rowNameInput}
+                        style={{ ...s.rowNameInput, ...(isMobile ? s.rowNameInputMobile : {}) }}
                         type="text"
                         value={chore.name}
                         onChange={e => updateChoreField(person.id, chore.id, { name: e.target.value })}
@@ -1013,16 +1013,17 @@ function ChoresEditor({ isMobile }) {
                     <div style={{ display: 'flex', gap: rem(10), flexWrap: 'wrap', padding: rem('5px 8px 7px 34px') }}>
                       {CHORE_PERIOD_OPTIONS.map(period => {
                         const selected = (Array.isArray(chore.periods) && chore.periods.length ? chore.periods : ['morning']).includes(period.id);
-                        return <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: rem(4), fontSize: rem(12), color: 'var(--text-2)', cursor: 'pointer' }}>
-                          <input type="checkbox" checked={selected} onChange={() => toggleChorePeriod(person.id, chore, period.id)} />{period.label}
+                        return <label key={period.id} style={s.periodLabel}>
+                          <input style={s.checkbox} type="checkbox" checked={selected} onChange={() => toggleChorePeriod(person.id, chore, period.id)} />{period.label}
                         </label>;
                       })}
                       {isChildPerson(person) && (
                         <label
                           title="Include this chore in the weekly shuffle among the kids"
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: rem(4), marginLeft: 'auto', fontSize: rem(12), color: 'var(--text-2)', cursor: 'pointer' }}
+                          style={{ ...s.periodLabel, marginLeft: 'auto' }}
                         >
                           <input
+                            style={s.checkbox}
                             type="checkbox"
                             checked={!!chore.randomPool}
                             onChange={e => {
@@ -1067,8 +1068,8 @@ function ChoresEditor({ isMobile }) {
                 {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
               </select>
               <div style={{ display: 'flex', gap: rem(8), flexWrap: 'wrap', alignItems: 'center' }}>
-                {CHORE_PERIOD_OPTIONS.map(period => <label key={period.id} style={{ display: 'inline-flex', alignItems: 'center', gap: rem(3), fontSize: rem(11), color: 'var(--text-2)' }}>
-                  <input type="checkbox" checked={draft.periods.includes(period.id)} onChange={() => toggleDraftPeriod(person.id, period.id)} />{period.label}
+                {CHORE_PERIOD_OPTIONS.map(period => <label key={period.id} style={s.periodLabel}>
+                  <input style={s.checkbox} type="checkbox" checked={draft.periods.includes(period.id)} onChange={() => toggleDraftPeriod(person.id, period.id)} />{period.label}
                 </label>)}
               </div>
               <button style={{ ...s.addBtn, background: person.color }} onClick={() => addChore(person.id)}>
@@ -2119,7 +2120,7 @@ function PeopleEditor({ isMobile }) {
         const draft = drafts[person.id] || { name: person.name, color: person.color };
         return (
           <div key={person.id} style={s.card}>
-            <div style={s.personHead}>
+            <div style={{ ...s.personHead, ...(isMobile ? s.personHeadMobile : {}) }}>
               <Avatar person={{ ...person, color: draft.color }} size={48} />
               <input
                 style={s.nameInput}
@@ -3296,7 +3297,9 @@ const s = {
   // than half the available width pushes the whole grid wider than the
   // viewport instead of the row's own text input shrinking to fit.
   grid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: rem(16) },
-  gridMobile: { gridTemplateColumns: '1fr' },
+  // minmax(0, …) or the row's min-content width (emoji + name + reset + stars +
+  // trash) stretches the single column past the phone's viewport.
+  gridMobile: { gridTemplateColumns: 'minmax(0, 1fr)' },
   card: {
     background: 'var(--surface)', borderRadius: 16, padding: rem(16),
     boxShadow: 'var(--shadow-sm)', border: '0.5px solid var(--border)',
@@ -3304,6 +3307,7 @@ const s = {
   },
   cardHidden: { opacity: 0.55 },
   personHead: { display: 'flex', alignItems: 'center', gap: rem(12), marginBottom: rem(14) },
+  personHeadMobile: { flexWrap: 'wrap', rowGap: rem(8) },
   avatar: { width: 39, height: 39, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: rem(16), flexShrink: 0 },
   visibilityBtn: {
     display: 'flex', alignItems: 'center', gap: rem(6), marginLeft: 'auto',
@@ -3324,6 +3328,14 @@ const s = {
     padding: rem('9px 11px'), borderRadius: 10,
     background: 'var(--bg)', border: '0.5px solid var(--border)',
   },
+  // The row can't fit drag + emoji + name + reset + stars + trash on a phone, so
+  // the controls after the name wrap onto their own line.
+  rowMobile: { flexWrap: 'wrap', rowGap: rem(8) },
+  periodLabel: {
+    display: 'inline-flex', alignItems: 'center', gap: rem(6), minHeight: rem(28),
+    padding: rem('2px 2px'), fontSize: rem(12), color: 'var(--text-2)', cursor: 'pointer',
+  },
+  checkbox: { width: rem(16), height: rem(16), margin: 0, cursor: 'pointer', flexShrink: 0 },
   choreRowWrap: { display: 'flex', flexDirection: 'column' },
   choreDragHandle: {
     width: 14, flexShrink: 0, textAlign: 'center',
@@ -3350,6 +3362,9 @@ const s = {
     fontSize: rem(21), width: 30, textAlign: 'center', flexShrink: 0,
     background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 0'),
   },
+  // On a phone the reset select would otherwise keep the name squeezed to a few
+  // letters on the first line; a floor makes the select wrap instead.
+  rowNameInputMobile: { minWidth: rem(90) },
   rowNameInput: {
     flex: 1, fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', minWidth: 0,
     background: 'var(--surface)', border: '0.5px solid var(--border-md)', borderRadius: 6, padding: rem('2px 6px'),
@@ -3414,7 +3429,7 @@ const s = {
     fontSize: rem(15), background: 'var(--bg)',
   },
   addBtn: {
-    padding: rem('7px 16px'), borderRadius: 8, border: 'none',
+    padding: rem('9px 16px'), borderRadius: 8, border: 'none',
     background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
