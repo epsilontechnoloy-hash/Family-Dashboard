@@ -10,8 +10,8 @@ import HomeschoolTemplateModal from './HomeschoolTemplateModal';
 const DAYS = [
   { key: 'Mon', name: 'Monday', offset: 1, color: 'var(--blue)' },
   { key: 'Tue', name: 'Tuesday', offset: 2, color: 'var(--purple)' },
-  { key: 'Wed', name: 'Wednesday', offset: 3, color: 'var(--green)' },
-  { key: 'Thu', name: 'Thursday', offset: 4, color: 'var(--amber)' },
+  { key: 'Wed', name: 'Wednesday', offset: 3, color: 'var(--green-text)' },
+  { key: 'Thu', name: 'Thursday', offset: 4, color: 'var(--amber-text)' },
   { key: 'Fri', name: 'Friday', offset: 5, color: 'var(--pink)' },
 ];
 

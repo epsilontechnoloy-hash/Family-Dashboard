@@ -369,7 +369,7 @@ const s = {
     color: 'var(--text-2)', background: 'var(--surface)', border: '0.5px solid var(--border)',
     cursor: 'pointer',
   },
-  dayPickerCheckIcon: { color: 'var(--green)', flexShrink: 0 },
+  dayPickerCheckIcon: { color: 'var(--green-text)', flexShrink: 0 },
   dayPickerCheckEmpty: {
     width: 13, height: 13, borderRadius: 3, border: '1.5px solid currentColor', opacity: 0.4, flexShrink: 0,
   },

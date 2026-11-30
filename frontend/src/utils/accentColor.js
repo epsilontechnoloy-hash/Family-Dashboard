@@ -4,12 +4,24 @@
 // helpers nudge a colour toward the theme's text direction only as far as it
 // needs to go.
 
-const LIGHT_SURFACE = [255, 255, 255];
+// --bg, not pure white: pills and badges sit on the light wash, which is a
+// little darker than #fff, so checking against it covers both.
+const LIGHT_SURFACE = [233, 254, 254];
 const DARK_SURFACE = [15, 31, 43];
 const DARK_TEXT = [11, 28, 34];
 const WHITE = [255, 255, 255];
 
 const cache = new Map();
+
+// Accents can be theme tokens as well as data hexes (`var(--green)` for the
+// Homeschool day columns). Resolve those against the live root so the same
+// contrast maths applies instead of passing them through untouched.
+function resolveToken(value) {
+  const match = /^var\((--[\w-]+)\)$/.exec(value.trim());
+  if (!match) return value;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(match[1]).trim();
+  return /^#[0-9a-f]{3,8}$/i.test(raw) ? raw : value;
+}
 
 function parseHex(hex) {
   if (typeof hex !== 'string' || hex[0] !== '#') return null;
@@ -45,7 +57,7 @@ export function accentText(hex, isDark, min = 4.5, tint = 0) {
   const key = `${hex}|${isDark ? 'd' : 'l'}|${min}|${tint}`;
   if (cache.has(key)) return cache.get(key);
 
-  const rgb = parseHex(hex);
+  const rgb = parseHex(resolveToken(hex));
   if (!rgb) return hex;
 
   const surface = isDark ? DARK_SURFACE : LIGHT_SURFACE;
@@ -72,7 +84,7 @@ export function accentText(hex, isDark, min = 4.5, tint = 0) {
 
 // The colour to use for text drawn on a solid accent fill (badges, pills).
 export function onAccent(hex) {
-  const rgb = parseHex(hex);
+  const rgb = parseHex(resolveToken(hex));
   if (!rgb) return '#ffffff';
   if (contrastRatio(WHITE, rgb) >= 4.5) return '#ffffff';
   if (contrastRatio(DARK_TEXT, rgb) >= 4.5) return toHex(DARK_TEXT);

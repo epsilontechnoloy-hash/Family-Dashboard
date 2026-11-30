@@ -78,6 +78,9 @@
   --sidebar-inactive: #6b96a3;
   --sidebar-active-label: #4BECEE;
   --event-time-text: rgba(255,255,255,0.85);
+  /* The light *-text values are dark greens/ambers by design; on the night
+     background they need light counterparts to stay above AA. */
+  --green-text: #86efac; --amber-text: #fcd34d; --red-text: #fca5a5;
   --text-1: #e8f4f4;
   --text-2: #8fc4c6;
   /* 6.2:1 on the night background (was 3.2:1). */

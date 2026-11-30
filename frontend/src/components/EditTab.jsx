@@ -2634,9 +2634,9 @@ function GoogleOAuthConfigCard({ isMobile, onSaved }) {
       </div>
       <div style={{ ...s.emptySmall, marginTop: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) }}>
         {config.hasClientSecret
-          ? <><Icon name="check" size={14} style={{ color: 'var(--green)' }} /> Client Secret configured</>
+          ? <><Icon name="check" size={14} style={{ color: 'var(--green-text)' }} /> Client Secret configured</>
           : 'No Client Secret saved yet'}
-        {saved && <span style={{ color: 'var(--green)' }}>· Saved</span>}
+        {saved && <span style={{ color: 'var(--green-text)' }}>· Saved</span>}
       </div>
     </div>
   );
@@ -2743,7 +2743,7 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
 
       <div style={s.card}>
         <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="link" size={18} /> Connected Google Accounts</div>
-        {toast && <div style={{ ...s.noticeText, display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="check" size={15} style={{ color: 'var(--green)' }} /> {toast}</div>}
+        {toast && <div style={{ ...s.noticeText, display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="check" size={15} style={{ color: 'var(--green-text)' }} /> {toast}</div>}
         {authError && <div style={{ ...s.noticeText, color: '#dc2626', display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="alert-triangle" size={15} /> {authError}</div>}
 
         <div style={s.list}>
@@ -2904,7 +2904,7 @@ function AccountCalendarsPicker({ accountId, isMobile }) {
       {calendars.length === 0 && <div style={s.emptySmall}>No calendars found for this account</div>}
       <div style={{ ...s.addRow, marginTop: rem(10) }}>
         <button style={s.addBtn} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-        {saved && <span style={{ color: 'var(--green)', fontSize: rem(13), fontWeight: 600 }}>Saved</span>}
+        {saved && <span style={{ color: 'var(--green-text)', fontSize: rem(13), fontWeight: 600 }}>Saved</span>}
       </div>
     </div>
   );
@@ -2955,9 +2955,9 @@ function SpoonacularSettingsCard({ isMobile }) {
       </div>
       <div style={{ ...s.emptySmall, marginTop: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) }}>
         {settings.hasKey
-          ? <><Icon name="check" size={14} style={{ color: 'var(--green)' }} /> Key configured</>
+          ? <><Icon name="check" size={14} style={{ color: 'var(--green-text)' }} /> Key configured</>
           : 'No key saved yet'}
-        {saved && <span style={{ color: 'var(--green)' }}>· Saved</span>}
+        {saved && <span style={{ color: 'var(--green-text)' }}>· Saved</span>}
       </div>
     </div>
   );
@@ -3021,9 +3021,9 @@ function MealieSettingsCard({ isMobile }) {
       </div>
       <div style={{ ...s.emptySmall, marginTop: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) }}>
         {settings.hasToken
-          ? <><Icon name="check" size={14} style={{ color: 'var(--green)' }} /> Token configured</>
+          ? <><Icon name="check" size={14} style={{ color: 'var(--green-text)' }} /> Token configured</>
           : 'No token saved yet'}
-        {saved && <span style={{ color: 'var(--green)' }}>· Saved</span>}
+        {saved && <span style={{ color: 'var(--green-text)' }}>· Saved</span>}
       </div>
     </div>
   );
@@ -3546,7 +3546,7 @@ const s = {
   dayPillActive: { color: 'var(--on-blue)', background: 'var(--blue-fill)', border: '0.5px solid var(--blue)' },
   // Marks whether a day has meals planned, independent of selected/today
   // styling (which both use blue) so it reads clearly in every state.
-  dayPillCheckIcon: { color: 'var(--green)', flexShrink: 0 },
+  dayPillCheckIcon: { color: 'var(--green-text)', flexShrink: 0 },
   // The selected pill has a solid blue background — green loses contrast
   // there, so switch to white (matching the pill's own selected text color).
   dayPillCheckIconActive: { color: 'white' },
@@ -3712,7 +3712,7 @@ const s = {
   },
   previewDays: { fontSize: rem(38), fontWeight: 800, lineHeight: 1.1, marginTop: rem(1) },
   previewDaysLabel: { fontSize: rem(13), color: 'var(--text-2)', fontWeight: 500 },
-  previewToday: { fontSize: rem(17), fontWeight: 700, color: '#d97706', marginTop: rem(6) },
+  previewToday: { fontSize: rem(17), fontWeight: 700, color: 'var(--amber-text)', marginTop: rem(6) },
   previewDone: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-2)', marginTop: rem(6) },
   previewMuted: { fontSize: rem(15), color: 'var(--text-2)', marginTop: rem(6) },
 };
