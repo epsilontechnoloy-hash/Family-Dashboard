@@ -123,7 +123,7 @@ const s = {
     width: '100%', marginTop: 1,
   },
   days: { fontSize: 22, fontWeight: 800, lineHeight: 1.1, marginTop: 1 },
-  label: { fontSize: 10, color: 'var(--text-3)', fontWeight: 500 },
+  label: { fontSize: 10, color: 'var(--text-2)', fontWeight: 500 },
   today: { fontSize: 14, fontWeight: 700, color: '#d97706', marginTop: 3, display: 'flex', alignItems: 'center', gap: 5 },
-  done: { fontSize: 13, fontWeight: 600, color: 'var(--text-3)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 5 },
+  done: { fontSize: 13, fontWeight: 600, color: 'var(--text-2)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 5 },
 };
