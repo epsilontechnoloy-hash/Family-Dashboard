@@ -4,14 +4,16 @@
 // helpers nudge a colour toward the theme's text direction only as far as it
 // needs to go.
 
-// --bg, not pure white: pills and badges sit on the light wash, which is a
-// little darker than #fff, so checking against it covers both.
-const LIGHT_SURFACE = [233, 254, 254];
-// --surface2, not --surface: the darkest card these accents sit on is the
-// nested card, so checking against it covers both.
-const DARK_SURFACE = [20, 40, 53];
 const DARK_TEXT = [11, 28, 34];
 const WHITE = [255, 255, 255];
+
+// The surface an accent is checked against comes from the tokens, not a copy of
+// them: --bg in light (pills and badges sit on that wash, not pure white) and
+// --surface2 in dark (the darkest nested card an accent can land on). A theme
+// tweak in index.css therefore moves this check with it.
+function defaultSurface(isDark) {
+  return tokenRgb(isDark ? '--surface2' : '--bg');
+}
 
 const cache = new Map();
 
@@ -81,7 +83,10 @@ export function contrastRatio(a, b) {
 // `surface` overrides the assumed background for callers whose accents sit on
 // something darker than the page/card (calendar cells under an event wash).
 export function accentText(hex, isDark, min = 4.5, tint = 0, surface) {
-  const base = surface || (isDark ? DARK_SURFACE : LIGHT_SURFACE);
+  const base = surface || defaultSurface(isDark);
+  // No tokens to read (non-browser context): leave the colour as the data gave
+  // it rather than adjusting against a guessed surface.
+  if (!base) return hex;
   const key = `${hex}|${isDark ? 'd' : 'l'}|${min}|${tint}|${base.join(',')}`;
   if (cache.has(key)) return cache.get(key);
 
