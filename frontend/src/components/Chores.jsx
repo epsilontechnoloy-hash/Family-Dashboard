@@ -1,5 +1,5 @@
 import { rem } from '../ui/scale';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
@@ -175,6 +175,24 @@ export default function Chores({ compact = false }) {
     triggerCelebration(reward.id);
   }
 
+  // The board pans sideways once there are more columns than fit. A 4px
+  // scrollbar is the only other cue and it all but disappears against the
+  // dark theme, so a fade on the right edge marks the columns still out of
+  // view — and clears itself once the board is scrolled to the end.
+  const boardRef = useRef(null);
+  const [moreRight, setMoreRight] = useState(false);
+  const boardColumns = data ? data.people.filter(p => !p.hidden).length + 1 : 0;
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el) return;
+    const update = () => setMoreRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => { el.removeEventListener('scroll', update); ro.disconnect(); };
+  }, [boardColumns, isMobile]);
+
   if (!data) return <div style={s.empty}>Loading chores…</div>;
 
   const upForGrabs = data.upForGrabs || [];
@@ -314,190 +332,193 @@ export default function Chores({ compact = false }) {
   const columnCount = visiblePeople.length + 1;
 
   return (
-    <div style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` }) }}>
-      {visiblePeople.map(person => {
-        const occurrences = person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })));
-        const done = occurrences.filter(({ chore, period }) => periodDone(chore, period)).length;
-        const total = occurrences.length;
-        const pct = total ? (done / total) * 100 : 0;
-        const color = personColors[person.id] || person.color;
-        const isStarPerson = person.type === 'child' || person.id.startsWith('kid');
-        const totalStars = person.totalStars || 0;
+    <div style={s.board}>
+      <div ref={boardRef} style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` }) }}>
+        {visiblePeople.map(person => {
+          const occurrences = person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })));
+          const done = occurrences.filter(({ chore, period }) => periodDone(chore, period)).length;
+          const total = occurrences.length;
+          const pct = total ? (done / total) * 100 : 0;
+          const color = personColors[person.id] || person.color;
+          const isStarPerson = person.type === 'child' || person.id.startsWith('kid');
+          const totalStars = person.totalStars || 0;
 
-        return (
-          <div key={person.id} style={{ ...s.column, ...(isMobile ? s.columnMobile : {}) }}>
-            <div style={{ ...s.columnHeader, background: color + '14' }}>
-              <div style={s.headerTop}>
-                <Avatar person={{ name: person.name, color, photoUrl: person.photoUrl }} size={39} />
-                <div style={s.personInfo}>
-                  <div style={s.personName}>{person.name}</div>
-                  <div style={s.doneCountText}>
-                    {done}/{total} done{isStarPerson ? ` · ⭐ ${totalStars}` : ''}
+          return (
+            <div key={person.id} style={{ ...s.column, ...(isMobile ? s.columnMobile : {}) }}>
+              <div style={{ ...s.columnHeader, background: color + '14' }}>
+                <div style={s.headerTop}>
+                  <Avatar person={{ name: person.name, color, photoUrl: person.photoUrl }} size={39} />
+                  <div style={s.personInfo}>
+                    <div style={s.personName}>{person.name}</div>
+                    <div style={s.doneCountText}>
+                      {done}/{total} done{isStarPerson ? ` · ⭐ ${totalStars}` : ''}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div style={s.progressBar}>
-                <div
-                  style={{
-                    ...s.progressFill,
-                    width: `${pct}%`,
-                    background: color,
-                  }}
-                />
-              </div>
-            </div>
-
-            <div style={s.columnBody}>
-              <div style={s.choreSections}>
-                {CHORE_PERIODS.map(period => {
-                  const sectionChores = person.chores.filter(chore => chorePeriods(chore).includes(period.id));
-                  const sectionDone = sectionChores.filter(chore => periodDone(chore, period.id)).length;
-                  return (
-                    <section key={period.id} style={s.periodSection}>
-                      <div style={s.periodHeader}><span>{period.emoji} {period.label}</span><span style={s.periodCount}>{sectionDone}/{sectionChores.length}</span></div>
-                      <div style={s.choreList}>
-                        {sectionChores.map(chore => {
-                          const done = periodDone(chore, period.id);
-                          const occurrence = { ...chore, done };
-                          return <ChoreCard key={`${chore.id}-${period.id}`} chore={occurrence} color={color} isMobile={isMobile} onToggle={() => toggle(person, chore, period.id)} floatingStars={floatingStars.filter(f => f.choreId === `${chore.id}-${period.id}`)} />;
-                        })}
-                        {sectionChores.length === 0 && <div style={s.emptySmall}>No {period.label.toLowerCase()} chores</div>}
-                      </div>
-                    </section>
-                  );
-                })}
+                <div style={s.progressBar}>
+                  <div
+                    style={{
+                      ...s.progressFill,
+                      width: `${pct}%`,
+                      background: color,
+                    }}
+                  />
+                </div>
               </div>
 
-              {isStarPerson && (
-                <div style={s.rewardsBlock}>
-                  <div style={s.rewardsTitle}>🎁 Rewards</div>
-                  <div style={s.rewardsGrid}>
-                    {[...(person.rewards || [])].sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true })).map(reward => {
-                      const canAfford = totalStars >= reward.starsRequired;
-                      const needed = Math.max(0, reward.starsRequired - totalStars);
-                      const rewardPct = reward.starsRequired ? Math.min(100, (totalStars / reward.starsRequired) * 100) : 0;
-                      return (
-                        <div
-                          key={reward.id}
-                          style={{
-                            ...s.rewardCard,
-                            ...(canAfford ? { ...s.rewardCardGlow, borderColor: color } : {}),
-                          }}
-                        >
-                          {celebrations[reward.id] && celebrations[reward.id].map(p => (
-                            <span
-                              key={p.key}
-                              className="confetti-particle"
-                              style={{ '--tx': `${p.tx}px`, '--ty': `${p.ty}px`, '--rot': `${p.rot}deg` }}
-                            >
-                              {p.emoji}
-                            </span>
-                          ))}
-                          <div style={s.rewardRowHead}>
-                            <div style={s.rewardEmoji}>{reward.emoji}</div>
-                            <div style={s.rewardName}>{reward.name}</div>
-                            <div style={s.rewardCost}>
-                              {Math.min(totalStars, reward.starsRequired)}/{reward.starsRequired} ⭐
-                            </div>
-                          </div>
-                          <div style={s.rewardProgressBar}>
-                            <div
-                              style={{
-                                ...s.rewardProgressFill,
-                                width: `${rewardPct}%`,
-                                background: color,
-                              }}
-                            />
-                          </div>
-                          {canAfford ? (
-                            <button style={{ ...s.redeemBtn, background: color }} onClick={() => redeem(person, reward)}>
-                              Redeem ⭐
-                            </button>
-                          ) : (
-                            <div style={s.rewardNeeded}>Need {needed} more ⭐</div>
-                          )}
+              <div style={s.columnBody}>
+                <div style={s.choreSections}>
+                  {CHORE_PERIODS.map(period => {
+                    const sectionChores = person.chores.filter(chore => chorePeriods(chore).includes(period.id));
+                    const sectionDone = sectionChores.filter(chore => periodDone(chore, period.id)).length;
+                    return (
+                      <section key={period.id} style={s.periodSection}>
+                        <div style={s.periodHeader}><span>{period.emoji} {period.label}</span><span style={s.periodCount}>{sectionDone}/{sectionChores.length}</span></div>
+                        <div style={s.choreList}>
+                          {sectionChores.map(chore => {
+                            const done = periodDone(chore, period.id);
+                            const occurrence = { ...chore, done };
+                            return <ChoreCard key={`${chore.id}-${period.id}`} chore={occurrence} color={color} isMobile={isMobile} onToggle={() => toggle(person, chore, period.id)} floatingStars={floatingStars.filter(f => f.choreId === `${chore.id}-${period.id}`)} />;
+                          })}
+                          {sectionChores.length === 0 && <div style={s.emptySmall}>No {period.label.toLowerCase()} chores</div>}
                         </div>
-                      );
-                    })}
-                    {(person.rewards || []).length === 0 && <div style={s.emptySmall}>No rewards yet</div>}
-                  </div>
+                      </section>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          </div>
-        );
-      })}
 
-      <div style={{ ...s.column, ...(isMobile ? s.columnMobile : {}) }}>
-        <div style={{ ...s.columnHeader, background: GRABS_COLOR }}>
-          <div style={s.headerTop}>
-            <div style={s.grabsTitle}>🎯 Up for Grabs</div>
-          </div>
-          <div style={s.grabsCountText}>{unclaimed.length} unclaimed</div>
-        </div>
-
-        <div style={s.columnBody}>
-          <div style={s.choreList}>
-            {unclaimed.map(chore => (
-              <div
-                key={chore.id}
-                style={s.grabsCard}
-                onClick={() => setClaimingId(chore.id)}
-              >
-                <div style={s.grabsCardHead}>
-                  <div style={s.grabsEmoji}>{chore.emoji}</div>
-                  <div style={s.grabsInfo}>
-                    <div style={s.grabsName}>{chore.name}</div>
-                    <div style={s.grabsStars}>{'⭐'.repeat(chore.stars || 1)}</div>
-                  </div>
-                  {claimingId !== chore.id && (
-                    <button style={s.claimBtn} onClick={() => setClaimingId(chore.id)}>Claim</button>
-                  )}
-                </div>
-                {claimingId === chore.id && (
-                  <div style={s.pickerRow} onClick={e => e.stopPropagation()}>
-                    {visiblePeople.map(person => (
-                      <button
-                        key={person.id}
-                        style={s.pickerAvatarBtn}
-                        onClick={() => claimChore(chore, person)}
-                        title={`Claim as ${person.name}`}
-                      >
-                        <Avatar person={person} size={30} />
-                      </button>
-                    ))}
-                    <button style={s.pickerCancel} onClick={() => setClaimingId(null)}>✕</button>
+                {isStarPerson && (
+                  <div style={s.rewardsBlock}>
+                    <div style={s.rewardsTitle}>🎁 Rewards</div>
+                    <div style={s.rewardsGrid}>
+                      {[...(person.rewards || [])].sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true })).map(reward => {
+                        const canAfford = totalStars >= reward.starsRequired;
+                        const needed = Math.max(0, reward.starsRequired - totalStars);
+                        const rewardPct = reward.starsRequired ? Math.min(100, (totalStars / reward.starsRequired) * 100) : 0;
+                        return (
+                          <div
+                            key={reward.id}
+                            style={{
+                              ...s.rewardCard,
+                              ...(canAfford ? { ...s.rewardCardGlow, borderColor: color } : {}),
+                            }}
+                          >
+                            {celebrations[reward.id] && celebrations[reward.id].map(p => (
+                              <span
+                                key={p.key}
+                                className="confetti-particle"
+                                style={{ '--tx': `${p.tx}px`, '--ty': `${p.ty}px`, '--rot': `${p.rot}deg` }}
+                              >
+                                {p.emoji}
+                              </span>
+                            ))}
+                            <div style={s.rewardRowHead}>
+                              <div style={s.rewardEmoji}>{reward.emoji}</div>
+                              <div style={s.rewardName}>{reward.name}</div>
+                              <div style={s.rewardCost}>
+                                {Math.min(totalStars, reward.starsRequired)}/{reward.starsRequired} ⭐
+                              </div>
+                            </div>
+                            <div style={s.rewardProgressBar}>
+                              <div
+                                style={{
+                                  ...s.rewardProgressFill,
+                                  width: `${rewardPct}%`,
+                                  background: color,
+                                }}
+                              />
+                            </div>
+                            {canAfford ? (
+                              <button style={{ ...s.redeemBtn, background: color }} onClick={() => redeem(person, reward)}>
+                                Redeem ⭐
+                              </button>
+                            ) : (
+                              <div style={s.rewardNeeded}>Need {needed} more ⭐</div>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {(person.rewards || []).length === 0 && <div style={s.emptySmall}>No rewards yet</div>}
+                    </div>
                   </div>
                 )}
               </div>
-            ))}
-            {unclaimed.length === 0 && <div style={s.emptySmall}>Nothing up for grabs right now</div>}
+            </div>
+          );
+        })}
 
-            {claimed.map(chore => {
-              const doneByPerson = personById[chore.doneBy];
-              return (
+        <div style={{ ...s.column, ...(isMobile ? s.columnMobile : {}) }}>
+          <div style={{ ...s.columnHeader, background: GRABS_COLOR }}>
+            <div style={s.headerTop}>
+              <div style={s.grabsTitle}>🎯 Up for Grabs</div>
+            </div>
+            <div style={s.grabsCountText}>{unclaimed.length} unclaimed</div>
+          </div>
+
+          <div style={s.columnBody}>
+            <div style={s.choreList}>
+              {unclaimed.map(chore => (
                 <div
                   key={chore.id}
-                  style={{ ...s.grabsCard, ...s.grabsCardDone }}
-                  onClick={() => unclaimChore(chore)}
-                  title="Click to unclaim and remove the stars"
+                  style={s.grabsCard}
+                  onClick={() => setClaimingId(chore.id)}
                 >
                   <div style={s.grabsCardHead}>
-                    <div style={{ ...s.grabsEmoji, opacity: 0.5 }}>{chore.emoji}</div>
+                    <div style={s.grabsEmoji}>{chore.emoji}</div>
                     <div style={s.grabsInfo}>
-                      <div style={{ ...s.grabsName, ...s.doneText }}>{chore.name}</div>
+                      <div style={s.grabsName}>{chore.name}</div>
                       <div style={s.grabsStars}>{'⭐'.repeat(chore.stars || 1)}</div>
                     </div>
+                    {claimingId !== chore.id && (
+                      <button style={s.claimBtn} onClick={() => setClaimingId(chore.id)}>Claim</button>
+                    )}
                   </div>
-                  <div style={s.grabsDoneBy}>
-                    ✓ Done by {doneByPerson ? doneByPerson.name : 'someone'} · {timeAgo(chore.doneAt)}
-                  </div>
+                  {claimingId === chore.id && (
+                    <div style={s.pickerRow} onClick={e => e.stopPropagation()}>
+                      {visiblePeople.map(person => (
+                        <button
+                          key={person.id}
+                          style={s.pickerAvatarBtn}
+                          onClick={() => claimChore(chore, person)}
+                          title={`Claim as ${person.name}`}
+                        >
+                          <Avatar person={person} size={30} />
+                        </button>
+                      ))}
+                      <button style={s.pickerCancel} onClick={() => setClaimingId(null)}>✕</button>
+                    </div>
+                  )}
                 </div>
-              );
-            })}
+              ))}
+              {unclaimed.length === 0 && <div style={s.emptySmall}>Nothing up for grabs right now</div>}
+
+              {claimed.map(chore => {
+                const doneByPerson = personById[chore.doneBy];
+                return (
+                  <div
+                    key={chore.id}
+                    style={{ ...s.grabsCard, ...s.grabsCardDone }}
+                    onClick={() => unclaimChore(chore)}
+                    title="Click to unclaim and remove the stars"
+                  >
+                    <div style={s.grabsCardHead}>
+                      <div style={{ ...s.grabsEmoji, opacity: 0.5 }}>{chore.emoji}</div>
+                      <div style={s.grabsInfo}>
+                        <div style={{ ...s.grabsName, ...s.doneText }}>{chore.name}</div>
+                        <div style={s.grabsStars}>{'⭐'.repeat(chore.stars || 1)}</div>
+                      </div>
+                    </div>
+                    <div style={s.grabsDoneBy}>
+                      ✓ Done by {doneByPerson ? doneByPerson.name : 'someone'} · {timeAgo(chore.doneAt)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
+      {moreRight && <div style={s.edgeFade} aria-hidden="true" />}
     </div>
   );
 }
@@ -510,6 +531,16 @@ const s = {
     // so each column keeps a readable minimum and the board pans sideways
     // instead (native touch panning — no drag handlers live on this page).
     overflowX: 'auto',
+  },
+  // Wrapper for the scrolling board, so the edge fade sits on top of the
+  // columns pinned to the pane's right edge instead of scrolling with them.
+  board: { position: 'relative', height: '100%', minHeight: 0 },
+  // --surface is the pane behind the board in both themes, so the fade blends
+  // into the background instead of tinting the last visible card.
+  edgeFade: {
+    position: 'absolute', top: 0, right: 0, bottom: 0, width: rem(44),
+    background: 'linear-gradient(to right, transparent, var(--surface))',
+    pointerEvents: 'none',
   },
   wrapMobile: {
     gridTemplateColumns: '1fr', height: 'auto', overflowY: 'auto', gap: rem(10),
