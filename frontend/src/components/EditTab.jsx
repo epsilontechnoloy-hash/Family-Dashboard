@@ -3257,9 +3257,11 @@ const s = {
   // Inset shadow along the bottom (inside edge) by default — reads as this
   // tab receding under the raised active tab/panel in front of it, like a
   // stack of physical index cards.
+  // --text-2, not text-3: text-3 is a pale aqua in the light theme, which left
+  // the inactive tab names almost unreadable on the --bg strip.
   subNavTab: {
     padding: rem('9px 18px'), fontSize: rem(15), fontWeight: 500,
-    color: 'var(--text-3)', background: 'var(--bg)',
+    color: 'var(--text-2)', background: 'var(--bg)',
     borderTop: '0.5px solid var(--border)', borderLeft: '0.5px solid var(--border)', borderRight: '0.5px solid var(--border)',
     borderBottom: '0.5px solid var(--border)',
     borderRadius: '10px 10px 0 0', cursor: 'pointer',
@@ -3702,7 +3704,7 @@ const s = {
   countdownEditButtons: { display: 'flex', gap: rem(6) },
   countdownPreviewWrap: { marginTop: rem(14) },
   previewLabelText: {
-    fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-2)', textTransform: 'uppercase',
     letterSpacing: '0.04em', marginBottom: rem(8), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   previewCard: {
@@ -3717,8 +3719,8 @@ const s = {
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%',
   },
   previewDays: { fontSize: rem(38), fontWeight: 800, lineHeight: 1.1, marginTop: rem(1) },
-  previewDaysLabel: { fontSize: rem(13), color: 'var(--text-3)', fontWeight: 500 },
+  previewDaysLabel: { fontSize: rem(13), color: 'var(--text-2)', fontWeight: 500 },
   previewToday: { fontSize: rem(17), fontWeight: 700, color: '#d97706', marginTop: rem(6) },
-  previewDone: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-3)', marginTop: rem(6) },
-  previewMuted: { fontSize: rem(15), color: 'var(--text-3)', marginTop: rem(6) },
+  previewDone: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-2)', marginTop: rem(6) },
+  previewMuted: { fontSize: rem(15), color: 'var(--text-2)', marginTop: rem(6) },
 };
