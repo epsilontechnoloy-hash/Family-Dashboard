@@ -2300,7 +2300,7 @@ function CountdownsEditor({ isMobile }) {
                   onChange={e => setEditDraft(prev => ({ ...prev, date: e.target.value }))}
                 />
                 <input
-                  style={{ ...s.colorInput, ...(isMobile ? s.fullWidthInput : {}) }}
+                  style={s.colorInput}
                   type="color"
                   value={editDraft.color}
                   onChange={e => setEditDraft(prev => ({ ...prev, color: e.target.value }))}
@@ -2353,7 +2353,7 @@ function CountdownsEditor({ isMobile }) {
             onChange={e => setDraft(prev => ({ ...prev, date: e.target.value }))}
           />
           <input
-            style={{ ...s.colorInput, ...(isMobile ? s.fullWidthInput : {}) }}
+            style={s.colorInput}
             type="color"
             value={draft.color}
             onChange={e => setDraft(prev => ({ ...prev, color: e.target.value }))}
@@ -3693,8 +3693,11 @@ const s = {
   countdownEditBlock: {
     padding: rem('10px 12px'), borderRadius: 10, background: 'var(--bg)', border: '0.5px solid var(--border)',
   },
+  // Wraps below the preview card on a narrow countdown card: side by side, the
+  // Save/Cancel row ran past the card edge and was clipped.
   countdownEditFooter: {
-    display: 'flex', alignItems: 'center', gap: rem(14), marginTop: rem(12),
+    display: 'flex', alignItems: 'center', gap: rem(14), rowGap: rem(10),
+    marginTop: rem(12), flexWrap: 'wrap',
   },
   countdownEditButtons: { display: 'flex', gap: rem(6) },
   countdownPreviewWrap: { marginTop: rem(14) },
