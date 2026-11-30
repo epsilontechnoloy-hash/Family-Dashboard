@@ -197,6 +197,19 @@ export default function Chores({ compact = false }) {
     return () => { el.removeEventListener('scroll', update); ro.disconnect(); };
   }, [boardColumns, isMobile]);
 
+  // Chrome focuses each column's scrollable body, but only pans the board when
+  // the target is completely out of view — so a column straddling the edge
+  // stayed half-hidden under the fade. Bring the whole column in on focus;
+  // the board's scroll-padding keeps it clear of the fade on either side.
+  function revealFocusedColumn(e) {
+    // Keyboard focus only — a click on a control near the edge shouldn't nudge
+    // the board out from under the pointer.
+    if (!e.target.matches(':focus-visible')) return;
+    const el = boardRef.current;
+    const column = el && [...el.children].find(c => c.contains(e.target));
+    if (column) column.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
   if (!data) return <div style={s.empty}>Loading chores…</div>;
 
   const upForGrabs = data.upForGrabs || [];
@@ -337,7 +350,7 @@ export default function Chores({ compact = false }) {
 
   return (
     <div style={s.board}>
-      <div ref={boardRef} style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` }) }}>
+      <div ref={boardRef} onFocus={revealFocusedColumn} style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` }) }}>
         {visiblePeople.map(person => {
           const occurrences = person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })));
           const done = occurrences.filter(({ chore, period }) => periodDone(chore, period)).length;
@@ -536,6 +549,9 @@ const s = {
     // so each column keeps a readable minimum and the board pans sideways
     // instead (native touch panning — no drag handlers live on this page).
     overflowX: 'auto',
+    // Matches the edge fade's width, so a column scrolled into view by a
+    // focus change stops clear of the fade instead of underneath it.
+    scrollPaddingInline: rem(44),
   },
   // Wrapper for the scrolling board, so the edge fade sits on top of the
   // columns pinned to the pane's right edge instead of scrolling with them.
