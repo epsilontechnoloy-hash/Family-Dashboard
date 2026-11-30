@@ -192,19 +192,20 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, c
                       style={{ ...s.exerciseCard, ...(entry.done ? s.exerciseCardDone : {}) }}
                       onClick={() => onToggle(dateKey, entry.id)}
                     >
-                      <span style={s.exerciseIcon}>{equipmentIcon(equipmentById[entry.exerciseId])}</span>
+                      <span style={s.exerciseIcon}><Icon name={equipmentIcon(equipmentById[entry.exerciseId])} size={14} /></span>
                       <div style={s.exerciseInfo}>
                         <div style={{ ...s.exerciseName, ...(entry.done ? s.doneText : {}) }}>{entry.exerciseName}</div>
                         <div style={s.exerciseDetail}>{formatEntryDetail(entry)}</div>
                       </div>
-                      <button
+                      <RemoveButton
+                        onConfirm={() => onDelete(dateKey, entry.id)}
+                        title={`Remove ${entry.exerciseName} from ${DOW_SHORT[i]}`}
+                        icon="x"
+                        size={15}
                         style={s.exerciseDeleteBtn}
-                        onClick={e => { e.stopPropagation(); onDelete(dateKey, entry.id); }}
-                        title="Remove exercise"
-                        aria-label="Remove exercise"
-                      >
-                        <Icon name="x" size={15} />
-                      </button>
+                        stopPropagation
+                        confirmIcon="check"
+                      />
                       <div style={{ ...s.check, ...(entry.done ? s.checkDone : {}) }}>
                         {entry.done && <Icon name="check" size={14} style={{ color: 'white' }} />}
                       </div>
