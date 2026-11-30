@@ -4,8 +4,11 @@
   --bg: #E9FEFE;
   --surface: #ffffff;
   --surface2: #f4fdfd;
-  --sidebar-top: #3C7EC3;
-  --sidebar-bottom: #3CC1C3;
+  /* Deep enough at both ends for the rail's white labels and icons to clear
+     AA: the old bright blue→teal (4.23:1 → 1.97:1) was unreadable at the
+     bottom. Labels sit at 5.0:1 on top and 6.1:1 at the bottom. */
+  --sidebar-top: #316FAC;
+  --sidebar-bottom: #17696B;
   --sidebar-active-bg: #ffffff;
   --sidebar-active-text: #2F9B9D;
   --sidebar-inactive: #E9FEFE;
@@ -85,7 +88,8 @@
   --sidebar-bottom: #1d5f61;
   --sidebar-active-bg: #0f1f2b;
   --sidebar-active-text: #4BECEE;
-  --sidebar-inactive: #6b96a3;
+  /* 4.8:1 on the rail's lightest end (was 2.9:1 as #6b96a3). */
+  --sidebar-inactive: #B7D6D9;
   --sidebar-active-label: #4BECEE;
   --event-time-text: rgba(255,255,255,0.85);
   /* The light *-text values are dark greens/ambers by design; on the night
@@ -181,6 +185,12 @@ input, textarea, select { font-family: inherit; }
 :focus-visible {
   outline: 2px solid var(--on-accent);
   outline-offset: 2px;
+}
+
+/* The rail is dark in both themes, so the near-black light-theme focus ink
+   only reaches 2.7:1 on its teal end. White clears 5:1 on the whole gradient. */
+nav[aria-label="Primary"] :focus-visible {
+  outline-color: #ffffff;
 }
 
 /* Honor reduced-motion: strip transitions/animations for users who ask. */
