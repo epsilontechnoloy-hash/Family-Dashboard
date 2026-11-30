@@ -97,9 +97,11 @@ const s = {
     cursor: 'pointer', fontFamily: 'inherit',
   },
   submitDisabled: { opacity: 0.5, cursor: 'default' },
+  // Same inset fill as the fields above it: a transparent Cancel with a hairline
+  // border disappeared into the card and read as plain text, not a button.
   cancel: {
-    width: '100%', padding: rem('10px'), borderRadius: 8, border: '0.5px solid var(--border)',
-    background: 'transparent', color: 'var(--text-2)', fontSize: rem(14), fontWeight: 600,
+    width: '100%', padding: rem('10px'), borderRadius: 8, border: '1px solid var(--border-md)',
+    background: 'var(--bg)', color: 'var(--text-2)', fontSize: rem(14), fontWeight: 600,
     cursor: 'pointer', fontFamily: 'inherit',
   },
 };

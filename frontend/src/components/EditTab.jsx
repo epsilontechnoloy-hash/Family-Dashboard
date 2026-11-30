@@ -2132,16 +2132,22 @@ function PeopleEditor({ isMobile }) {
               />
             </div>
             {person.id !== 'family' && (
-              <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
-                <label style={{ ...s.rowName, minWidth: 70 }}>Member type</label>
+              // Label above the select: side by side, the longest option
+              // ("Adult — excluded from Homeschool") pushed the select past the
+              // card edge in the two-column layout instead of fitting inside it.
+              <div style={s.memberTypeField}>
+                <label style={s.settingLabel}>Member type</label>
                 <select
-                  style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }}
+                  style={{ ...s.select, width: '100%', minWidth: 0 }}
                   value={draft.type || 'adult'}
                   onChange={e => setDraft(person.id, { type: e.target.value })}
                 >
-                  <option value="child">Child — included in Homeschool</option>
-                  <option value="adult">Adult — excluded from Homeschool</option>
+                  <option value="child">Child</option>
+                  <option value="adult">Adult</option>
                 </select>
+                <span style={s.memberTypeHint}>
+                  {(draft.type || 'adult') === 'child' ? 'Included in Homeschool' : 'Excluded from Homeschool'}
+                </span>
               </div>
             )}
             <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
@@ -3216,7 +3222,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
           />
         </div>
 
-        <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
+        <div style={{ ...s.addRow, ...s.addRowChore, ...(isMobile ? s.addRowMobile : {}) }}>
           <button
             style={{ ...s.previewBtn, display: 'inline-flex', alignItems: 'center', gap: rem(7) }}
             onClick={e => { e.stopPropagation(); if (onPreviewScreensaver) onPreviewScreensaver(); }}
@@ -3634,6 +3640,10 @@ const s = {
 
   settingRow: { marginBottom: rem(16) },
   settingLabel: { fontSize: rem(14), fontWeight: 600, color: 'var(--text-2)', marginBottom: rem(6) },
+  // Stacks the member-type label over its select so the widest option stays
+  // inside the card instead of widening the row past it.
+  memberTypeField: { display: 'flex', flexDirection: 'column', marginBottom: rem(4) },
+  memberTypeHint: { fontSize: rem(12), color: 'var(--text-3)', marginTop: rem(4) },
   slider: { width: '100%', accentColor: 'var(--blue)' },
   previewBtn: {
     padding: rem('7px 16px'), borderRadius: 8, border: '0.5px solid var(--border-md)',
