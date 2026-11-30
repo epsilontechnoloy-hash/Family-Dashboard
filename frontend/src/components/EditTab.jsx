@@ -898,13 +898,13 @@ function ChoresEditor({ isMobile }) {
           >
             {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
           </select>
-          <button style={s.addBtn} onClick={addGrabsChore}>Add</button>
+          <button style={{ ...s.addBtn, ...s.addBtnChore }} onClick={addGrabsChore}>Add</button>
         </div>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(10), flexWrap: 'wrap', marginBottom: rem(12) }}>
         <div style={s.emptySmall}>Chores ticked “Weekly random” are shuffled among the kids each Sunday.</div>
-        <button style={s.addBtn} onClick={randomizeNow} disabled={randomizing}>
+        <button style={{ ...s.addBtn, ...s.addBtnChore }} onClick={randomizeNow} disabled={randomizing}>
           {randomizing ? 'Shuffling…' : 'Shuffle now'}
         </button>
       </div>
@@ -1072,7 +1072,7 @@ function ChoresEditor({ isMobile }) {
                   <input style={s.checkbox} type="checkbox" checked={draft.periods.includes(period.id)} onChange={() => toggleDraftPeriod(person.id, period.id)} />{period.label}
                 </label>)}
               </div>
-              <button style={{ ...s.addBtn, background: person.color }} onClick={() => addChore(person.id)}>
+              <button style={{ ...s.addBtn, ...s.addBtnChore, background: person.color }} onClick={() => addChore(person.id)}>
                 Add
               </button>
             </div>
@@ -1096,7 +1096,7 @@ function ChoresEditor({ isMobile }) {
                     onChange={e => setRewardDraft(person.id, { stars: e.target.value })}
                   />
                   <button
-                    style={{ ...s.addBtn, background: person.color }}
+                    style={{ ...s.addBtn, ...s.addBtnChore, background: person.color }}
                     onClick={() => saveReward(person.id, rewardDraft)}
                   >
                     Save
@@ -1152,7 +1152,7 @@ function ChoresEditor({ isMobile }) {
                     onChange={e => setRewardItemDraft(person.id, { starsRequired: e.target.value })}
                   />
                   <button
-                    style={{ ...s.addBtn, background: person.color }}
+                    style={{ ...s.addBtn, ...s.addBtnChore, background: person.color }}
                     onClick={() => addRewardItem(person.id)}
                   >
                     Add
@@ -2120,7 +2120,7 @@ function PeopleEditor({ isMobile }) {
         const draft = drafts[person.id] || { name: person.name, color: person.color };
         return (
           <div key={person.id} style={s.card}>
-            <div style={{ ...s.personHead, ...(isMobile ? s.personHeadMobile : {}) }}>
+            <div style={s.personHead}>
               <Avatar person={{ ...person, color: draft.color }} size={48} />
               <input
                 style={s.nameInput}
@@ -3429,10 +3429,13 @@ const s = {
     fontSize: rem(15), background: 'var(--bg)',
   },
   addBtn: {
-    padding: rem('9px 16px'), borderRadius: 8, border: 'none',
+    padding: rem('7px 16px'), borderRadius: 8, border: 'none',
     background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 600,
     cursor: 'pointer', flexShrink: 0,
   },
+  // Chores tab only: the shuffle row and add rows are the tap targets that were
+  // fiddliest on a phone, so those buttons get a taller hit area.
+  addBtnChore: { padding: rem('9px 16px') },
 
   toggleCheckbox: { width: 20, height: 20, cursor: 'pointer', flexShrink: 0, marginLeft: 'auto' },
 
