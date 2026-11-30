@@ -5,6 +5,7 @@ import { useScreenSize } from '../hooks/useScreenSize';
 import { daysUntil } from './CountdownWidget';
 import { DOW_SHORT, DOW_LONG, toDateStr, parseDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges, formatLongDateOrdinal } from '../utils/weekDates';
 import Icon from './Icon';
+import ExerciseForm from './ExerciseForm';
 import Avatar from './Avatar';
 import AvatarCropModal from './AvatarCropModal';
 import { TABS as NAV_TABS, TOGGLEABLE_TAB_IDS } from './Sidebar';
@@ -48,7 +49,7 @@ export default function EditTab({ onPreviewScreensaver, onScreensaverSettingsSav
         {subTab === 'chores' && <ChoresEditor isMobile={isMobile} />}
         {subTab === 'routines' && <RoutinesEditor isMobile={isMobile} />}
         {subTab === 'meals' && <MealsEditor isMobile={isMobile} onGeneralSettingsSaved={onGeneralSettingsSaved} />}
-        {subTab === 'workouts' && <WorkoutsEditor isMobile={isMobile} />}
+        {subTab === 'workouts' && <WorkoutsEditor />}
         {subTab === 'people' && <PeopleEditor isMobile={isMobile} />}
         {subTab === 'countdowns' && <CountdownsEditor isMobile={isMobile} />}
         {subTab === 'reminders' && <RemindersEditor isMobile={isMobile} />}
@@ -1936,24 +1937,10 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
 
 // ── Workouts Editor ──────────────────────────────────────────────────────────
 
-const EXERCISE_TYPE_OPTIONS = ['strength', 'cardio'];
-
-function WorkoutsEditor({ isMobile }) {
+function WorkoutsEditor() {
   const [library, setLibrary] = useState(null);
-  const [draft, setDraft] = useState({ name: '', equipment: '', type: 'strength' });
 
-  useEffect(() => { refresh(); }, []);
-
-  function refresh() {
-    api.getExerciseLibrary().then(setLibrary).catch(console.error);
-  }
-
-  async function addExercise() {
-    if (!draft.name.trim() || !draft.equipment.trim()) return;
-    const res = await api.addExercise(draft.name.trim(), draft.equipment.trim(), draft.type);
-    setLibrary(prev => ({ exercises: [...prev.exercises, res.exercise] }));
-    setDraft(prev => ({ name: '', equipment: prev.equipment, type: prev.type }));
-  }
+  useEffect(() => { api.getExerciseLibrary().then(setLibrary).catch(console.error); }, []);
 
   async function deleteExercise(id) {
     await api.deleteExercise(id);
@@ -1990,31 +1977,8 @@ function WorkoutsEditor({ isMobile }) {
       ))}
       {library.exercises.length === 0 && <div style={s.emptySmall}>No exercises yet</div>}
 
-      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(14) }}>
-        <input
-          style={s.nameInput}
-          type="text"
-          placeholder="Exercise name"
-          value={draft.name}
-          onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
-          onKeyDown={e => { if (e.key === 'Enter') addExercise(); }}
-        />
-        <input
-          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
-          type="text"
-          placeholder="Equipment (e.g. Dumbbells)"
-          value={draft.equipment}
-          onChange={e => setDraft(prev => ({ ...prev, equipment: e.target.value }))}
-          onKeyDown={e => { if (e.key === 'Enter') addExercise(); }}
-        />
-        <select
-          style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }}
-          value={draft.type}
-          onChange={e => setDraft(prev => ({ ...prev, type: e.target.value }))}
-        >
-          {EXERCISE_TYPE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
-        </select>
-        <button style={s.addBtn} onClick={addExercise}>Add</button>
+      <div style={{ marginTop: rem(14) }}>
+        <ExerciseForm onAdded={exercise => setLibrary(prev => ({ exercises: [...prev.exercises, exercise] }))} />
       </div>
     </div>
   );

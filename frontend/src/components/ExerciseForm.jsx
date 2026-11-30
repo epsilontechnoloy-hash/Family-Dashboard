@@ -1,0 +1,87 @@
+import { useState } from 'react';
+import { rem } from '../ui/scale';
+import { api } from '../api';
+import Icon from './Icon';
+
+const TYPES = ['strength', 'cardio'];
+
+// Shared by the Manage → Workouts editor and the Workouts tab's picker, so the
+// two can't drift apart on fields or validation.
+export default function ExerciseForm({ onAdded }) {
+  const [draft, setDraft] = useState({ name: '', equipment: '', type: 'strength' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const canSubmit = Boolean(draft.name.trim() && draft.equipment.trim()) && !saving;
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!canSubmit) return;
+    setSaving(true);
+    setError('');
+    try {
+      const res = await api.addExercise(draft.name.trim(), draft.equipment.trim(), draft.type);
+      // Keep the equipment and type: adding a batch to one group is the common case.
+      setDraft(prev => ({ name: '', equipment: prev.equipment, type: prev.type }));
+      onAdded(res.exercise);
+    } catch (err) {
+      console.error(err);
+      setError('Could not add that exercise.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} style={s.form}>
+      <div style={s.label}><Icon name="plus" size={15} /> New exercise</div>
+      <label style={s.field}>
+        Name
+        <input
+          style={s.input} type="text" placeholder="e.g. Bench press"
+          value={draft.name} onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
+        />
+      </label>
+      <label style={s.field}>
+        Equipment
+        <input
+          style={s.input} type="text" placeholder="e.g. Dumbbells"
+          value={draft.equipment} onChange={e => setDraft(prev => ({ ...prev, equipment: e.target.value }))}
+        />
+      </label>
+      <label style={s.field}>
+        Type
+        <select
+          style={{ ...s.input, fontFamily: 'inherit' }}
+          value={draft.type} onChange={e => setDraft(prev => ({ ...prev, type: e.target.value }))}
+        >
+          {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </label>
+      {error && <div style={s.error}>{error}</div>}
+      <button type="submit" style={{ ...s.submit, ...(canSubmit ? {} : s.submitDisabled) }} disabled={!canSubmit}>
+        {saving ? 'Adding…' : 'Create exercise'}
+      </button>
+    </form>
+  );
+}
+
+const s = {
+  form: { display: 'flex', flexDirection: 'column', gap: rem(12), fontFamily: 'inherit' },
+  label: {
+    display: 'flex', alignItems: 'center', gap: rem(6), fontSize: rem(13), fontWeight: 700,
+    color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em',
+    fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+  },
+  field: { display: 'flex', flexDirection: 'column', gap: rem(5), fontSize: rem(13), fontWeight: 600, color: 'var(--text-2)' },
+  input: {
+    padding: rem('8px 10px'), borderRadius: 8, border: '1px solid var(--border-md)',
+    fontSize: rem(15), background: 'var(--bg)', boxSizing: 'border-box',
+  },
+  error: { fontSize: rem(13), color: 'var(--red)' },
+  submit: {
+    width: '100%', padding: rem('9px'), borderRadius: 8, border: 'none',
+    background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 700,
+    cursor: 'pointer', fontFamily: 'inherit',
+  },
+  submitDisabled: { opacity: 0.5, cursor: 'default' },
+};

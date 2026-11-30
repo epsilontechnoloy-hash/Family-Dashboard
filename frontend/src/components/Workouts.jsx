@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges } from '../utils/weekDates';
 import Icon from './Icon';
+import ExerciseForm from './ExerciseForm';
 
 const DAY_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 const EQUIPMENT_ICONS = { 'Treadmill': 'footprints', 'Air Bike': 'activity', 'Dumbbells': 'dumbbell' };
@@ -148,6 +149,7 @@ export default function Workouts() {
           onClose={() => setAddTarget(null)}
           onAdd={addEntry}
           onExerciseAdded={exercise => setLibrary(prev => ({ exercises: [...prev.exercises, exercise] }))}
+          onExerciseRemoved={id => setLibrary(prev => ({ exercises: prev.exercises.filter(e => e.id !== id) }))}
         />
       )}
     </div>
@@ -220,36 +222,27 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, c
   );
 }
 
-function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded }) {
+function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, onExerciseRemoved }) {
   const [selected, setSelected] = useState(null);
   const [fields, setFields] = useState({ sets: 3, reps: 10, weight: '', duration: 20, distance: '' });
   const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState({ name: '', equipment: '', type: 'strength' });
-  const [creating, setCreating] = useState(false);
-
-  const canCreate = Boolean(draft.name.trim() && draft.equipment.trim()) && !creating;
-
-  async function createExercise() {
-    if (!canCreate) return;
-    setCreating(true);
-    try {
-      const res = await api.addExercise(draft.name.trim(), draft.equipment.trim(), draft.type);
-      onExerciseAdded(res.exercise);
-      setDraft(prev => ({ name: '', equipment: prev.equipment, type: prev.type }));
-      // Straight into the entry fields — creating one from here means using it.
-      selectExercise(res.exercise);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setCreating(false);
-    }
-  }
 
   function selectExercise(ex) {
     setSelected(ex);
     setFields(ex.type === 'strength'
       ? { sets: 3, reps: 10, weight: '' }
       : { duration: 20, distance: '' });
+  }
+
+  async function removeExercise(ex) {
+    await api.deleteExercise(ex.id);
+    onExerciseRemoved(ex.id);
+  }
+
+  function handleExerciseAdded(exercise) {
+    onExerciseAdded(exercise);
+    // Straight into the entry fields — creating one from here means using it.
+    selectExercise(exercise);
   }
 
   async function handleAdd() {
@@ -285,9 +278,17 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded })
                 <div style={s.label}><Icon name={equipmentIcon(equipment)} size={15} /> {equipment}</div>
                 <div style={s.exercisePickList}>
                   {exercises.map(ex => (
-                    <button key={ex.id} style={s.exercisePickItem} onClick={() => selectExercise(ex)}>
-                      {ex.name}
-                    </button>
+                    <div key={ex.id} style={s.exercisePickItem}>
+                      <button style={s.exercisePickName} onClick={() => selectExercise(ex)}>{ex.name}</button>
+                      <button
+                        style={s.removeExBtn}
+                        onClick={() => removeExercise(ex)}
+                        title={`Remove ${ex.name} from the library`}
+                        aria-label={`Remove ${ex.name} from the library`}
+                      >
+                        <Icon name="x" size={11} />
+                      </button>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -297,45 +298,7 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded })
             )}
 
             <div style={s.detailSection}>
-              <div style={s.label}><Icon name="plus" size={15} /> New exercise</div>
-              <div style={s.fieldsGrid}>
-                <label style={s.fieldLabel}>
-                  Name
-                  <input
-                    style={s.fieldInput} type="text" placeholder="e.g. Bench press"
-                    value={draft.name}
-                    onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
-                    onKeyDown={e => { if (e.key === 'Enter') createExercise(); }}
-                  />
-                </label>
-                <label style={s.fieldLabel}>
-                  Equipment
-                  <input
-                    style={s.fieldInput} type="text" placeholder="e.g. Dumbbells"
-                    value={draft.equipment}
-                    onChange={e => setDraft(prev => ({ ...prev, equipment: e.target.value }))}
-                    onKeyDown={e => { if (e.key === 'Enter') createExercise(); }}
-                  />
-                </label>
-                <label style={s.fieldLabel}>
-                  Type
-                  <select
-                    style={{ ...s.fieldInput, fontFamily: 'inherit' }}
-                    value={draft.type}
-                    onChange={e => setDraft(prev => ({ ...prev, type: e.target.value }))}
-                  >
-                    <option value="strength">strength</option>
-                    <option value="cardio">cardio</option>
-                  </select>
-                </label>
-              </div>
-              <button
-                style={{ ...s.rateSubmitBtn, ...(canCreate ? {} : s.btnDisabled) }}
-                onClick={createExercise}
-                disabled={!canCreate}
-              >
-                {creating ? 'Adding…' : 'Create exercise'}
-              </button>
+              <ExerciseForm onAdded={handleExerciseAdded} />
             </div>
           </div>
         ) : (
@@ -448,8 +411,16 @@ const s = {
   },
   exercisePickList: { display: 'flex', flexWrap: 'wrap', gap: rem(6) },
   exercisePickItem: {
-    padding: rem('7px 12px'), borderRadius: 20, border: '0.5px solid var(--border)',
-    background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(14), cursor: 'pointer', fontFamily: 'inherit',
+    display: 'flex', alignItems: 'center', borderRadius: 20,
+    border: '0.5px solid var(--border)', background: 'var(--bg)',
+  },
+  exercisePickName: {
+    padding: rem('7px 4px 7px 12px'), border: 'none', background: 'transparent',
+    color: 'var(--text-1)', fontSize: rem(14), cursor: 'pointer', fontFamily: 'inherit',
+  },
+  removeExBtn: {
+    padding: rem('7px 9px 7px 2px'), border: 'none', background: 'transparent',
+    cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center',
   },
   emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0'), marginBottom: rem(14) },
 
@@ -468,5 +439,4 @@ const s = {
     width: '100%', marginTop: rem(4), padding: rem('9px'), borderRadius: 8, border: 'none',
     background: 'var(--blue)', color: 'white', fontSize: rem(15), fontWeight: 700, cursor: 'pointer',
   },
-  btnDisabled: { opacity: 0.5, cursor: 'default' },
 };
