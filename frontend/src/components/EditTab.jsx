@@ -2161,12 +2161,16 @@ function PeopleEditor({ isMobile }) {
       {people.map(person => {
         const draft = drafts[person.id] || { name: person.name, color: person.color };
         return (
-          <div key={person.id} style={s.card}>
+          // The card's own fields are named the same in every card ("Name",
+          // "Colour", "Add Photo", "Save"), so the card is a group named after
+          // its person — same pattern as a CalDAV source row.
+          <div key={person.id} style={s.card} role="group" aria-label={person.name || 'Family member'}>
             <div style={s.personHead}>
               <Avatar person={{ ...person, color: draft.color }} size={48} />
               <input
                 style={s.nameInput}
                 type="text"
+                aria-label="Name"
                 value={draft.name}
                 onChange={e => setDraft(person.id, { name: e.target.value })}
               />
@@ -2176,8 +2180,9 @@ function PeopleEditor({ isMobile }) {
               // ("Adult — excluded from Homeschool") pushed the select past the
               // card edge in the two-column layout instead of fitting inside it.
               <div style={s.memberTypeField}>
-                <label style={s.settingLabel}>Member type</label>
+                <label style={s.settingLabel} htmlFor={`member-type-${person.id}`}>Member type</label>
                 <select
+                  id={`member-type-${person.id}`}
                   style={{ ...s.select, width: '100%', minWidth: 0 }}
                   value={draft.type || 'adult'}
                   onChange={e => setDraft(person.id, { type: e.target.value })}
@@ -2191,7 +2196,11 @@ function PeopleEditor({ isMobile }) {
               </div>
             )}
             <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
-              <button style={s.cancelBtn} onClick={() => setCroppingId(person.id)}>
+              <button
+                style={s.cancelBtn}
+                onClick={() => setCroppingId(person.id)}
+                aria-label={`${person.photoUrl ? 'Change Photo for' : 'Add Photo for'} ${person.name || 'this person'}`}
+              >
                 {person.photoUrl ? 'Change Photo' : 'Add Photo'}
               </button>
               {person.photoUrl && (
@@ -2210,6 +2219,7 @@ function PeopleEditor({ isMobile }) {
               <input
                 style={s.colorInput}
                 type="color"
+                aria-label="Colour"
                 value={draft.color}
                 onChange={e => setDraft(person.id, { color: e.target.value })}
               />
@@ -2217,6 +2227,7 @@ function PeopleEditor({ isMobile }) {
                 style={{ ...s.addBtn, background: draft.color, color: onAccent(draft.color) }}
                 onClick={() => save(person.id)}
                 disabled={savingId === person.id}
+                aria-label={savingId === person.id ? `Saving ${person.name || 'this person'}…` : `Save changes to ${person.name || 'this person'}`}
               >
                 {savingId === person.id ? 'Saving…' : 'Save'}
               </button>
