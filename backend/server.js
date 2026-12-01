@@ -1538,7 +1538,9 @@ app.get('/api/events', async (req, res) => {
     const end = new Date(y, m + 1, 0, 23, 59, 59);
 
     const calData = readJSON(FILES.calendars, { sources: [] });
-    const enabledSources = calData.sources.filter(s => s.enabled);
+    // A source with no URL was never connected: there's nothing to read, so
+    // don't try (that only produced a setup error in the log on every load).
+    const enabledSources = calData.sources.filter(s => s.enabled && s.url);
     const googleTokensData = readJSON(FILES.googleTokens, { accounts: [] });
 
     const icsFeeds = getEnabledIcsFeeds();
@@ -1567,10 +1569,7 @@ app.get('/api/events', async (req, res) => {
         name: feed.name,
         status: icsFeedStatus.get(feed.id),
       })),
-      // A source with no URL was never connected — there's nothing it could
-      // have loaded and nothing on the page that can fix it, so it isn't a
-      // provider that went quiet.
-      ...enabledSources.filter(source => source.url).map(source => ({
+      ...enabledSources.map(source => ({
         id: source.id,
         name: source.name || source.id,
         status: caldavSourceStatus.get(source.id),
