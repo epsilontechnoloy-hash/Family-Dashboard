@@ -732,17 +732,19 @@ async function fetchCalDAVEvents(source, startDate, endDate) {
       body: reportBody,
     });
 
-    const events = parseICalData(text, source);
-    caldavSourceStatus.set(source.id, { ok: true, error: null });
-    return events.filter(ev => {
+    const events = parseICalData(text, source).filter(ev => {
       if (!ev.start) return false;
       const evDate = new Date(ev.start);
       return evDate >= startDate && evDate <= endDate;
     });
+    // Record when and how much was read too, so the Manage card can say
+    // "Read 2 min ago · 3 events" the way the subscriptions card does.
+    caldavSourceStatus.set(source.id, { ok: true, error: null, at: new Date().toISOString(), events: events.length });
+    return events;
   } catch (err) {
     if (err.status) console.error(`CalDAV fetch failed for ${source.name}: ${err.status}`);
     else console.error(`CalDAV error for ${source.name}:`, err.message);
-    caldavSourceStatus.set(source.id, { ok: false, error: err.message });
+    caldavSourceStatus.set(source.id, { ok: false, error: err.message, at: new Date().toISOString() });
     return [];
   }
 }
@@ -1891,10 +1893,15 @@ app.get('/api/calendars', (req, res) => {
   const peopleData = readJSON(FILES.people, { people: [] });
   const nameById = {};
   (peopleData.people || []).forEach(p => { nameById[p.id] = p.name; });
-  // Don't expose passwords; use the current person name where the source id matches a person
-  const safe = data.sources.map(({ password, ...rest }) => (
-    nameById[rest.id] ? { ...rest, name: nameById[rest.id] } : rest
-  ));
+  // Don't expose passwords; say whether one is saved instead, use the current
+  // person name where the source id matches a person, and report how the last
+  // read went so the Manage card can show it per source.
+  const safe = (data.sources || []).map(({ password, ...rest }) => ({
+    ...rest,
+    ...(nameById[rest.id] ? { name: nameById[rest.id] } : {}),
+    hasPassword: Boolean(password),
+    status: caldavSourceStatus.get(rest.id) || null,
+  }));
   res.json({ sources: safe });
 });
 
@@ -1929,8 +1936,57 @@ app.get('/api/calendar-chips', (req, res) => {
 app.post('/api/calendars', (req, res) => {
   const data = readJSON(FILES.calendars, { sources: [] });
   const { id, name, color, url, username, password } = req.body;
-  data.sources.push({ id: id || Date.now().toString(), name, color, url, username, password, enabled: true });
+  const source = { id: id || Date.now().toString(), name, color, url, username, password, enabled: true };
+  data.sources.push(source);
   writeJSON(FILES.calendars, data);
+  const { password: savedPassword, ...rest } = source;
+  res.json({ ok: true, source: { ...rest, hasPassword: Boolean(savedPassword), status: null } });
+});
+
+// Must come before the /:id routes, or "refresh" would be read as an id.
+// CalDAV isn't cached, so this is just a read — the point is to hand the
+// Manage card each source's result without waiting for the Calendar to load.
+app.post('/api/calendars/refresh', async (req, res) => {
+  const sources = (readJSON(FILES.calendars, { sources: [] }).sources || [])
+    .filter(source => source.enabled && source.url);
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+  await Promise.all(sources.map(source => fetchCalDAVEvents(source, start, end)));
+  res.json({ ok: true, statuses: Object.fromEntries(caldavSourceStatus) });
+});
+
+app.post('/api/calendars/:id', (req, res) => {
+  const data = readJSON(FILES.calendars, { sources: [] });
+  const source = (data.sources || []).find(s => s.id === req.params.id);
+  if (!source) return res.status(404).json({ error: 'No such calendar source' });
+  const { name, url, username, password, color, enabled } = req.body;
+  if (typeof name === 'string' && name.trim()) source.name = name.trim();
+  if (typeof url === 'string') source.url = url.trim();
+  if (typeof username === 'string') source.username = username.trim();
+  // A blank password means keep the saved one: the page never receives it.
+  if (typeof password === 'string' && password !== '') source.password = password;
+  if (typeof color === 'string') source.color = color;
+  if (typeof enabled === 'boolean') source.enabled = enabled;
+  writeJSON(FILES.calendars, data);
+  const { password: savedPassword, ...rest } = source;
+  res.json({
+    ok: true,
+    source: {
+      ...rest,
+      hasPassword: Boolean(savedPassword),
+      status: caldavSourceStatus.get(source.id) || null,
+    },
+  });
+});
+
+app.delete('/api/calendars/:id', (req, res) => {
+  const data = readJSON(FILES.calendars, { sources: [] });
+  const before = (data.sources || []).length;
+  data.sources = (data.sources || []).filter(s => s.id !== req.params.id);
+  if (data.sources.length === before) return res.status(404).json({ error: 'No such calendar source' });
+  writeJSON(FILES.calendars, data);
+  caldavSourceStatus.delete(req.params.id);
   res.json({ ok: true });
 });
 

@@ -2811,6 +2811,7 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
       </div>
 
       <IcsFeedsCard isMobile={isMobile} />
+      <CalDAVCard isMobile={isMobile} />
     </>
   );
 }
@@ -2834,6 +2835,17 @@ function feedStatusText(status) {
   if (!status) return 'Not read yet';
   if (!status.ok) return `Couldn't read it ${feedReadAgo(status.at)}: ${status.error}`;
   return `Read ${feedReadAgo(status.at)} · ${status.events} event${status.events === 1 ? '' : 's'}`;
+}
+
+function caldavStatusText(source) {
+  // No URL was ever given, so nothing is read — say so instead of leaving a
+  // blank line, and don't call it a failure.
+  if (!source.url) return 'Not connected yet — add the calendar URL to read it.';
+  const status = source.status;
+  if (!status) return 'Not read yet';
+  if (!status.ok) return `Couldn't read it ${feedReadAgo(status.at)}: ${status.error}`;
+  const count = typeof status.events === 'number' ? ` · ${status.events} event${status.events === 1 ? '' : 's'}` : '';
+  return `Read ${feedReadAgo(status.at)}${count}`;
 }
 
 function IcsFeedsCard({ isMobile }) {
@@ -2980,6 +2992,277 @@ function IcsFeedsCard({ isMobile }) {
 
       <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(10) }}>
         <button style={s.addBtn} onClick={refreshAll} disabled={busy}>{busy ? 'Working…' : 'Refresh feeds now'}</button>
+      </div>
+    </div>
+  );
+}
+
+// CalDAV sources: a whole calendar account (Apple iCloud, Fastmail, Nextcloud…)
+// rather than a read-only .ics link. Unlike a subscription these can be added,
+// edited and removed here — before this card a source that had stopped loading
+// could only be cleared or fixed from the API.
+function CalDAVCard({ isMobile }) {
+  const [sources, setSources] = useState(null);
+  const [draft, setDraft] = useState({ name: '', url: '', username: '', password: '', color: '#3b82f6' });
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.calendars()
+      .then(res => setSources(res.sources || []))
+      .catch(err => setError(err.message || 'Could not load calendar accounts'));
+  }, []);
+
+  async function readNow(quiet) {
+    setBusy(true);
+    if (!quiet) setError('');
+    try {
+      const read = await api.refreshCalendars();
+      if (read?.statuses) {
+        setSources(prev => (prev || []).map(s => ({ ...s, status: read.statuses[s.id] ?? s.status })));
+      }
+      if (!quiet) {
+        setNote('Re-read every source — see the result under each one.');
+        setTimeout(() => setNote(''), 4000);
+      }
+    } catch (err) {
+      setError(err.message || 'Could not read the calendars');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addSource() {
+    if (!draft.name.trim() || !draft.url.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api.addCalendar({
+        name: draft.name.trim(),
+        url: draft.url.trim(),
+        username: draft.username.trim(),
+        password: draft.password,
+        color: draft.color,
+      });
+      setSources(prev => [...(prev || []), res.source]);
+      setDraft(prev => ({ ...prev, name: '', url: '', username: '', password: '' }));
+      setNote('Added — reading it now.');
+      setTimeout(() => setNote(''), 4000);
+      // Read it straight away so a bad URL or password is reported here, not
+      // discovered later as a silently empty calendar.
+      await readNow(true);
+    } catch (err) {
+      setError(err.message || 'Could not add that account');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function replaceSource(updated) {
+    setSources(prev => (prev || []).map(s => (s.id === updated.id ? { ...s, ...updated } : s)));
+  }
+
+  async function removeSource(id) {
+    setSources(prev => (prev || []).filter(s => s.id !== id));
+    try {
+      await api.deleteCalendar(id);
+    } catch (err) {
+      setError(err.message || 'Could not remove that account');
+    }
+  }
+
+  if (!sources) return <div style={s.empty}>Loading calendar accounts…</div>;
+
+  return (
+    <div style={s.card}>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="calendar" size={18} /> CalDAV Calendars</div>
+      <div style={{ ...s.noticeText, marginBottom: rem(10) }}>
+        An Apple iCloud, Fastmail or Nextcloud calendar by its CalDAV address. Read-only here; it shows up on the Calendar with its own color and filter chip, and a source that can't be read warns there.
+      </div>
+      {error && <div style={{ ...s.noticeText, color: 'var(--red-text)', display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="alert-triangle" size={15} /> {error}</div>}
+      {note && <div style={{ ...s.noticeText, display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="check" size={15} style={{ color: 'var(--green-text)' }} /> {note}</div>}
+
+      <div style={s.list}>
+        {sources.map(source => (
+          <CalDAVSourceRow
+            key={source.id}
+            source={source}
+            isMobile={isMobile}
+            onPatched={replaceSource}
+            onRemoved={() => removeSource(source.id)}
+            onReadNow={() => readNow(true)}
+          />
+        ))}
+        {sources.length === 0 && <div style={s.emptySmall}>No CalDAV calendars yet</div>}
+      </div>
+
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(14) }}>
+        <input
+          style={s.nameInput}
+          type="text"
+          placeholder="My calendar"
+          value={draft.name}
+          onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
+        />
+        <input
+          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
+          type="url"
+          placeholder="https://…/calendars/me/"
+          value={draft.url}
+          onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
+        />
+        <input
+          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
+          type="text"
+          placeholder="Username"
+          value={draft.username}
+          onChange={e => setDraft(prev => ({ ...prev, username: e.target.value }))}
+        />
+        <input
+          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
+          type="password"
+          placeholder="Password"
+          autoComplete="new-password"
+          value={draft.password}
+          onChange={e => setDraft(prev => ({ ...prev, password: e.target.value }))}
+        />
+        <input
+          style={s.colorInput}
+          type="color"
+          value={draft.color}
+          onChange={e => setDraft(prev => ({ ...prev, color: e.target.value }))}
+          title="Chip color"
+        />
+        <button style={s.addBtn} onClick={addSource} disabled={busy || !draft.name.trim() || !draft.url.trim()}>Add</button>
+      </div>
+
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(10) }}>
+        <button style={s.addBtn} onClick={() => readNow(false)} disabled={busy}>{busy ? 'Working…' : 'Refresh calendars now'}</button>
+      </div>
+    </div>
+  );
+}
+
+// One CalDAV source you can edit: name, address, credentials, Show and remove.
+function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) {
+  const [draft, setDraft] = useState({
+    name: source.name || '',
+    url: source.url || '',
+    username: source.username || '',
+    password: '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [rowError, setRowError] = useState('');
+
+  // The saved password is never sent to the page, so a blank field means
+  // "keep it"; only a non-blank one replaces it.
+  const dirty = draft.name !== (source.name || '')
+    || draft.url !== (source.url || '')
+    || draft.username !== (source.username || '')
+    || draft.password !== '';
+
+  async function patch(fields) {
+    setRowError('');
+    try {
+      const res = await api.updateCalendar(source.id, fields);
+      onPatched(res.source);
+    } catch (err) {
+      setRowError(err.message || 'Could not save that change');
+    }
+  }
+
+  async function save() {
+    setSaving(true);
+    setRowError('');
+    try {
+      const fields = {
+        name: draft.name.trim(),
+        url: draft.url.trim(),
+        username: draft.username.trim(),
+      };
+      if (draft.password) fields.password = draft.password;
+      const res = await api.updateCalendar(source.id, fields);
+      setDraft(prev => ({ ...prev, name: fields.name, url: fields.url, username: fields.username, password: '' }));
+      onPatched(res.source);
+      // A changed address or password hasn't been tried yet — read it now so
+      // the status line says whether it works, not how the old one did.
+      if (fields.url !== (source.url || '') || fields.username !== (source.username || '') || fields.password) {
+        onReadNow();
+      }
+    } catch (err) {
+      setRowError(err.message || 'Could not save that change');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div>
+      <div style={{ ...s.row, ...s.rowWrap }}>
+        <input
+          style={s.colorInput}
+          type="color"
+          value={source.color || '#3b82f6'}
+          onChange={e => patch({ color: e.target.value })}
+          title="Chip color"
+        />
+        <input
+          style={{ ...s.nameInput, flex: 1, minWidth: rem(150) }}
+          type="text"
+          value={draft.name}
+          onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
+          title="Calendar name"
+        />
+        <label style={{ ...s.periodLabel, marginLeft: 'auto' }} title="Show this calendar on the Calendar">
+          <input
+            style={s.checkbox}
+            type="checkbox"
+            checked={source.enabled !== false}
+            onChange={e => patch({ enabled: e.target.checked })}
+          />
+          Show
+        </label>
+        <button style={s.trashBtn} onClick={onRemoved} title="Remove this calendar" aria-label={`Remove ${source.name || source.id}`}>
+          <Icon name="trash" size={16} />
+        </button>
+      </div>
+      <div style={{ ...s.row, ...s.rowWrap, marginTop: rem(2) }}>
+        <input
+          style={{ ...s.nameInput, flex: 1, minWidth: rem(220) }}
+          type="url"
+          placeholder="CalDAV calendar URL"
+          value={draft.url}
+          onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
+        />
+        <button style={s.addBtn} onClick={save} disabled={saving || !dirty}>{saving ? 'Saving…' : 'Save changes'}</button>
+      </div>
+      <div style={{ ...s.row, ...s.rowWrap, marginTop: rem(2) }}>
+        <input
+          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
+          type="text"
+          placeholder="Username"
+          value={draft.username}
+          onChange={e => setDraft(prev => ({ ...prev, username: e.target.value }))}
+        />
+        <input
+          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
+          type="password"
+          placeholder={source.hasPassword ? 'Password saved — leave blank to keep it' : 'Password'}
+          autoComplete="new-password"
+          value={draft.password}
+          onChange={e => setDraft(prev => ({ ...prev, password: e.target.value }))}
+        />
+      </div>
+      {rowError && <div style={{ ...s.emptySmall, color: 'var(--red-text)' }}>{rowError}</div>}
+      <div
+        style={{
+          ...s.emptySmall,
+          margin: rem('4px 0 10px 2px'),
+          ...((source.status && !source.status.ok) ? { color: 'var(--red-text)' } : {}),
+        }}
+      >
+        {caldavStatusText(source)}
       </div>
     </div>
   );
