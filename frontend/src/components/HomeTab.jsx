@@ -198,14 +198,16 @@ export default function HomeTab({ view, filters, onNavigate, hiddenPanels = [], 
                 tabIndex={0}
                 aria-label={`Show ${TITLES[p]} panel`}
                 aria-current={i === activeIndex ? 'true' : undefined}
-                style={{ ...s.dot, ...(i === activeIndex ? s.dotActive : {}) }}
+                style={s.dotHit}
                 onClick={() => setPanelIndex(i)}
                 onKeyDown={e => {
                   if (e.key !== 'Enter' && e.key !== ' ') return;
                   e.preventDefault();
                   setPanelIndex(i);
                 }}
-              />
+              >
+                <span aria-hidden="true" style={{ ...s.dot, ...(i === activeIndex ? s.dotActive : {}) }} />
+              </span>
             ))}
           </div>
         </div>
@@ -266,11 +268,18 @@ const s = {
   },
   panelBody: { flex: 1, overflow: 'hidden', touchAction: 'pan-y' },
   dots: {
-    display: 'flex', justifyContent: 'center', gap: rem(6),
-    padding: rem('10px 0'), flexShrink: 0,
+    display: 'flex', justifyContent: 'center', gap: 0,
+    padding: rem('1px 0'), flexShrink: 0,
+  },
+  // 24px target around a 6px dot: big enough to hit (and to focus) without
+  // changing the dot itself. The footer keeps its old height because the
+  // padding shrank by exactly what the target grew.
+  dotHit: {
+    width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center',
+    cursor: 'pointer', borderRadius: '50%',
   },
   dot: {
-    width: 6, height: 6, borderRadius: '50%', background: 'var(--border-md)', cursor: 'pointer',
+    width: 6, height: 6, borderRadius: '50%', background: 'var(--border-md)',
   },
   dotActive: { background: 'var(--blue)', width: 16, borderRadius: 4 },
 };
