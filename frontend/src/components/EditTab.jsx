@@ -2944,6 +2944,7 @@ function IcsFeedsCard({ isMobile }) {
                   type="checkbox"
                   checked={feed.enabled !== false}
                   onChange={e => patchFeed(feed.id, { enabled: e.target.checked })}
+                  aria-label={`Show ${feed.name || 'this feed'} on the Calendar`}
                 />
                 Show
               </label>
@@ -2977,6 +2978,7 @@ function IcsFeedsCard({ isMobile }) {
           style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
           type="url"
           placeholder="https://…/calendar.ics"
+          aria-label="Calendar URL"
           value={draft.url}
           onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
           onKeyDown={e => { if (e.key === 'Enter') addFeed(); }}
