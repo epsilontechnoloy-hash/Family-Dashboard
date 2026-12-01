@@ -59,6 +59,33 @@ function homeschoolDefault() {
   return { dayThemes: { ...DEFAULT_DAY_THEMES }, schedules: {}, templates: {}, recentActivities: [] };
 }
 
+// Every calendar provider the Calendar page reads from is a network call made
+// while the month is being built, so one provider that accepts the connection
+// and then stalls must not hold the whole request open. Each read is capped;
+// a hang then lands in the provider's ordinary "couldn't read it" path.
+const CALENDAR_FETCH_TIMEOUT_MS = 10 * 1000;
+
+async function fetchTextWithTimeout(url, init) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CALENDAR_FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return await res.text();
+  } catch (err) {
+    // The body read is aborted too, so a provider that sends headers and then
+    // stalls is caught here as well as one that never answers.
+    if (controller.signal.aborted) throw new Error(`Timed out after ${CALENDAR_FETCH_TIMEOUT_MS / 1000}s`);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ── Google OAuth ────────────────────────────────────────────────────────────
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
@@ -82,16 +109,22 @@ function getGoogleOAuthConfig() {
   };
 }
 
-function createGoogleOAuthClient() {
+function createGoogleOAuthClient(extra = {}) {
   const { clientId, clientSecret, redirectUri } = getGoogleOAuthConfig();
-  return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+  return new google.auth.OAuth2({ clientId, clientSecret, redirectUri, ...extra });
 }
 
 // Ensures the account's access token is valid, refreshing it via the stored
 // refresh token if it's missing or past its expiry. Persists any refreshed
 // token back to google-tokens.json so subsequent calls reuse it.
 async function getFreshGoogleClient(account) {
-  const oauth2Client = createGoogleOAuthClient();
+  // The token refresh is a network read on the same path as the events fetch,
+  // so it gets the same cap — otherwise an unreachable token endpoint hangs
+  // the calendar just as well as an unreachable calendar endpoint.
+  // gaxios (and google-auth-library, which forces `retry: true` on token
+  // requests) retries a timeout by default, which would multiply the cap by
+  // its three attempts — one try per read is what "capped" has to mean here.
+  const oauth2Client = createGoogleOAuthClient({ transporterOptions: { timeout: CALENDAR_FETCH_TIMEOUT_MS, retryConfig: { noResponseRetries: 0 } } });
   oauth2Client.setCredentials({
     access_token: account.accessToken,
     refresh_token: account.refreshToken,
@@ -134,6 +167,13 @@ function getEnabledCalendars(account) {
   return [{ id: 'primary', displayName: account.email, color: account.color }];
 }
 
+// googleapis/gaxios reports its own deadline as a generic network error; say
+// what actually happened so the log reads like the other providers' timeouts.
+function googleErrorText(err) {
+  const timedOut = err && (err.code === 'ETIMEDOUT' || err.type === 'request-timeout' || /network timeout/i.test(err.message || ''));
+  return timedOut ? `Timed out after ${CALENDAR_FETCH_TIMEOUT_MS / 1000}s` : (err && err.message) || String(err);
+}
+
 async function fetchGoogleEvents(account, startDate, endDate) {
   const calendars = getEnabledCalendars(account);
   if (calendars.length === 0) return [];
@@ -141,9 +181,11 @@ async function fetchGoogleEvents(account, startDate, endDate) {
   let calendarApi;
   try {
     const oauth2Client = await getFreshGoogleClient(account);
-    calendarApi = google.calendar({ version: 'v3', auth: oauth2Client });
+    // One attempt, capped: gaxios otherwise retries a timed-out request, which
+    // would turn the 10s cap into half a minute on a provider that's already gone.
+    calendarApi = google.calendar({ version: 'v3', auth: oauth2Client, timeout: CALENDAR_FETCH_TIMEOUT_MS, retry: false });
   } catch (err) {
-    console.error(`Google Calendar auth failed for ${account.email}:`, err.message);
+    console.error(`Google Calendar auth failed for ${account.email}:`, googleErrorText(err));
     return [];
   }
 
@@ -182,7 +224,7 @@ async function fetchGoogleEvents(account, startDate, endDate) {
           };
         });
     } catch (err) {
-      console.error(`Google Calendar fetch failed for ${account.email} / ${cal.id}:`, err.message);
+      console.error(`Google Calendar fetch failed for ${account.email} / ${cal.id}:`, googleErrorText(err));
       return [];
     }
   }));
@@ -669,7 +711,7 @@ async function fetchCalDAVEvents(source, startDate, endDate) {
 </c:calendar-query>`;
 
     const auth = Buffer.from(`${source.username}:${source.password}`).toString('base64');
-    const response = await fetch(source.url, {
+    const text = await fetchTextWithTimeout(source.url, {
       method: 'REPORT',
       headers: {
         'Authorization': `Basic ${auth}`,
@@ -679,12 +721,6 @@ async function fetchCalDAVEvents(source, startDate, endDate) {
       body: reportBody,
     });
 
-    if (!response.ok) {
-      console.error(`CalDAV fetch failed for ${source.name}: ${response.status}`);
-      return [];
-    }
-
-    const text = await response.text();
     const events = parseICalData(text, source);
     return events.filter(ev => {
       if (!ev.start) return false;
@@ -692,7 +728,8 @@ async function fetchCalDAVEvents(source, startDate, endDate) {
       return evDate >= startDate && evDate <= endDate;
     });
   } catch (err) {
-    console.error(`CalDAV error for ${source.name}:`, err.message);
+    if (err.status) console.error(`CalDAV fetch failed for ${source.name}: ${err.status}`);
+    else console.error(`CalDAV error for ${source.name}:`, err.message);
     return [];
   }
 }
@@ -712,11 +749,6 @@ const ICS_FEED_CACHE_MS = 10 * 60 * 1000;
 // current one still answers from cache. Guarded to one read per feed at a time,
 // so opening Home and Calendar or paging months can't pile up requests.
 const ICS_FEED_CHECK_MS = 60 * 1000;
-// A feed can accept the connection and then never answer. Without a cap that
-// read stays open forever: the in-flight guard stays set, no failure is ever
-// recorded, and the feed keeps painting its last-good events. Cap each read so
-// a hang becomes an ordinary failure the warning strip can show.
-const ICS_FEED_TIMEOUT_MS = 10 * 1000;
 const ICS_FEED_COLORS = ['#0ea5e9', '#f97316', '#22c55e', '#a855f7', '#eab308', '#ec4899'];
 const icsFeedCache = new Map();
 const icsFeedChecks = new Set();
@@ -757,24 +789,9 @@ async function fetchIcsFeedText(feed, force) {
     }
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ICS_FEED_TIMEOUT_MS);
-  let text;
-  try {
-    const res = await fetch(normalizeFeedUrl(feed.url), {
-      headers: { 'User-Agent': 'FamilyDashboard/1.0 (calendar subscription)' },
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    text = await res.text();
-  } catch (err) {
-    // The body read is aborted too, so a feed that sends headers and then
-    // stalls is caught here as well as one that never answers.
-    if (controller.signal.aborted) throw new Error(`Timed out after ${ICS_FEED_TIMEOUT_MS / 1000}s`);
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
+  const text = await fetchTextWithTimeout(normalizeFeedUrl(feed.url), {
+    headers: { 'User-Agent': 'FamilyDashboard/1.0 (calendar subscription)' },
+  });
   if (!/BEGIN:VCALENDAR/i.test(text)) throw new Error('URL did not return an iCalendar file');
 
   icsFeedCache.set(feed.id, { at: Date.now(), text });
