@@ -205,12 +205,13 @@ function eventBackground(ev, alpha = '22') {
   return `linear-gradient(135deg, ${stops.join(', ')})`;
 }
 
-export default function Calendar({ view = 'month', filters = {}, refreshToken, showLegend = false }) {
+export default function Calendar({ view = 'month', filters = {}, refreshToken, showLegend = false, showFeedStatus = false }) {
   const isDark = useIsDarkTheme();
   const today = new Date();
   const [cur, setCur] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [anchor, setAnchor] = useState(() => { const d = new Date(); d.setHours(0,0,0,0); return d; });
   const [events, setEvents] = useState([]);
+  const [failingFeeds, setFailingFeeds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   // The month grid is one tab stop: `focusIdx` is the single cell that carries
@@ -311,6 +312,10 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
     Promise.all(months.map(({ year, month }) => api.events(year, month + 1)))
       .then(results => {
         setEvents(results.flatMap(r => r.events || []));
+        // The same feed can be listed once per month in range; keep one entry.
+        const byId = new Map();
+        results.forEach(r => (r.failingFeeds || []).forEach(f => byId.set(f.id, f)));
+        setFailingFeeds([...byId.values()]);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -318,6 +323,9 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
   }, [view, cur.year, cur.month, anchor.getTime(), refreshToken, localRefreshToken]);
 
   const filteredEvents = applyFilters(events, showLegend ? legendFilters : filters);
+  // A feed that's hidden by its chip isn't being relied on right now, so its
+  // failure doesn't need to shout on the page.
+  const visibleFeedErrors = failingFeeds.filter(f => filters[f.id] !== false);
 
   function changeMonth(dir) {
     setFocusIdx(null);
@@ -520,6 +528,15 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
         </div>
         <button style={styles.navBtn} onClick={() => handleNav(1)}>›</button>
       </div>
+
+      {showFeedStatus && visibleFeedErrors.length > 0 && (
+        <div style={styles.feedWarning} role="status">
+          <Icon name="alert-triangle" size={14} />
+          <span>
+            {visibleFeedErrors.map(f => `${f.name} didn't load (${f.error})`).join(' · ')}
+          </span>
+        </div>
+      )}
 
       {view === 'month' && (
         <>
@@ -881,6 +898,14 @@ const styles = {
   monthTitle: { fontSize: rem(21), fontWeight: 600, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
   monthTitleMobile: { fontSize: rem(16) },
   loading: { fontSize: rem(16), color: 'var(--text-3)' },
+  // Tinted from --red rather than --red-bg, which only has a light-theme value.
+  feedWarning: {
+    display: 'flex', alignItems: 'center', gap: rem(6), flexWrap: 'wrap',
+    margin: rem('0 0 8px'), padding: rem('6px 10px'), borderRadius: 8,
+    fontSize: rem(12), fontWeight: 600, color: 'var(--red-text)',
+    background: 'color-mix(in srgb, var(--red) 14%, var(--surface))',
+    border: '1px solid color-mix(in srgb, var(--red) 30%, transparent)',
+  },
   navBtn: { width: 42, height: 42, borderRadius: 'var(--radius-sm)', background: 'var(--bg)', fontSize: rem(24), color: 'var(--text-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '0.5px solid var(--border)', cursor: 'pointer' },
   dowRow: { display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', padding: '0 0', flexShrink: 0 },
   dow: { textAlign: 'center', fontSize: rem(13), fontWeight: 600, color: 'var(--text-3)', padding: rem('6px 0'), letterSpacing: '0.06em', borderBottom: '0.5px solid var(--border)' },

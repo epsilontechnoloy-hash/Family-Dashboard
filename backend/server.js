@@ -1453,10 +1453,11 @@ app.get('/api/events', async (req, res) => {
     const enabledSources = calData.sources.filter(s => s.enabled);
     const googleTokensData = readJSON(FILES.googleTokens, { accounts: [] });
 
+    const icsFeeds = getEnabledIcsFeeds();
     const [caldavResults, googleResults, icsResults] = await Promise.all([
       Promise.all(enabledSources.map(source => fetchCalDAVEvents(source, start, end))),
       Promise.all(googleTokensData.accounts.map(account => fetchGoogleEvents(account, start, end))),
-      Promise.all(getEnabledIcsFeeds().map(feed => fetchIcsFeedEvents(feed, start, end))),
+      Promise.all(icsFeeds.map(feed => fetchIcsFeedEvents(feed, start, end))),
     ]);
 
     const caldavFlat = caldavResults.flat();
@@ -1468,7 +1469,15 @@ app.get('/api/events', async (req, res) => {
     const { events: icsFlat, removed: icsDupes } = dedupeCaldavAgainstGoogle(icsResults.flat(), googleFlat);
     console.log(`[/api/events] ${removed} duplicate event(s) removed (CalDAV vs OAuth), ${icsDupes} feed duplicate(s) removed, ${mergedGoogleDupes} merged into multi-calendar events (Google cross-calendar) for ${y}-${m + 1}`);
 
-    res.json({ events: sortEventsForDisplay([...dedupedCaldav, ...icsFlat, ...googleFlat]) });
+    // A feed that failed to load contributes no events, which looks exactly
+    // like an empty day on the calendar — so say which ones didn't load, in
+    // the same response that carries the events.
+    const failingFeeds = icsFeeds
+      .map(feed => ({ feed, status: icsFeedStatus.get(feed.id) }))
+      .filter(f => f.status && !f.status.ok)
+      .map(f => ({ id: `ics_${f.feed.id}`, name: f.feed.name, error: f.status.error || 'Could not read it' }));
+
+    res.json({ events: sortEventsForDisplay([...dedupedCaldav, ...icsFlat, ...googleFlat]), failingFeeds });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
