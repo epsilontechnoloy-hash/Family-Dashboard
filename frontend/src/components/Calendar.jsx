@@ -213,6 +213,11 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
+  // The month grid is one tab stop: `focusIdx` is the single cell that carries
+  // tabIndex 0, and the arrow keys move it. Without this every current-month
+  // day was its own stop (31 presses to get past a month).
+  const [focusIdx, setFocusIdx] = useState(null);
+  const cellRefs = useRef([]);
   const [localRefreshToken, setLocalRefreshToken] = useState(0);
   const [gridHeight, setGridHeight] = useState(0);
   const [legendItems, setLegendItems] = useState([]);
@@ -315,6 +320,7 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
   const filteredEvents = applyFilters(events, showLegend ? legendFilters : filters);
 
   function changeMonth(dir) {
+    setFocusIdx(null);
     setCur(c => {
       let m = c.month + dir, y = c.year;
       if (m < 0) { m = 11; y--; }
@@ -446,6 +452,34 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
     });
   }
 
+  // Where Tab lands when the grid is entered: today if this month holds it,
+  // otherwise the first day of the month.
+  const todayIdx = cells.findIndex(c => c.cur && c.day === today.getDate() && cur.month === today.getMonth() && cur.year === today.getFullYear());
+  const firstCurIdx = cells.findIndex(c => c.cur);
+  const tabStopIdx = focusIdx !== null && cells[focusIdx] && cells[focusIdx].cur
+    ? focusIdx
+    : (todayIdx !== -1 ? todayIdx : firstCurIdx);
+
+  const CELL_STEPS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
+  function handleCellKeyDown(e, i, isSelected) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setSelected(isSelected ? null : cells[i].day);
+      return;
+    }
+    const step = CELL_STEPS[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    // Other-month cells are inert (no role, not focusable), so skip over them
+    // in whichever direction the arrow points rather than stopping there.
+    let next = i + step;
+    while (next >= 0 && next < cells.length && !cells[next].cur) next += step;
+    if (next < 0 || next >= cells.length || !cells[next].cur) return;
+    setFocusIdx(next);
+    cellRefs.current[next]?.focus();
+  }
+
   const numRows = cells.length / 7;
   // On desktop, size rows to the measured container so all weeks (5 or 6) fit
   // exactly; fall back to a rough estimate before the first measurement.
@@ -509,8 +543,9 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                 return (
                   <div
                     key={i}
+                    ref={el => { cellRefs.current[i] = el; }}
                     role={cell.cur ? 'button' : undefined}
-                    tabIndex={cell.cur ? 0 : undefined}
+                    tabIndex={cell.cur ? (i === tabStopIdx ? 0 : -1) : undefined}
                     aria-label={cell.cur ? new Date(cur.year, cur.month, cell.day).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : undefined}
                     aria-pressed={cell.cur ? isSelected : undefined}
                     style={{
@@ -520,8 +555,8 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                       ...(isToday ? styles.todayCell : {}),
                       ...(isSelected ? styles.selectedCell : {}),
                     }}
-                    onClick={() => cell.cur && setSelected(isSelected ? null : cell.day)}
-                    onKeyDown={e => onActivateKey(e, () => cell.cur && setSelected(isSelected ? null : cell.day))}
+                    onClick={() => { if (!cell.cur) return; setFocusIdx(i); setSelected(isSelected ? null : cell.day); }}
+                    onKeyDown={e => cell.cur && handleCellKeyDown(e, i, isSelected)}
                   >
                     <div style={{ ...styles.dayNum, ...(isToday ? styles.todayNum : {}) }}>{cell.day}</div>
                     {isMobile ? (
@@ -754,7 +789,11 @@ function DayGrid({ date, events, onChanged }) {
                     width: `calc(${cellWidth} - ${DAY_EVENT_COL_GAP}px)`,
                     ...eventPaint(ev, isDark, '26'), borderLeft: `3px solid ${ev.color}`,
                   }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${new Date(ev.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, ${ev.title}`}
                   onClick={() => setOpenDate(date)}
+                  onKeyDown={e => onActivateKey(e, () => setOpenDate(date))}
                 >
                   <span style={dayStyles.eventTime}>
                     {new Date(ev.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
@@ -796,7 +835,15 @@ function WeekGrid({ start, numDays, eventsForDate, today, onChanged }) {
             const isToday = dateToStr(d) === dateToStr(today);
             const dayEvents = eventsForDate(d);
             return (
-              <div key={i} style={{ ...weekStyles.col, ...(isToday ? weekStyles.colToday : {}) }} onClick={() => setOpenDate(d)}>
+              <div
+                key={i}
+                role="button"
+                tabIndex={0}
+                aria-label={d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                style={{ ...weekStyles.col, ...(isToday ? weekStyles.colToday : {}) }}
+                onClick={() => setOpenDate(d)}
+                onKeyDown={e => onActivateKey(e, () => setOpenDate(d))}
+              >
                 <div style={weekStyles.colHead}>
                   <div style={{ ...weekStyles.dow, ...(isToday ? weekStyles.dowToday : {}) }}>{DAYS[d.getDay()]}</div>
                   <div style={{ ...weekStyles.dayNum, ...(isToday ? weekStyles.dayNumToday : {}) }}>{d.getDate()}</div>

@@ -7,6 +7,13 @@ import Icon from './Icon';
 
 const LIST_COLORS = ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2'];
 
+// Enter/Space on a focused element should do what a click does.
+function onActivateKey(e, activate) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  activate();
+}
+
 export default function Tasks({ compact = false }) {
   const isDark = useIsDarkTheme();
   const [data, setData] = useState(null);
@@ -76,7 +83,16 @@ export default function Tasks({ compact = false }) {
                 <div style={s.compactDone}>All done 🎉</div>
               ) : (
                 active.slice(0, 4).map(t => (
-                  <div key={t.id} style={s.compactItem} onClick={() => toggleTask(list.id, t.id)}>
+                  <div
+                    key={t.id}
+                    role="checkbox"
+                    tabIndex={0}
+                    aria-checked={t.done}
+                    aria-label={t.text}
+                    style={s.compactItem}
+                    onClick={() => toggleTask(list.id, t.id)}
+                    onKeyDown={e => onActivateKey(e, () => toggleTask(list.id, t.id))}
+                  >
                     <span style={s.compactDot} />
                     {t.text}
                   </div>
