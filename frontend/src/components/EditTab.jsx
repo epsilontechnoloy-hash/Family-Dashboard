@@ -3006,9 +3006,10 @@ function CalDAVCard({ isMobile }) {
   // Below a tablet's width the add row squeezed four fields into ~100px
   // each, so stack it there too, not just on a phone.
   const stackFields = isMobile || width < 1024;
-  // From 640 up a phone-wide card is over 500px, so the add form can pair its
-  // fields the way the source rows above it do instead of stacking them all.
-  const midTier = isMobile && width >= 640;
+  // From 640 up a card is over 500px wide, so the add form can pair its fields
+  // the way the source rows above it do instead of stacking every field — in the
+  // tablet tier too, where the rows are already side by side.
+  const pairedFields = width >= 640 && stackFields;
   const [sources, setSources] = useState(null);
   const [draft, setDraft] = useState({ name: '', url: '', username: '', password: '', color: '#3b82f6' });
   const [error, setError] = useState('');
@@ -3081,10 +3082,10 @@ function CalDAVCard({ isMobile }) {
 
   if (!sources) return <div style={s.empty}>Loading calendar accounts…</div>;
 
-  const addUrlStyle = midTier
+  const addUrlStyle = pairedFields
     ? { ...s.nameInput, minWidth: rem(220) }
     : { ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) };
-  const addCredentialStyle = midTier
+  const addCredentialStyle = pairedFields
     ? { ...s.nameInput, minWidth: rem(140) }
     : { ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) };
   const addNameInput = (
@@ -3160,7 +3161,7 @@ function CalDAVCard({ isMobile }) {
         {sources.length === 0 && <div style={s.emptySmall}>No CalDAV calendars yet</div>}
       </div>
 
-      {midTier ? (
+      {pairedFields ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: rem(8), marginTop: rem(14) }}>
           <div style={s.addRow}>{addColorInput}{addNameInput}</div>
           <div style={s.addRow}>{addUrlInput}{addButton}</div>
