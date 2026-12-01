@@ -706,8 +706,15 @@ async function fetchCalDAVEvents(source, startDate, endDate) {
 // account, no OAuth, and nothing to write back to — they're read-only by
 // nature, so every event they produce is `editable: false`.
 const ICS_FEED_CACHE_MS = 10 * 60 * 1000;
+// Serving the cached copy keeps the calendar instant, but a feed that has gone
+// dead shouldn't stay invisible until the cache expires. Once the copy is this
+// old, re-read it in the background so the next view carries the failure; the
+// current one still answers from cache. Guarded to one read per feed at a time,
+// so opening Home and Calendar or paging months can't pile up requests.
+const ICS_FEED_CHECK_MS = 60 * 1000;
 const ICS_FEED_COLORS = ['#0ea5e9', '#f97316', '#22c55e', '#a855f7', '#eab308', '#ec4899'];
 const icsFeedCache = new Map();
+const icsFeedChecks = new Set();
 
 // webcal:// is https:// with a hint that the OS should hand the link to a
 // calendar app; only http(s) is fetchable.
@@ -737,7 +744,13 @@ function getEnabledIcsFeeds() {
 // a few minutes instead of refetching on every render.
 async function fetchIcsFeedText(feed, force) {
   const cached = icsFeedCache.get(feed.id);
-  if (!force && cached && Date.now() - cached.at < ICS_FEED_CACHE_MS) return cached.text;
+  if (!force && cached) {
+    const age = Date.now() - cached.at;
+    if (age < ICS_FEED_CACHE_MS) {
+      if (age >= ICS_FEED_CHECK_MS) revalidateFeed(feed);
+      return cached.text;
+    }
+  }
 
   const res = await fetch(normalizeFeedUrl(feed.url), {
     headers: { 'User-Agent': 'FamilyDashboard/1.0 (calendar subscription)' },
@@ -759,6 +772,26 @@ function recordFeedRead(feed, status) {
   icsFeedStatus.set(feed.id, { at: new Date().toISOString(), ...status });
 }
 
+function recordFeedFailure(feed, err) {
+  console.error(`ICS feed error for ${feed.name}:`, err.message);
+  recordFeedRead(feed, { ok: false, error: err.message, events: 0 });
+  // The cached copy is what would otherwise keep painting events as if the feed
+  // were fine, so drop it: an unreadable feed shows nothing plus the warning,
+  // never a stale calendar that looks current.
+  icsFeedCache.delete(feed.id);
+}
+
+// Fire-and-forget re-read of a feed whose cached copy is getting old. The caller
+// has already answered from cache; whatever this finds is visible to the next
+// request, including a failure.
+function revalidateFeed(feed) {
+  if (icsFeedChecks.has(feed.id)) return;
+  icsFeedChecks.add(feed.id);
+  readFeed(feed, true)
+    .catch(err => recordFeedFailure(feed, err))
+    .finally(() => icsFeedChecks.delete(feed.id));
+}
+
 async function readFeed(feed, force) {
   const text = await fetchIcsFeedText(feed, force);
   const events = parseICalText(text, icsSourceFor(feed));
@@ -775,8 +808,7 @@ async function fetchIcsFeedEvents(feed, startDate, endDate) {
       return d >= startDate && d <= endDate;
     });
   } catch (err) {
-    console.error(`ICS feed error for ${feed.name}:`, err.message);
-    recordFeedRead(feed, { ok: false, error: err.message, events: 0 });
+    recordFeedFailure(feed, err);
     return [];
   }
 }
@@ -1842,8 +1874,7 @@ app.post('/api/ics-feeds/refresh', async (req, res) => {
     try {
       await readFeed(feed, true);
     } catch (err) {
-      console.error(`ICS feed error for ${feed.name}:`, err.message);
-      recordFeedRead(feed, { ok: false, error: err.message, events: 0 });
+      recordFeedFailure(feed, err);
     }
   }));
   res.json({ ok: true, statuses: Object.fromEntries(icsFeedStatus) });
