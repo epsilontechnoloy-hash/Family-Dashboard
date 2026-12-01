@@ -13,6 +13,13 @@ import Avatar from './Avatar';
 import AvatarCropModal from './AvatarCropModal';
 import { TABS as NAV_TABS, TOGGLEABLE_TAB_IDS } from './Sidebar';
 
+// Enter/Space on a focused element should do what a click does.
+function onActivateKey(e, activate) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  activate();
+}
+
 const DEFAULT_COUNTDOWN_COLOR = '#3b82f6';
 
 const SUB_TABS = [
@@ -529,6 +536,47 @@ const RESET_OPTIONS = ['daily', 'weekly', 'manual'];
 const CHORE_PERIOD_OPTIONS = [{ id: 'morning', label: '☀️ Morning' }, { id: 'afternoon', label: '🌤️ Afternoon' }, { id: 'nightly', label: '🌙 Nightly' }];
 const isChildPerson = person => person.type === 'child' || person.id.startsWith('kid');
 
+// A 1–5 star rating, as a radiogroup: one tab stop, arrows move (and select)
+// between stars, Enter/Space picks the focused one.
+function StarPicker({ value, onChange, label }) {
+  const stars = Math.min(Math.max(Number(value) || 1, 1), 5);
+  const [focusIdx, setFocusIdx] = useState(null);
+  const refs = useRef([]);
+  const tabStop = focusIdx ?? stars - 1;
+
+  function pick(idx) {
+    setFocusIdx(idx);
+    refs.current[idx]?.focus();
+    onChange(idx + 1);
+  }
+
+  return (
+    <div style={s.starPicker} role="radiogroup" aria-label={label}>
+      {[1, 2, 3, 4, 5].map(n => (
+        <span
+          key={n}
+          ref={el => { refs.current[n - 1] = el; }}
+          role="radio"
+          aria-checked={n === stars}
+          aria-label={`${n} star${n === 1 ? '' : 's'}`}
+          tabIndex={n - 1 === tabStop ? 0 : -1}
+          style={{ ...s.starPickerIcon, opacity: n <= stars ? 1 : 0.25, cursor: 'pointer' }}
+          onClick={() => pick(n - 1)}
+          onKeyDown={e => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); pick(n === 5 ? 0 : n); }
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); pick(n === 1 ? 4 : n - 2); }
+            else if (e.key === 'Home') { e.preventDefault(); pick(0); }
+            else if (e.key === 'End') { e.preventDefault(); pick(4); }
+            else onActivateKey(e, () => pick(n - 1));
+          }}
+        >
+          ⭐
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function ChoresEditor({ isMobile }) {
   const [data, setData] = useState(null);
   const [drafts, setDrafts] = useState({}); // personId -> { name, emoji, reset }
@@ -844,18 +892,7 @@ function ChoresEditor({ isMobile }) {
                   >
                     {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
                   </select>
-                  <div style={s.starPicker}>
-                    {[1, 2, 3, 4, 5].map(n => (
-                      <span
-                        key={n}
-                        style={{ ...s.starPickerIcon, opacity: n <= stars ? 1 : 0.25 }}
-                        onClick={() => setGrabsStars(chore.id, n)}
-                        title={`${n} star${n === 1 ? '' : 's'}`}
-                      >
-                        ⭐
-                      </span>
-                    ))}
-                  </div>
+                  <StarPicker value={stars} onChange={n => setGrabsStars(chore.id, n)} label={`${chore.name} stars`} />
                   <button style={s.trashBtn} onClick={() => deleteGrabsChore(chore.id)} title="Delete chore">
                     🗑️
                   </button>
@@ -996,18 +1033,7 @@ function ChoresEditor({ isMobile }) {
                       >
                         {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
-                      <div style={s.starPicker}>
-                        {[1, 2, 3, 4, 5].map(n => (
-                          <span
-                            key={n}
-                            style={{ ...s.starPickerIcon, opacity: n <= stars ? 1 : 0.25 }}
-                            onClick={() => setStars(person.id, chore.id, n)}
-                            title={`${n} star${n === 1 ? '' : 's'}`}
-                          >
-                            ⭐
-                          </span>
-                        ))}
-                      </div>
+                      <StarPicker value={stars} onChange={n => setStars(person.id, chore.id, n)} label={`${chore.name} stars`} />
                       <button style={s.trashBtn} onClick={() => deleteChore(person.id, chore.id)} title="Delete chore">
                         🗑️
                       </button>
@@ -1813,7 +1839,11 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
                 <div key={i} style={s.currentPill}>
                   <span
                     style={s.currentPillName}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Rename ${m}`}
                     onClick={() => startEditMeal(i, m)}
+                    onKeyDown={e => onActivateKey(e, () => startEditMeal(i, m))}
                     title="Click to rename"
                   >
                     {m}
@@ -1841,7 +1871,14 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
         {suggestions.length > 0 && (
           <div style={s.suggestions}>
             {suggestions.map(m => (
-              <div key={m.id} style={s.suggestionItem} onClick={() => setNameInput(m.name)}>
+              <div
+                key={m.id}
+                style={s.suggestionItem}
+                role="button"
+                tabIndex={0}
+                onClick={() => setNameInput(m.name)}
+                onKeyDown={e => onActivateKey(e, () => setNameInput(m.name))}
+              >
                 {m.name}
               </div>
             ))}
