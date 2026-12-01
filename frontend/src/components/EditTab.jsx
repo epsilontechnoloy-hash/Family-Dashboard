@@ -3006,6 +3006,9 @@ function CalDAVCard({ isMobile }) {
   // Below a tablet's width the add row squeezed four fields into ~100px
   // each, so stack it there too, not just on a phone.
   const stackFields = isMobile || width < 1024;
+  // From 640 up a phone-wide card is over 500px, so the add form can pair its
+  // fields the way the source rows above it do instead of stacking them all.
+  const midTier = isMobile && width >= 640;
   const [sources, setSources] = useState(null);
   const [draft, setDraft] = useState({ name: '', url: '', username: '', password: '', color: '#3b82f6' });
   const [error, setError] = useState('');
@@ -3078,6 +3081,62 @@ function CalDAVCard({ isMobile }) {
 
   if (!sources) return <div style={s.empty}>Loading calendar accounts…</div>;
 
+  const addUrlStyle = midTier
+    ? { ...s.nameInput, minWidth: rem(220) }
+    : { ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) };
+  const addCredentialStyle = midTier
+    ? { ...s.nameInput, minWidth: rem(140) }
+    : { ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) };
+  const addNameInput = (
+    <input
+      style={s.nameInput}
+      type="text"
+      placeholder="My calendar"
+      value={draft.name}
+      onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
+    />
+  );
+  const addUrlInput = (
+    <input
+      style={addUrlStyle}
+      type="url"
+      placeholder="https://…/calendars/me/"
+      value={draft.url}
+      onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
+    />
+  );
+  const addUsernameInput = (
+    <input
+      style={addCredentialStyle}
+      type="text"
+      placeholder="Username"
+      value={draft.username}
+      onChange={e => setDraft(prev => ({ ...prev, username: e.target.value }))}
+    />
+  );
+  const addPasswordInput = (
+    <input
+      style={addCredentialStyle}
+      type="password"
+      placeholder="Password"
+      autoComplete="new-password"
+      value={draft.password}
+      onChange={e => setDraft(prev => ({ ...prev, password: e.target.value }))}
+    />
+  );
+  const addColorInput = (
+    <input
+      style={s.colorInput}
+      type="color"
+      value={draft.color}
+      onChange={e => setDraft(prev => ({ ...prev, color: e.target.value }))}
+      title="Chip color"
+    />
+  );
+  const addButton = (
+    <button style={s.addBtn} onClick={addSource} disabled={busy || !draft.name.trim() || !draft.url.trim()}>Add</button>
+  );
+
   return (
     <div style={s.card}>
       <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="calendar" size={18} /> CalDAV Calendars</div>
@@ -3101,45 +3160,22 @@ function CalDAVCard({ isMobile }) {
         {sources.length === 0 && <div style={s.emptySmall}>No CalDAV calendars yet</div>}
       </div>
 
-      <div style={{ ...s.addRow, ...(stackFields ? s.addRowMobile : {}), marginTop: rem(14) }}>
-        <input
-          style={s.nameInput}
-          type="text"
-          placeholder="My calendar"
-          value={draft.name}
-          onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
-        />
-        <input
-          style={{ ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) }}
-          type="url"
-          placeholder="https://…/calendars/me/"
-          value={draft.url}
-          onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
-        />
-        <input
-          style={{ ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) }}
-          type="text"
-          placeholder="Username"
-          value={draft.username}
-          onChange={e => setDraft(prev => ({ ...prev, username: e.target.value }))}
-        />
-        <input
-          style={{ ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) }}
-          type="password"
-          placeholder="Password"
-          autoComplete="new-password"
-          value={draft.password}
-          onChange={e => setDraft(prev => ({ ...prev, password: e.target.value }))}
-        />
-        <input
-          style={s.colorInput}
-          type="color"
-          value={draft.color}
-          onChange={e => setDraft(prev => ({ ...prev, color: e.target.value }))}
-          title="Chip color"
-        />
-        <button style={s.addBtn} onClick={addSource} disabled={busy || !draft.name.trim() || !draft.url.trim()}>Add</button>
-      </div>
+      {midTier ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: rem(8), marginTop: rem(14) }}>
+          <div style={s.addRow}>{addColorInput}{addNameInput}</div>
+          <div style={s.addRow}>{addUrlInput}{addButton}</div>
+          <div style={s.addRow}>{addUsernameInput}{addPasswordInput}</div>
+        </div>
+      ) : (
+        <div style={{ ...s.addRow, ...(stackFields ? s.addRowMobile : {}), marginTop: rem(14) }}>
+          {addNameInput}
+          {addUrlInput}
+          {addUsernameInput}
+          {addPasswordInput}
+          {addColorInput}
+          {addButton}
+        </div>
+      )}
 
       <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(10) }}>
         <button style={s.addBtn} onClick={() => readNow(false)} disabled={busy}>{busy ? 'Working…' : 'Refresh calendars now'}</button>
