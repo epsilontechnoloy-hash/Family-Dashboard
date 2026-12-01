@@ -63,6 +63,12 @@ export default function Screensaver({ transitionSeconds = 6, brightness = 100, o
   // preventDefault there is silently a no-op — this needs a native listener
   // attached directly with passive:false to actually suppress the synthetic
   // click.
+  // Take focus so the overlay itself is the thing keys reach; otherwise a
+  // keyboard user is pressing keys at a screen that has no focus target.
+  useEffect(() => {
+    overlayRef.current?.focus();
+  }, []);
+
   useEffect(() => {
     const el = overlayRef.current;
     if (!el) return;
@@ -77,8 +83,17 @@ export default function Screensaver({ transitionSeconds = 6, brightness = 100, o
   return (
     <div
       ref={overlayRef}
+      role="button"
+      tabIndex={0}
+      aria-label="Dismiss screensaver"
       style={{ ...s.overlay, filter: `brightness(${brightness}%)` }}
       onClick={onDismiss}
+      onKeyDown={e => {
+        if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onDismiss();
+        }
+      }}
     >
       {hasPhotos ? (
         <>
