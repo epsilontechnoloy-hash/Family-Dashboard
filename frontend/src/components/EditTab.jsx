@@ -892,7 +892,7 @@ function ChoresEditor({ isMobile }) {
                   >
                     {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
                   </select>
-                  <StarPicker value={stars} onChange={n => setGrabsStars(chore.id, n)} label={`${chore.name} stars`} />
+                  <StarPicker value={stars} onChange={n => setGrabsStars(chore.id, n)} label={`Rating for ${chore.name}`} />
                   <button style={s.trashBtn} onClick={() => deleteGrabsChore(chore.id)} title="Delete chore">
                     🗑️
                   </button>
@@ -1033,7 +1033,7 @@ function ChoresEditor({ isMobile }) {
                       >
                         {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
-                      <StarPicker value={stars} onChange={n => setStars(person.id, chore.id, n)} label={`${chore.name} stars`} />
+                      <StarPicker value={stars} onChange={n => setStars(person.id, chore.id, n)} label={`Rating for ${chore.name}`} />
                       <button style={s.trashBtn} onClick={() => deleteChore(person.id, chore.id)} title="Delete chore">
                         🗑️
                       </button>
@@ -3174,11 +3174,15 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
         <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="camera" size={18} /> Photos</div>
 
         <div
+          role="button"
+          tabIndex={0}
+          aria-label="Add photos: drag and drop, or press Enter to browse"
           style={{ ...s.dropZone, ...(dragOver ? s.dropZoneActive : {}) }}
           onDragOver={e => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current && fileInputRef.current.click()}
+          onKeyDown={e => onActivateKey(e, () => fileInputRef.current && fileInputRef.current.click())}
         >
           <input
             ref={fileInputRef}

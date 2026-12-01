@@ -340,8 +340,12 @@ export default function Chores({ compact = false }) {
                 return (
                   <div
                     key={chore.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Unclaim ${chore.name} from ${doneByPerson ? doneByPerson.name : 'someone'}`}
                     style={{ ...s.compactItem, ...s.compactItemDone }}
                     onClick={() => unclaimChore(chore)}
+                    onKeyDown={e => onActivateKey(e, () => unclaimChore(chore))}
                     title="Tap to unclaim"
                   >
                     <span style={s.compactEmoji}>{chore.emoji}</span>
@@ -368,7 +372,15 @@ export default function Chores({ compact = false }) {
                 );
               }
               return (
-                <div key={chore.id} style={s.compactItem} onClick={() => setClaimingId(chore.id)}>
+                <div
+                  key={chore.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Claim ${chore.name}`}
+                  style={s.compactItem}
+                  onClick={() => setClaimingId(chore.id)}
+                  onKeyDown={e => onActivateKey(e, () => setClaimingId(chore.id))}
+                >
                   <span style={s.compactEmoji}>{chore.emoji}</span>
                   <span style={s.compactItemName}>{chore.name}</span>
                   <span style={s.compactItemStars}>{'⭐'.repeat(chore.stars || 1)}</span>
