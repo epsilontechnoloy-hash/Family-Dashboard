@@ -3003,13 +3003,10 @@ function IcsFeedsCard({ isMobile }) {
 // could only be cleared or fixed from the API.
 function CalDAVCard({ isMobile }) {
   const { width } = useScreenSize();
-  // Below a tablet's width the add row squeezed four fields into ~100px
-  // each, so stack it there too, not just on a phone.
-  const stackFields = isMobile || width < 1024;
-  // From 640 up a card is over 500px wide, so the add form can pair its fields
-  // the way the source rows above it do instead of stacking every field — in the
-  // tablet tier too, where the rows are already side by side.
-  const pairedFields = width >= 640 && stackFields;
+  // From 640 up the card is over 500px wide, so the add form and the source rows
+  // below it pair their fields — the address with its button, username with
+  // password — instead of giving each a full-width line. Phones stack them.
+  const paired = width >= 640;
   const [sources, setSources] = useState(null);
   const [draft, setDraft] = useState({ name: '', url: '', username: '', password: '', color: '#3b82f6' });
   const [error, setError] = useState('');
@@ -3082,12 +3079,12 @@ function CalDAVCard({ isMobile }) {
 
   if (!sources) return <div style={s.empty}>Loading calendar accounts…</div>;
 
-  const addUrlStyle = pairedFields
+  const addUrlStyle = paired
     ? { ...s.nameInput, minWidth: rem(220) }
-    : { ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) };
-  const addCredentialStyle = pairedFields
+    : { ...s.nameInput, ...s.fullWidthInput };
+  const addCredentialStyle = paired
     ? { ...s.nameInput, minWidth: rem(140) }
-    : { ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) };
+    : { ...s.nameInput, ...s.fullWidthInput };
   const addNameInput = (
     <input
       style={s.nameInput}
@@ -3153,6 +3150,7 @@ function CalDAVCard({ isMobile }) {
             key={source.id}
             source={source}
             isMobile={isMobile}
+            paired={paired}
             onPatched={replaceSource}
             onRemoved={() => removeSource(source.id)}
             onReadNow={() => readNow(true)}
@@ -3161,14 +3159,14 @@ function CalDAVCard({ isMobile }) {
         {sources.length === 0 && <div style={s.emptySmall}>No CalDAV calendars yet</div>}
       </div>
 
-      {pairedFields ? (
+      {paired ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: rem(8), marginTop: rem(14) }}>
           <div style={s.addRow}>{addColorInput}{addNameInput}</div>
           <div style={s.addRow}>{addUrlInput}{addButton}</div>
           <div style={s.addRow}>{addUsernameInput}{addPasswordInput}</div>
         </div>
       ) : (
-        <div style={{ ...s.addRow, ...(stackFields ? s.addRowMobile : {}), marginTop: rem(14) }}>
+        <div style={{ ...s.addRow, ...s.addRowMobile, marginTop: rem(14) }}>
           {addNameInput}
           {addUrlInput}
           {addUsernameInput}
@@ -3186,15 +3184,13 @@ function CalDAVCard({ isMobile }) {
 }
 
 // One CalDAV source you can edit: name, address, credentials, Show and remove.
-function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) {
-  const { width } = useScreenSize();
-  // A phone-wide card is already over 500px from 640 up, so the address with its
-  // Save button, and the two credential fields, fit side by side there instead
-  // of each taking a full-width line as the narrower phone widths have to.
-  const midTier = isMobile && width >= 640;
-  const credentialStyle = midTier
-    ? { ...s.nameInput, flex: 1, minWidth: rem(140) }
-    : { ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) };
+function CalDAVSourceRow({ source, isMobile, paired, onPatched, onRemoved, onReadNow }) {
+  // From 640 up the card pairs the address with Save and the two credentials;
+  // narrower than that each field takes a full-width line of its own.
+  const narrow = !paired;
+  const credentialStyle = narrow
+    ? { ...s.nameInput, ...s.fullWidthInput }
+    : { ...s.nameInput, minWidth: rem(140) };
   const [draft, setDraft] = useState({
     name: source.name || '',
     url: source.url || '',
@@ -3310,17 +3306,17 @@ function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) 
       {/* On a phone the address, credentials and Save stack full-width: side
           by side the URL field's minimum width overflowed the card, and the
           username/password pair squeezed the saved-password hint out of view. */}
-      <div style={{ ...s.row, ...s.rowWrap, ...(isMobile && !midTier ? s.addRowMobile : {}), marginTop: rem(2) }}>
+      <div style={{ ...s.row, ...s.rowWrap, ...(narrow ? s.addRowMobile : {}), marginTop: rem(2) }}>
         <input
-          style={{ ...s.nameInput, ...(isMobile && !midTier ? s.fullWidthInput : { flex: 1, minWidth: rem(220) }) }}
+          style={{ ...s.nameInput, ...(narrow ? s.fullWidthInput : { flex: 1, minWidth: rem(220) }) }}
           type="url"
           placeholder="CalDAV calendar URL"
           value={draft.url}
           onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
         />
-        {(!isMobile || midTier) && saveButton}
+        {!narrow && saveButton}
       </div>
-      <div style={{ ...s.row, ...s.rowWrap, ...(isMobile && !midTier ? s.addRowMobile : {}), marginTop: rem(2) }}>
+      <div style={{ ...s.row, ...s.rowWrap, ...(narrow ? s.addRowMobile : {}), marginTop: rem(2) }}>
         <input
           style={credentialStyle}
           type="text"
@@ -3336,7 +3332,7 @@ function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) 
           value={draft.password}
           onChange={e => setDraft(prev => ({ ...prev, password: e.target.value }))}
         />
-        {isMobile && !midTier && saveButton}
+        {narrow && saveButton}
       </div>
       {/* On its own line: in a phone-width field the hint was cut off mid-word. */}
       {source.hasPassword && (
