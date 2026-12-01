@@ -750,16 +750,33 @@ async function fetchIcsFeedText(feed, force) {
   return text;
 }
 
+// Last read of each feed, so a URL that has gone dead shows up in Manage
+// instead of silently contributing nothing. In memory only — after a restart
+// the feeds report "not read yet" until the next calendar load.
+const icsFeedStatus = new Map();
+
+function recordFeedRead(feed, status) {
+  icsFeedStatus.set(feed.id, { at: new Date().toISOString(), ...status });
+}
+
+async function readFeed(feed, force) {
+  const text = await fetchIcsFeedText(feed, force);
+  const events = parseICalText(text, icsSourceFor(feed));
+  recordFeedRead(feed, { ok: true, error: null, events: events.length });
+  return events;
+}
+
 async function fetchIcsFeedEvents(feed, startDate, endDate) {
   try {
-    const text = await fetchIcsFeedText(feed);
-    return parseICalText(text, icsSourceFor(feed)).filter(ev => {
+    const events = await readFeed(feed);
+    return events.filter(ev => {
       if (!ev.start) return false;
       const d = new Date(ev.start);
       return d >= startDate && d <= endDate;
     });
   } catch (err) {
     console.error(`ICS feed error for ${feed.name}:`, err.message);
+    recordFeedRead(feed, { ok: false, error: err.message, events: 0 });
     return [];
   }
 }
@@ -792,6 +809,7 @@ function parseICalText(icsText, source) {
       else if (line.startsWith('DURATION')) event.duration = line.split(':').slice(1).join(':').trim();
       else if (line.startsWith('UID:')) event.uid = line.slice(4).trim();
       else if (line.startsWith('RRULE:')) event.rrule = line.slice(6).trim();
+      else if (line.startsWith('EXDATE')) event.exdates = [...(event.exdates || []), line.split(':').slice(1).join(':').trim()];
       else if (line.startsWith('DESCRIPTION')) event.description = line.split(':').slice(1).join(':').replace(/\\n/g,'\n').trim();
       else if (line.startsWith('LOCATION')) event.location = line.split(':').slice(1).join(':').trim();
     }
@@ -837,8 +855,9 @@ function buildEvents(event, source) {
     return [{ ...base, start, end }];
   }
 
-  // Expand recurring events up to 2 years from now
-  const results = [];
+  // Expand recurring events up to 2 years from now (or until UNTIL/COUNT).
+  // BYDAY and EXDATE are what school and team feeds actually use: practice on
+  // Mon/Wed/Fri, and a single cancelled session excluded with EXDATE.
   const params = {};
   event.rrule.split(';').forEach(p => {
     const [k, v] = p.split('=');
@@ -847,39 +866,148 @@ function buildEvents(event, source) {
 
   const freq = params.FREQ;
   const count = parseInt(params.COUNT) || 200;
-  const until = params.UNTIL ? parseICalDate(params.UNTIL) : null;
+  const untilMs = params.UNTIL ? naiveToUtcMs(parseICalDate(params.UNTIL)) : null;
   const interval = parseInt(params.INTERVAL) || 1;
-  const byDay = params.BYDAY ? params.BYDAY.split(',') : null;
   const byMonthDay = params.BYMONTHDAY ? parseInt(params.BYMONTHDAY) : null;
+  const byDay = params.BYDAY
+    ? params.BYDAY.split(',')
+      .map(d => ({ nth: parseInt(d) || null, wd: DAY_CODES.indexOf(d.trim().slice(-2)) }))
+      .filter(d => d.wd >= 0)
+    : null;
 
-  let cur = new Date(start);
-  const endDate = until ? new Date(until) : new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000);
-  const startDate = new Date(start);
-  const duration = end ? new Date(end) - new Date(start) : 0;
+  const startMs = naiveToUtcMs(start);
+  const duration = end ? naiveToUtcMs(end) - startMs : 0;
+  const limitMs = untilMs ?? (Date.now() + 2 * 365 * 24 * 60 * 60 * 1000);
 
-  let iterations = 0;
-  while (cur <= endDate && iterations < count) {
-    iterations++;
-    const curEnd = new Date(cur.getTime() + duration);
-    results.push({
-      ...base,
-      id: `${base.id}_${iterations}`,
-      start: cur.toISOString().split('T')[0] + (allDay ? '' : 'T' + cur.toISOString().split('T')[1].slice(0,5)),
-      end: curEnd.toISOString().split('T')[0] + (allDay ? '' : 'T' + curEnd.toISOString().split('T')[1].slice(0,5)),
+  // EXDATE may appear on several lines, and each line may list more than one
+  // date ("EXDATE:20261208T170000,20261215T170000").
+  const excluded = new Set();
+  (event.exdates || []).forEach(line => {
+    String(line).split(',').forEach(v => {
+      const key = occurrenceKey(v, allDay);
+      if (key) excluded.add(key);
     });
+  });
 
-    // Advance to next occurrence
-    if (freq === 'DAILY') cur.setDate(cur.getDate() + interval);
-    else if (freq === 'WEEKLY') cur.setDate(cur.getDate() + 7 * interval);
-    else if (freq === 'MONTHLY') {
-      cur.setMonth(cur.getMonth() + interval);
-      if (byMonthDay) cur.setDate(byMonthDay);
+  const occurrences = [];
+  // COUNT counts recurrence instances, not surviving ones — an occurrence
+  // removed by EXDATE still uses up one of them (RFC 5545), so the counter
+  // ticks before the exclusion check.
+  let candidates = 0;
+  const push = ms => {
+    if (!Number.isFinite(ms) || ms < startMs || ms > limitMs) return;
+    candidates++;
+    if (excluded.has(formatOccurrence(ms, allDay))) return;
+    occurrences.push(ms);
+  };
+  // Monthly BYDAY lands on a calendar date; the start's time of day has to be
+  // carried over, or "2nd Tuesday at 7pm" would come back as midnight.
+  const timeOfDayMs = startMs - Date.UTC(
+    new Date(startMs).getUTCFullYear(), new Date(startMs).getUTCMonth(), new Date(startMs).getUTCDate()
+  );
+
+  if (freq === 'WEEKLY' && byDay) {
+    const weekStartMs = startMs - new Date(startMs).getUTCDay() * DAY_MS;
+    const sorted = [...byDay].sort((a, b) => a.wd - b.wd);
+    for (let week = 0; week < 600 && candidates < count; week++) {
+      const base = weekStartMs + week * 7 * interval * DAY_MS;
+      if (base > limitMs) break;
+      sorted.forEach(part => push(base + part.wd * DAY_MS));
     }
-    else if (freq === 'YEARLY') cur.setFullYear(cur.getFullYear() + interval);
-    else break;
+  } else if (freq === 'MONTHLY' && byDay) {
+    const startDate = new Date(startMs);
+    for (let month = 0; month < 120 && candidates < count; month++) {
+      const year = startDate.getUTCFullYear();
+      const m = startDate.getUTCMonth() + month * interval;
+      if (Date.UTC(year, m, 1) > limitMs) break;
+      byDay.forEach(part => {
+        if (part.nth) {
+          const ms = nthWeekdayOfMonth(year, m, part.wd, part.nth);
+          if (ms !== null) push(ms + timeOfDayMs);
+        } else {
+          const daysInMonth = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+          for (let d = 1; d <= daysInMonth; d++) {
+            const ms = Date.UTC(year, m, d);
+            if (new Date(ms).getUTCDay() === part.wd) push(ms + timeOfDayMs);
+          }
+        }
+      });
+    }
+  } else {
+    // Plain stepping for DAILY / WEEKLY / MONTHLY / YEARLY; BYDAY only filters
+    // DAILY here, and BYMONTHDAY pins the day of the month on MONTHLY.
+    let cur = startMs;
+    for (let i = 0; i < 1000 && candidates < count; i++) {
+      if (cur > limitMs) break;
+      const skip = freq === 'DAILY' && byDay && !byDay.some(part => part.wd === new Date(cur).getUTCDay());
+      if (!skip) push(cur);
+      if (freq === 'DAILY') cur += interval * DAY_MS;
+      else if (freq === 'WEEKLY') cur += 7 * interval * DAY_MS;
+      else if (freq === 'MONTHLY') {
+        const d = new Date(cur);
+        cur = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + interval, byMonthDay ?? d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
+      } else if (freq === 'YEARLY') {
+        const d = new Date(cur);
+        cur = Date.UTC(d.getUTCFullYear() + interval, d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
+      } else break;
+    }
   }
 
-  return results;
+  return occurrences.map((ms, i) => ({
+    ...base,
+    id: `${base.id}_${i + 1}`,
+    start: formatOccurrence(ms, allDay),
+    end: formatOccurrence(ms + duration, allDay),
+  }));
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+// Everything here works in the feed's wall-clock terms ("2026-12-01T17:00"),
+// so occurrences are computed and formatted as if in UTC — the same "treat
+// the feed's time as your time" rule the rest of the parser follows, but
+// without depending on the server process's own timezone.
+function naiveToUtcMs(str) {
+  const m = String(str || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!m) return NaN;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function formatOccurrence(ms, allDay) {
+  const d = new Date(ms);
+  const date = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+  return allDay ? date : `${date}T${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+}
+
+// "20261215T170000[Z]" / "20261215" (already stripped of parameters by the
+// parser) → the same key formatOccurrence produces, so EXDATE and occurrences
+// compare directly.
+function occurrenceKey(raw, allDay) {
+  const s = String(raw || '').trim().replace(/^.*:/, '').replace(/Z$/i, '');
+  if (!/^\d{8}/.test(s)) return null;
+  const date = `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  if (allDay) return date;
+  return `${date}T${s.slice(9, 11)}:${s.slice(11, 13)}`;
+}
+
+// 1st..5th weekday of a month, or -1 for the last one.
+function nthWeekdayOfMonth(year, month, weekday, nth) {
+  if (nth === -1) {
+    const lastDay = new Date(Date.UTC(year, month + 1, 0));
+    const back = (lastDay.getUTCDay() - weekday + 7) % 7;
+    return Date.UTC(year, month, lastDay.getUTCDate() - back);
+  }
+  if (nth < 1 || nth > 5) return null;
+  const first = new Date(Date.UTC(year, month, 1));
+  const forward = (weekday - first.getUTCDay() + 7) % 7;
+  const day = 1 + forward + (nth - 1) * 7;
+  if (day > new Date(Date.UTC(year, month + 1, 0)).getUTCDate()) return null;
+  return Date.UTC(year, month, day);
 }
 
 function unfoldLines(lines) {
@@ -1690,13 +1818,26 @@ app.post('/api/calendars', (req, res) => {
 // Read-only calendar subscriptions (.ics / webcal URLs)
 app.get('/api/ics-feeds', (req, res) => {
   const data = readJSON(FILES.icsFeeds, { feeds: [] });
-  res.json({ feeds: data.feeds || [] });
+  res.json({
+    feeds: (data.feeds || []).map(feed => ({ ...feed, status: icsFeedStatus.get(feed.id) || null })),
+  });
 });
 
 // Must come before the /:id route, or "refresh" would be read as an id.
-app.post('/api/ics-feeds/refresh', (req, res) => {
+// Reads every feed now rather than just dropping the cache, so the Manage card
+// can report what each URL actually did.
+app.post('/api/ics-feeds/refresh', async (req, res) => {
   icsFeedCache.clear();
-  res.json({ ok: true });
+  const feeds = (readJSON(FILES.icsFeeds, { feeds: [] }).feeds || []).filter(f => f.url);
+  await Promise.all(feeds.map(async feed => {
+    try {
+      await readFeed(feed, true);
+    } catch (err) {
+      console.error(`ICS feed error for ${feed.name}:`, err.message);
+      recordFeedRead(feed, { ok: false, error: err.message, events: 0 });
+    }
+  }));
+  res.json({ ok: true, statuses: Object.fromEntries(icsFeedStatus) });
 });
 
 app.post('/api/ics-feeds', (req, res) => {

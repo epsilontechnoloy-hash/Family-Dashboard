@@ -2818,6 +2818,24 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
 // Read-only calendar subscriptions: any .ics / webcal URL (Apple's public
 // calendar, Outlook's published calendar, a school or team feed) shows up on
 // the Calendar alongside the connected accounts, with its own color and chip.
+function feedReadAgo(iso) {
+  if (!iso) return '';
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} d ago`;
+}
+
+// A feed that 404s, or serves an HTML login page instead of iCalendar, is
+// otherwise invisible — it just quietly contributes no events.
+function feedStatusText(status) {
+  if (!status) return 'Not read yet';
+  if (!status.ok) return `Couldn't read it ${feedReadAgo(status.at)}: ${status.error}`;
+  return `Read ${feedReadAgo(status.at)} · ${status.events} event${status.events === 1 ? '' : 's'}`;
+}
+
 function IcsFeedsCard({ isMobile }) {
   const [feeds, setFeeds] = useState(null);
   const [draft, setDraft] = useState({ name: '', url: '', color: '#0ea5e9' });
@@ -2839,8 +2857,12 @@ function IcsFeedsCard({ isMobile }) {
       const res = await api.addIcsFeed(draft.name.trim(), draft.url.trim(), draft.color);
       setFeeds(prev => [...(prev || []), res.feed]);
       setDraft(prev => ({ ...prev, name: '', url: '' }));
-      setNote('Added — its events appear on the Calendar once the feed is read.');
+      setNote('Added — reading the feed now.');
       setTimeout(() => setNote(''), 4000);
+      // Read it straight away so a bad URL is reported here, not discovered
+      // later as a silently empty calendar.
+      const read = await api.refreshIcsFeeds().catch(() => null);
+      if (read?.statuses) setFeeds(prev => prev.map(f => ({ ...f, status: read.statuses[f.id] ?? f.status })));
     } catch (err) {
       setError(err.message || 'Could not add that feed');
     } finally {
@@ -2869,8 +2891,9 @@ function IcsFeedsCard({ isMobile }) {
   async function refreshAll() {
     setBusy(true);
     try {
-      await api.refreshIcsFeeds();
-      setNote('Cleared the cached copies — the next calendar load re-reads every feed.');
+      const read = await api.refreshIcsFeeds();
+      if (read?.statuses) setFeeds(prev => prev.map(f => ({ ...f, status: read.statuses[f.id] ?? f.status })));
+      setNote('Re-read every feed — see the result under each one.');
       setTimeout(() => setNote(''), 4000);
     } catch (err) {
       setError(err.message || 'Could not refresh feeds');
@@ -2892,27 +2915,38 @@ function IcsFeedsCard({ isMobile }) {
 
       <div style={s.list}>
         {feeds.map(feed => (
-          <div key={feed.id} style={{ ...s.row, ...s.rowWrap }}>
-            <input
-              style={s.colorInput}
-              type="color"
-              value={feed.color}
-              onChange={e => patchFeed(feed.id, { color: e.target.value })}
-              title="Chip color"
-            />
-            <span style={s.rowName}>{feed.name}</span>
-            <label style={{ ...s.periodLabel, marginLeft: 'auto' }} title="Show this feed on the Calendar">
+          <div key={feed.id}>
+            <div style={{ ...s.row, ...s.rowWrap }}>
               <input
-                style={s.checkbox}
-                type="checkbox"
-                checked={feed.enabled !== false}
-                onChange={e => patchFeed(feed.id, { enabled: e.target.checked })}
+                style={s.colorInput}
+                type="color"
+                value={feed.color}
+                onChange={e => patchFeed(feed.id, { color: e.target.value })}
+                title="Chip color"
               />
-              Show
-            </label>
-            <button style={s.trashBtn} onClick={() => removeFeed(feed.id)} title="Remove this feed" aria-label={`Remove ${feed.name}`}>
-              <Icon name="trash" size={16} />
-            </button>
+              <span style={s.rowName}>{feed.name}</span>
+              <label style={{ ...s.periodLabel, marginLeft: 'auto' }} title="Show this feed on the Calendar">
+                <input
+                  style={s.checkbox}
+                  type="checkbox"
+                  checked={feed.enabled !== false}
+                  onChange={e => patchFeed(feed.id, { enabled: e.target.checked })}
+                />
+                Show
+              </label>
+              <button style={s.trashBtn} onClick={() => removeFeed(feed.id)} title="Remove this feed" aria-label={`Remove ${feed.name}`}>
+                <Icon name="trash" size={16} />
+              </button>
+            </div>
+            <div
+              style={{
+                ...s.emptySmall,
+                margin: rem('0 0 8px 2px'),
+                ...(feed.status && !feed.status.ok ? { color: 'var(--red-text)' } : {}),
+              }}
+            >
+              {feedStatusText(feed.status)}
+            </div>
           </div>
         ))}
         {feeds.length === 0 && <div style={s.emptySmall}>No subscriptions yet</div>}
