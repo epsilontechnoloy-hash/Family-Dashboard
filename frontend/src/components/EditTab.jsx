@@ -3290,7 +3290,10 @@ function CalDAVSourceRow({ source, isMobile, paired, onPatched, onRemoved, onRea
   );
 
   return (
-    <div>
+    // Every field below is named the same in each row, so the row itself is a
+    // group named after its calendar — otherwise "Calendar name" or "Password"
+    // gives no clue which source it belongs to.
+    <div role="group" aria-label={`Calendar: ${source.name || 'untitled'}`}>
       {isMobile ? (
         <>
           {/* On a phone the row wrapped into three: the colour alone, then
