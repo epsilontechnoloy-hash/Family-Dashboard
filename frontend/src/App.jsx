@@ -147,9 +147,12 @@ export default function App() {
     localStorage.setItem('activeTab', tab);
   }, [tab]);
 
+  // Re-read on every visit to the Calendar, so a calendar or subscribed feed
+  // added in Manage shows up as a chip without reloading the page.
   useEffect(() => {
+    if (tab !== 'calendar') return;
     api.calendarChips().then(res => setCalendarSources(res.sources || [])).catch(console.error);
-  }, []);
+  }, [tab]);
 
   useEffect(() => {
     api.getScreensaverSettings().then(setScreensaverSettings).catch(console.error);

@@ -2809,7 +2809,145 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
           <button style={s.addBtn} onClick={() => api.startGoogleAuth()}>+ Connect Google Account</button>
         </div>
       </div>
+
+      <IcsFeedsCard isMobile={isMobile} />
     </>
+  );
+}
+
+// Read-only calendar subscriptions: any .ics / webcal URL (Apple's public
+// calendar, Outlook's published calendar, a school or team feed) shows up on
+// the Calendar alongside the connected accounts, with its own color and chip.
+function IcsFeedsCard({ isMobile }) {
+  const [feeds, setFeeds] = useState(null);
+  const [draft, setDraft] = useState({ name: '', url: '', color: '#0ea5e9' });
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.icsFeeds()
+      .then(res => setFeeds(res.feeds || []))
+      .catch(err => setError(err.message || 'Could not load subscriptions'));
+  }, []);
+
+  async function addFeed() {
+    if (!draft.name.trim() || !draft.url.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api.addIcsFeed(draft.name.trim(), draft.url.trim(), draft.color);
+      setFeeds(prev => [...(prev || []), res.feed]);
+      setDraft(prev => ({ ...prev, name: '', url: '' }));
+      setNote('Added — its events appear on the Calendar once the feed is read.');
+      setTimeout(() => setNote(''), 4000);
+    } catch (err) {
+      setError(err.message || 'Could not add that feed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function patchFeed(id, patch) {
+    setFeeds(prev => prev.map(f => (f.id === id ? { ...f, ...patch } : f)));
+    try {
+      await api.updateIcsFeed(id, patch);
+    } catch (err) {
+      setError(err.message || 'Could not save that change');
+    }
+  }
+
+  async function removeFeed(id) {
+    setFeeds(prev => prev.filter(f => f.id !== id));
+    try {
+      await api.deleteIcsFeed(id);
+    } catch (err) {
+      setError(err.message || 'Could not remove that feed');
+    }
+  }
+
+  async function refreshAll() {
+    setBusy(true);
+    try {
+      await api.refreshIcsFeeds();
+      setNote('Cleared the cached copies — the next calendar load re-reads every feed.');
+      setTimeout(() => setNote(''), 4000);
+    } catch (err) {
+      setError(err.message || 'Could not refresh feeds');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!feeds) return <div style={s.empty}>Loading calendar subscriptions…</div>;
+
+  return (
+    <div style={s.card}>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="calendar" size={18} /> Calendar Subscriptions</div>
+      <div style={{ ...s.noticeText, marginBottom: rem(10) }}>
+        Read-only. Paste an iCalendar link (.ics or webcal://) from Apple, Outlook, your school or a team — it shows up on the Calendar with its own color and filter chip.
+      </div>
+      {error && <div style={{ ...s.noticeText, color: 'var(--red-text)', display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="alert-triangle" size={15} /> {error}</div>}
+      {note && <div style={{ ...s.noticeText, display: 'flex', alignItems: 'center', gap: rem(6) }}><Icon name="check" size={15} style={{ color: 'var(--green-text)' }} /> {note}</div>}
+
+      <div style={s.list}>
+        {feeds.map(feed => (
+          <div key={feed.id} style={{ ...s.row, ...s.rowWrap }}>
+            <input
+              style={s.colorInput}
+              type="color"
+              value={feed.color}
+              onChange={e => patchFeed(feed.id, { color: e.target.value })}
+              title="Chip color"
+            />
+            <span style={s.rowName}>{feed.name}</span>
+            <label style={{ ...s.periodLabel, marginLeft: 'auto' }} title="Show this feed on the Calendar">
+              <input
+                style={s.checkbox}
+                type="checkbox"
+                checked={feed.enabled !== false}
+                onChange={e => patchFeed(feed.id, { enabled: e.target.checked })}
+              />
+              Show
+            </label>
+            <button style={s.trashBtn} onClick={() => removeFeed(feed.id)} title="Remove this feed" aria-label={`Remove ${feed.name}`}>
+              <Icon name="trash" size={16} />
+            </button>
+          </div>
+        ))}
+        {feeds.length === 0 && <div style={s.emptySmall}>No subscriptions yet</div>}
+      </div>
+
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(14) }}>
+        <input
+          style={s.nameInput}
+          type="text"
+          placeholder="School calendar"
+          value={draft.name}
+          onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
+        />
+        <input
+          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
+          type="url"
+          placeholder="https://…/calendar.ics"
+          value={draft.url}
+          onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
+          onKeyDown={e => { if (e.key === 'Enter') addFeed(); }}
+        />
+        <input
+          style={s.colorInput}
+          type="color"
+          value={draft.color}
+          onChange={e => setDraft(prev => ({ ...prev, color: e.target.value }))}
+          title="Chip color"
+        />
+        <button style={s.addBtn} onClick={addFeed} disabled={busy || !draft.name.trim() || !draft.url.trim()}>Add</button>
+      </div>
+
+      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(10) }}>
+        <button style={s.addBtn} onClick={refreshAll} disabled={busy}>{busy ? 'Working…' : 'Refresh feeds now'}</button>
+      </div>
+    </div>
   );
 }
 

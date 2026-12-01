@@ -26,6 +26,7 @@ const FILES = {
   meals: path.join(DATA_DIR, 'meals.json'),
   schedule: path.join(DATA_DIR, 'schedule.json'),
   calendars: path.join(DATA_DIR, 'calendars.json'),
+  icsFeeds: path.join(DATA_DIR, 'ics-feeds.json'),
   mealLibrary: path.join(DATA_DIR, 'meal-library.json'),
   shoppingList: path.join(DATA_DIR, 'shopping-list.json'),
   people: path.join(DATA_DIR, 'people.json'),
@@ -600,6 +601,10 @@ function initDefaults() {
     });
   }
 
+  if (!fs.existsSync(FILES.icsFeeds)) {
+    writeJSON(FILES.icsFeeds, { feeds: [] });
+  }
+
   if (!fs.existsSync(PHOTOS_DIR)) {
     fs.mkdirSync(PHOTOS_DIR, { recursive: true });
   }
@@ -692,6 +697,108 @@ async function fetchCalDAVEvents(source, startDate, endDate) {
   }
 }
 
+// One iCalendar body (a fetched .ics file, or one calendar-data block lifted
+// out of a CalDAV report) → this app's event shape. Shared by both so a
+// subscribed feed and a CalDAV calendar can't drift in how they read events.
+// ── Subscribed calendars (.ics / webcal) ────────────────────────────────────
+// Apple's "public calendar", Outlook's published calendar, a school or team
+// feed: all of these are just a URL that returns an iCalendar file. No
+// account, no OAuth, and nothing to write back to — they're read-only by
+// nature, so every event they produce is `editable: false`.
+const ICS_FEED_CACHE_MS = 10 * 60 * 1000;
+const ICS_FEED_COLORS = ['#0ea5e9', '#f97316', '#22c55e', '#a855f7', '#eab308', '#ec4899'];
+const icsFeedCache = new Map();
+
+// webcal:// is https:// with a hint that the OS should hand the link to a
+// calendar app; only http(s) is fetchable.
+function normalizeFeedUrl(raw) {
+  return String(raw || '').trim().replace(/^webcal:\/\//i, 'https://');
+}
+
+// The chip id has to match what the events are tagged with, so both come from
+// here — same rule the Google chips follow.
+function icsSourceFor(feed) {
+  return {
+    id: `ics_${feed.id}`,
+    name: feed.name,
+    color: feed.color,
+    connectionType: 'ics',
+    calendarOrder: 1000,
+  };
+}
+
+function getEnabledIcsFeeds() {
+  const data = readJSON(FILES.icsFeeds, { feeds: [] });
+  return (data.feeds || []).filter(f => f.enabled !== false && f.url);
+}
+
+// A month view can re-request the same feed several times (month arrows, Home
+// plus Calendar) — the file only changes when the school does, so hold it for
+// a few minutes instead of refetching on every render.
+async function fetchIcsFeedText(feed, force) {
+  const cached = icsFeedCache.get(feed.id);
+  if (!force && cached && Date.now() - cached.at < ICS_FEED_CACHE_MS) return cached.text;
+
+  const res = await fetch(normalizeFeedUrl(feed.url), {
+    headers: { 'User-Agent': 'FamilyDashboard/1.0 (calendar subscription)' },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  if (!/BEGIN:VCALENDAR/i.test(text)) throw new Error('URL did not return an iCalendar file');
+
+  icsFeedCache.set(feed.id, { at: Date.now(), text });
+  return text;
+}
+
+async function fetchIcsFeedEvents(feed, startDate, endDate) {
+  try {
+    const text = await fetchIcsFeedText(feed);
+    return parseICalText(text, icsSourceFor(feed)).filter(ev => {
+      if (!ev.start) return false;
+      const d = new Date(ev.start);
+      return d >= startDate && d <= endDate;
+    });
+  } catch (err) {
+    console.error(`ICS feed error for ${feed.name}:`, err.message);
+    return [];
+  }
+}
+
+function parseICalText(icsText, source) {
+  const events = [];
+  try {
+    const lines = unfoldLines(String(icsText).split(/\r?\n/));
+    let inEvent = false;
+    let inAlarm = false;
+    let event = {};
+
+    for (let line of lines) {
+      line = line.trim();
+      if (line === 'BEGIN:VEVENT') { inEvent = true; inAlarm = false; event = {}; continue; }
+      if (line === 'BEGIN:VALARM') { inAlarm = true; continue; }
+      if (line === 'END:VALARM') { inAlarm = false; continue; }
+      if (line === 'END:VEVENT') {
+        if (event.dtstart && event.summary) {
+          const parsed = buildEvents(event, source);
+          events.push(...parsed);
+        }
+        inEvent = false; inAlarm = false; continue;
+      }
+      if (!inEvent || inAlarm) continue;
+
+      if (line.startsWith('SUMMARY')) event.summary = line.split(':').slice(1).join(':').replace(/\\n/g,'\n').replace(/\\,/g,',').trim();
+      else if (line.startsWith('DTSTART')) { event.dtstart = line.split(':').slice(1).join(':').trim(); event.dtstart_raw = line; }
+      else if (line.startsWith('DTEND')) event.dtend = line.split(':').slice(1).join(':').trim();
+      else if (line.startsWith('DURATION')) event.duration = line.split(':').slice(1).join(':').trim();
+      else if (line.startsWith('UID:')) event.uid = line.slice(4).trim();
+      else if (line.startsWith('RRULE:')) event.rrule = line.slice(6).trim();
+      else if (line.startsWith('DESCRIPTION')) event.description = line.split(':').slice(1).join(':').replace(/\\n/g,'\n').trim();
+      else if (line.startsWith('LOCATION')) event.location = line.split(':').slice(1).join(':').trim();
+    }
+  } catch (e) { console.error('Parse error:', e.message); }
+  return events;
+}
+
 function parseICalData(xmlText, source) {
   const events = [];
   const calDataMatches = xmlText.match(/<[^:]*:?calendar-data[^>]*>([\s\S]*?)<\/[^:]*:?calendar-data>/gi) || [];
@@ -699,37 +806,7 @@ function parseICalData(xmlText, source) {
   for (const block of calDataMatches) {
     const icalContent = block.replace(/<[^>]+>/g, '').trim();
     if (!icalContent) continue;
-
-    try {
-      const lines = unfoldLines(icalContent.split(/\r?\n/));
-      let inEvent = false;
-      let inAlarm = false;
-      let event = {};
-
-      for (let line of lines) {
-        line = line.trim();
-        if (line === 'BEGIN:VEVENT') { inEvent = true; inAlarm = false; event = {}; continue; }
-        if (line === 'BEGIN:VALARM') { inAlarm = true; continue; }
-        if (line === 'END:VALARM') { inAlarm = false; continue; }
-        if (line === 'END:VEVENT') {
-          if (event.dtstart && event.summary) {
-            const parsed = buildEvents(event, source);
-            events.push(...parsed);
-          }
-          inEvent = false; inAlarm = false; continue;
-        }
-        if (!inEvent || inAlarm) continue;
-
-        if (line.startsWith('SUMMARY')) event.summary = line.split(':').slice(1).join(':').replace(/\\n/g,'\n').replace(/\\,/g,',').trim();
-        else if (line.startsWith('DTSTART')) { event.dtstart = line.split(':').slice(1).join(':').trim(); event.dtstart_raw = line; }
-        else if (line.startsWith('DTEND')) event.dtend = line.split(':').slice(1).join(':').trim();
-        else if (line.startsWith('DURATION')) event.duration = line.split(':').slice(1).join(':').trim();
-        else if (line.startsWith('UID:')) event.uid = line.slice(4).trim();
-        else if (line.startsWith('RRULE:')) event.rrule = line.slice(6).trim();
-        else if (line.startsWith('DESCRIPTION')) event.description = line.split(':').slice(1).join(':').replace(/\\n/g,'\n').trim();
-        else if (line.startsWith('LOCATION')) event.location = line.split(':').slice(1).join(':').trim();
-      }
-    } catch (e) { console.error('Parse error:', e.message); }
+    events.push(...parseICalText(icalContent, source));
   }
   return events;
 }
@@ -751,8 +828,8 @@ function buildEvents(event, source) {
     // CalDAV sources don't have a user-orderable position (only the Google
     // multi-calendar picker does) — sort them after any explicitly ordered
     // Google calendar's all-day events by default.
-    calendarOrder: 999,
-    connectionType: 'caldav',
+    calendarOrder: source.calendarOrder ?? 999,
+    connectionType: source.connectionType || 'caldav',
     editable: false,
   };
 
@@ -1248,17 +1325,22 @@ app.get('/api/events', async (req, res) => {
     const enabledSources = calData.sources.filter(s => s.enabled);
     const googleTokensData = readJSON(FILES.googleTokens, { accounts: [] });
 
-    const [caldavResults, googleResults] = await Promise.all([
+    const [caldavResults, googleResults, icsResults] = await Promise.all([
       Promise.all(enabledSources.map(source => fetchCalDAVEvents(source, start, end))),
       Promise.all(googleTokensData.accounts.map(account => fetchGoogleEvents(account, start, end))),
+      Promise.all(getEnabledIcsFeeds().map(feed => fetchIcsFeedEvents(feed, start, end))),
     ]);
 
     const caldavFlat = caldavResults.flat();
     const { events: googleFlat, removed: mergedGoogleDupes } = dedupeGoogleEvents(googleResults.flat());
     const { events: dedupedCaldav, removed } = dedupeCaldavAgainstGoogle(caldavFlat, googleFlat);
-    console.log(`[/api/events] ${removed} duplicate event(s) removed (CalDAV vs OAuth), ${mergedGoogleDupes} merged into multi-calendar events (Google cross-calendar) for ${y}-${m + 1}`);
+    // A subscribed feed often mirrors a calendar that's also connected to
+    // Google (the school feed and the school's Google calendar, say) — keep
+    // the Google copy, which is the one that can be edited.
+    const { events: icsFlat, removed: icsDupes } = dedupeCaldavAgainstGoogle(icsResults.flat(), googleFlat);
+    console.log(`[/api/events] ${removed} duplicate event(s) removed (CalDAV vs OAuth), ${icsDupes} feed duplicate(s) removed, ${mergedGoogleDupes} merged into multi-calendar events (Google cross-calendar) for ${y}-${m + 1}`);
 
-    res.json({ events: sortEventsForDisplay([...dedupedCaldav, ...googleFlat]) });
+    res.json({ events: sortEventsForDisplay([...dedupedCaldav, ...icsFlat, ...googleFlat]) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
@@ -1587,6 +1669,12 @@ app.get('/api/calendar-chips', (req, res) => {
       });
     });
   });
+  // Subscribed feeds get chips too — that's what puts them in the filter row
+  // and lets them be hidden/soloed like any connected calendar. Ordered after
+  // the Google calendars so an existing setup's chip order doesn't shift.
+  getEnabledIcsFeeds().forEach((feed, i) => {
+    chips.push({ id: `ics_${feed.id}`, name: feed.name, color: feed.color, order: 1000 + i });
+  });
   chips.sort((a, b) => a.order - b.order);
   res.json({ sources: chips });
 });
@@ -1596,6 +1684,70 @@ app.post('/api/calendars', (req, res) => {
   const { id, name, color, url, username, password } = req.body;
   data.sources.push({ id: id || Date.now().toString(), name, color, url, username, password, enabled: true });
   writeJSON(FILES.calendars, data);
+  res.json({ ok: true });
+});
+
+// Read-only calendar subscriptions (.ics / webcal URLs)
+app.get('/api/ics-feeds', (req, res) => {
+  const data = readJSON(FILES.icsFeeds, { feeds: [] });
+  res.json({ feeds: data.feeds || [] });
+});
+
+// Must come before the /:id route, or "refresh" would be read as an id.
+app.post('/api/ics-feeds/refresh', (req, res) => {
+  icsFeedCache.clear();
+  res.json({ ok: true });
+});
+
+app.post('/api/ics-feeds', (req, res) => {
+  const { name, color } = req.body;
+  const url = normalizeFeedUrl(req.body.url);
+  if (!String(name || '').trim() || !url) {
+    return res.status(400).json({ error: 'A name and a calendar URL are required' });
+  }
+  if (!/^https?:\/\//i.test(url)) {
+    return res.status(400).json({ error: 'URL must start with http://, https:// or webcal://' });
+  }
+  const data = readJSON(FILES.icsFeeds, { feeds: [] });
+  data.feeds = data.feeds || [];
+  const feed = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name: String(name).trim(),
+    url,
+    color: color || ICS_FEED_COLORS[data.feeds.length % ICS_FEED_COLORS.length],
+    enabled: true,
+  };
+  data.feeds.push(feed);
+  writeJSON(FILES.icsFeeds, data);
+  icsFeedCache.delete(feed.id);
+  res.json({ ok: true, feed });
+});
+
+app.post('/api/ics-feeds/:id', (req, res) => {
+  const data = readJSON(FILES.icsFeeds, { feeds: [] });
+  const feed = (data.feeds || []).find(f => f.id === req.params.id);
+  if (!feed) return res.status(404).json({ error: 'Feed not found' });
+  const { name, color, enabled } = req.body;
+  if (name !== undefined) feed.name = String(name).trim() || feed.name;
+  if (color !== undefined) feed.color = color;
+  if (enabled !== undefined) feed.enabled = !!enabled;
+  if (req.body.url !== undefined) {
+    const url = normalizeFeedUrl(req.body.url);
+    if (!/^https?:\/\//i.test(url)) {
+      return res.status(400).json({ error: 'URL must start with http://, https:// or webcal://' });
+    }
+    feed.url = url;
+    icsFeedCache.delete(feed.id);
+  }
+  writeJSON(FILES.icsFeeds, data);
+  res.json({ ok: true, feed });
+});
+
+app.delete('/api/ics-feeds/:id', (req, res) => {
+  const data = readJSON(FILES.icsFeeds, { feeds: [] });
+  const next = (data.feeds || []).filter(f => f.id !== req.params.id);
+  writeJSON(FILES.icsFeeds, { ...data, feeds: next });
+  icsFeedCache.delete(req.params.id);
   res.json({ ok: true });
 });
 
