@@ -3150,6 +3150,11 @@ function CalDAVCard({ isMobile }) {
 
 // One CalDAV source you can edit: name, address, credentials, Show and remove.
 function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) {
+  const { width } = useScreenSize();
+  // A phone-wide card is already over 500px from 640 up, so the address and its
+  // Save button fit side by side there — no need to stack a full-width URL
+  // above a full-width Save as the narrower phone widths have to.
+  const urlSaveSideBySide = isMobile && width >= 640;
   const [draft, setDraft] = useState({
     name: source.name || '',
     url: source.url || '',
@@ -3265,15 +3270,15 @@ function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) 
       {/* On a phone the address, credentials and Save stack full-width: side
           by side the URL field's minimum width overflowed the card, and the
           username/password pair squeezed the saved-password hint out of view. */}
-      <div style={{ ...s.row, ...s.rowWrap, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(2) }}>
+      <div style={{ ...s.row, ...s.rowWrap, ...(isMobile && !urlSaveSideBySide ? s.addRowMobile : {}), marginTop: rem(2) }}>
         <input
-          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : { flex: 1, minWidth: rem(220) }) }}
+          style={{ ...s.nameInput, ...(isMobile && !urlSaveSideBySide ? s.fullWidthInput : { flex: 1, minWidth: rem(220) }) }}
           type="url"
           placeholder="CalDAV calendar URL"
           value={draft.url}
           onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
         />
-        {!isMobile && saveButton}
+        {(!isMobile || urlSaveSideBySide) && saveButton}
       </div>
       <div style={{ ...s.row, ...s.rowWrap, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(2) }}>
         <input
@@ -3291,7 +3296,7 @@ function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) 
           value={draft.password}
           onChange={e => setDraft(prev => ({ ...prev, password: e.target.value }))}
         />
-        {isMobile && saveButton}
+        {isMobile && !urlSaveSideBySide && saveButton}
       </div>
       {/* On its own line: in a phone-width field the hint was cut off mid-word. */}
       {source.hasPassword && (
