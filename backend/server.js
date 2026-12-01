@@ -1893,12 +1893,12 @@ app.get('/api/calendars', (req, res) => {
   const peopleData = readJSON(FILES.people, { people: [] });
   const nameById = {};
   (peopleData.people || []).forEach(p => { nameById[p.id] = p.name; });
-  // Don't expose passwords; say whether one is saved instead, use the current
-  // person name where the source id matches a person, and report how the last
-  // read went so the Manage card can show it per source.
+  // Don't expose passwords; say whether one is saved instead. A saved name is
+  // the one to keep — a person's name only fills in where a source has none,
+  // or renaming a calendar here would be undone on the next load.
   const safe = (data.sources || []).map(({ password, ...rest }) => ({
     ...rest,
-    ...(nameById[rest.id] ? { name: nameById[rest.id] } : {}),
+    ...(!rest.name && nameById[rest.id] ? { name: nameById[rest.id] } : {}),
     hasPassword: Boolean(password),
     status: caldavSourceStatus.get(rest.id) || null,
   }));
