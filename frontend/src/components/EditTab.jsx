@@ -3099,6 +3099,7 @@ function CalDAVCard({ isMobile }) {
       style={addUrlStyle}
       type="url"
       placeholder="https://…/calendars/me/"
+      aria-label="Calendar URL"
       value={draft.url}
       onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
     />
@@ -3128,7 +3129,8 @@ function CalDAVCard({ isMobile }) {
       type="color"
       value={draft.color}
       onChange={e => setDraft(prev => ({ ...prev, color: e.target.value }))}
-      title="Chip color"
+      title="Colour"
+      aria-label="Colour"
     />
   );
   const addButton = (
@@ -3259,7 +3261,8 @@ function CalDAVSourceRow({ source, isMobile, paired, onPatched, onRemoved, onRea
       type="color"
       value={source.color || '#3b82f6'}
       onChange={e => patch({ color: e.target.value })}
-      title="Chip color"
+      title="Colour"
+      aria-label="Colour"
     />
   );
   const nameField = (style) => (
