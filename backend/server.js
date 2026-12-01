@@ -1567,14 +1567,21 @@ app.get('/api/events', async (req, res) => {
         name: feed.name,
         status: icsFeedStatus.get(feed.id),
       })),
-      ...enabledSources.map(source => ({
+      // A source with no URL was never connected — there's nothing it could
+      // have loaded and nothing on the page that can fix it, so it isn't a
+      // provider that went quiet.
+      ...enabledSources.filter(source => source.url).map(source => ({
         id: source.id,
         name: source.name || source.id,
         status: caldavSourceStatus.get(source.id),
       })),
       ...googleTokensData.accounts.flatMap(account => getEnabledCalendars(account).map(cal => ({
         id: googleSourceId(account, cal),
-        name: cal.displayName || account.email || cal.id,
+        // Name the account as well: two accounts can both call a calendar
+        // "Family", and then one line would read as the other's failure.
+        name: cal.displayName && account.email && cal.displayName !== account.email
+          ? `${cal.displayName} (${account.email})`
+          : account.email || cal.displayName || cal.id,
         status: googleCalendarStatus.get(googleSourceId(account, cal)),
       }))),
     ]
