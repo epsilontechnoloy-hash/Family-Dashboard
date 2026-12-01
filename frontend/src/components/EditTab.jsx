@@ -3002,6 +3002,10 @@ function IcsFeedsCard({ isMobile }) {
 // edited and removed here — before this card a source that had stopped loading
 // could only be cleared or fixed from the API.
 function CalDAVCard({ isMobile }) {
+  const { width } = useScreenSize();
+  // Below a tablet's width the add row squeezed four fields into ~100px
+  // each, so stack it there too, not just on a phone.
+  const stackFields = isMobile || width < 1024;
   const [sources, setSources] = useState(null);
   const [draft, setDraft] = useState({ name: '', url: '', username: '', password: '', color: '#3b82f6' });
   const [error, setError] = useState('');
@@ -3097,7 +3101,7 @@ function CalDAVCard({ isMobile }) {
         {sources.length === 0 && <div style={s.emptySmall}>No CalDAV calendars yet</div>}
       </div>
 
-      <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(14) }}>
+      <div style={{ ...s.addRow, ...(stackFields ? s.addRowMobile : {}), marginTop: rem(14) }}>
         <input
           style={s.nameInput}
           type="text"
@@ -3106,21 +3110,21 @@ function CalDAVCard({ isMobile }) {
           onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
         />
         <input
-          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
+          style={{ ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) }}
           type="url"
           placeholder="https://…/calendars/me/"
           value={draft.url}
           onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
         />
         <input
-          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
+          style={{ ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) }}
           type="text"
           placeholder="Username"
           value={draft.username}
           onChange={e => setDraft(prev => ({ ...prev, username: e.target.value }))}
         />
         <input
-          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
+          style={{ ...s.nameInput, ...(stackFields ? s.fullWidthInput : {}) }}
           type="password"
           placeholder="Password"
           autoComplete="new-password"
@@ -3295,11 +3299,14 @@ function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) 
           A saved password is kept unless you type a new one.
         </div>
       )}
-      {rowError && <div style={{ ...s.emptySmall, color: 'var(--red-text)' }}>{rowError}</div>}
+      {rowError && <div style={{ ...s.emptySmall, color: 'var(--red-text)', overflowWrap: 'anywhere' }}>{rowError}</div>}
       <div
         style={{
           ...s.emptySmall,
           margin: rem('4px 0 10px 2px'),
+          // A failure message carries a URL with no spaces in it, which would
+          // otherwise push the card wider than the screen.
+          overflowWrap: 'anywhere',
           ...((source.status && !source.status.ok) ? { color: 'var(--red-text)' } : {}),
         }}
       >
