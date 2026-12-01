@@ -12,6 +12,13 @@ import { accentText, onAccent } from '../utils/accentColor';
 
 const MEAL_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 
+// Enter/Space on a focused element should do what a click does.
+function onActivateKey(e, activate) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  activate();
+}
+
 const MEALS_SUB_TABS = [
   { id: 'week',    label: 'Planner' },
   { id: 'library', label: 'Library' },
@@ -67,6 +74,9 @@ function WeekSection({
             <div
               key={dateKey}
               data-day-date={dateKey}
+              role="button"
+              tabIndex={0}
+              aria-label={`Add a meal to ${formatLongDateOrdinal(date, { month: 'short' })}`}
               style={{
                 ...s.dayCard,
                 ...(isMobile ? s.dayCardMobile : {}),
@@ -75,6 +85,7 @@ function WeekSection({
                 ...(isDragOver ? s.dayCardDragOver : {}),
               }}
               onClick={() => onEmptyClick(dateKey, formatLongDateOrdinal(date, { month: 'short' }))}
+              onKeyDown={e => onActivateKey(e, () => onEmptyClick(dateKey, formatLongDateOrdinal(date, { month: 'short' })))}
             >
               <div style={{ ...s.dayLabel, color: accent }}>
                 {DOW_SHORT[i]} {date.getDate()}
@@ -88,6 +99,9 @@ function WeekSection({
                     return (
                       <div
                         key={j}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={m}
                         style={{
                           ...s.mealPill, background: color + '18', color: pillAccent, borderLeft: `3px solid ${color}`,
                           ...(isPressed ? s.mealPillPressed : {}),
@@ -98,6 +112,15 @@ function WeekSection({
                         onPointerUp={onDragPointerUp}
                         onPointerCancel={onDragPointerUp}
                         onClick={e => { e.stopPropagation(); onMealClick(dateKey, m, isPast); }}
+                        onKeyDown={e => {
+                          // The day card behind this pill is its own control, and
+                          // React key events bubble — without this, Enter on a
+                          // pill would also open the day's add-meal modal.
+                          if (e.key !== 'Enter' && e.key !== ' ') return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onMealClick(dateKey, m, isPast);
+                        }}
                       >
                         <span style={s.mealPillText}><Icon name="utensils" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: rem(5) }} />{m}</span>
                       </div>

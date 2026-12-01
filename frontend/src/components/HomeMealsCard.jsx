@@ -8,6 +8,13 @@ import { toDateStr, addDays, isSameDate, getWeekBounds, formatDateRange } from '
 // color whether you're glancing at it from Home or editing it in Meals.
 const MEAL_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 
+// Enter/Space on a focused element should do what a click does.
+function onActivateKey(e, activate) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  activate();
+}
+
 // A read-only, single-week echo of the Planner's day grid for the Home
 // page — same columns/colors/pill styling, just without the drag/add/edit
 // affordances that belong to the actual Meals tab. Tapping a meal still
@@ -29,7 +36,15 @@ export default function HomeMealsCard({ onNavigate, hideRecipeSourceLinks }) {
   return (
     <div style={s.card}>
       <div style={s.header}>
-        <div style={s.title} onClick={() => onNavigate?.('meals')} title="Open Meals">Meals</div>
+        <div
+          role="link"
+          tabIndex={0}
+          aria-label="Open Meals"
+          style={s.title}
+          onClick={() => onNavigate?.('meals')}
+          onKeyDown={e => onActivateKey(e, () => onNavigate?.('meals'))}
+          title="Open Meals"
+        >Meals</div>
         <div style={s.range}>{formatDateRange(start, end)}</div>
       </div>
 
@@ -54,8 +69,12 @@ export default function HomeMealsCard({ onNavigate, hideRecipeSourceLinks }) {
                     dayData.meals.map((m, j) => (
                       <div
                         key={j}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={m}
                         style={{ ...s.mealPill, background: color + '18', color, borderLeft: `3px solid ${color}` }}
                         onClick={() => setDetailTarget({ date: dateKey, mealName: m })}
+                        onKeyDown={e => onActivateKey(e, () => setDetailTarget({ date: dateKey, mealName: m }))}
                       >
                         <span style={s.mealPillText}>{m}</span>
                       </div>
