@@ -2934,7 +2934,8 @@ function IcsFeedsCard({ isMobile }) {
                 type="color"
                 value={feed.color}
                 onChange={e => patchFeed(feed.id, { color: e.target.value })}
-                title="Chip color"
+                title="Colour"
+                aria-label="Colour"
               />
               <span style={s.rowName}>{feed.name}</span>
               <label style={{ ...s.periodLabel, marginLeft: 'auto' }} title="Show this feed on the Calendar">
@@ -2985,7 +2986,8 @@ function IcsFeedsCard({ isMobile }) {
           type="color"
           value={draft.color}
           onChange={e => setDraft(prev => ({ ...prev, color: e.target.value }))}
-          title="Chip color"
+          title="Colour"
+          aria-label="Colour"
         />
         <button style={s.addBtn} onClick={addFeed} disabled={busy || !draft.name.trim() || !draft.url.trim()}>Add</button>
       </div>
