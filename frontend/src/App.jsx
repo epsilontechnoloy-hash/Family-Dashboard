@@ -119,7 +119,7 @@ function CalendarTab({ view, onViewChange, filters, onToggleFilter, onSoloFilter
       </div>
 
       <div style={s.calendarBody}>
-        <Calendar view={view} filters={filters} refreshToken={refreshToken} showFeedStatus />
+        <Calendar view={view} filters={filters} refreshToken={refreshToken} showSourceStatus />
       </div>
     </div>
   );

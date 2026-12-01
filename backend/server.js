@@ -167,6 +167,12 @@ function getEnabledCalendars(account) {
   return [{ id: 'primary', displayName: account.email, color: account.color }];
 }
 
+// The same id the Calendar page's chips use, so hiding a Google chip hides its
+// warning too — and the events themselves, which are tagged with it.
+function googleSourceId(account, cal) {
+  return `google_${account.id}_${cal.id}`;
+}
+
 // googleapis/gaxios reports its own deadline as a generic network error; say
 // what actually happened so the log reads like the other providers' timeouts.
 function googleErrorText(err) {
@@ -185,7 +191,9 @@ async function fetchGoogleEvents(account, startDate, endDate) {
     // would turn the 10s cap into half a minute on a provider that's already gone.
     calendarApi = google.calendar({ version: 'v3', auth: oauth2Client, timeout: CALENDAR_FETCH_TIMEOUT_MS, retry: false });
   } catch (err) {
-    console.error(`Google Calendar auth failed for ${account.email}:`, googleErrorText(err));
+    const message = googleErrorText(err);
+    console.error(`Google Calendar auth failed for ${account.email}:`, message);
+    calendars.forEach(cal => googleCalendarStatus.set(googleSourceId(account, cal), { ok: false, error: message }));
     return [];
   }
 
@@ -200,6 +208,7 @@ async function fetchGoogleEvents(account, startDate, endDate) {
         maxResults: 2500,
       });
 
+      googleCalendarStatus.set(googleSourceId(account, cal), { ok: true, error: null });
       return (response.data.items || [])
         .filter(ev => ev.start && (ev.start.date || ev.start.dateTime))
         .map(ev => {
@@ -210,7 +219,7 @@ async function fetchGoogleEvents(account, startDate, endDate) {
             allDay,
             description: ev.description || '',
             location: ev.location || '',
-            source: `google_${account.id}_${cal.id}`,
+            source: googleSourceId(account, cal),
             color: cal.color || account.color,
             calendarOrder: cal.order ?? 0,
             start: allDay ? ev.start.date : ev.start.dateTime,
@@ -224,7 +233,9 @@ async function fetchGoogleEvents(account, startDate, endDate) {
           };
         });
     } catch (err) {
-      console.error(`Google Calendar fetch failed for ${account.email} / ${cal.id}:`, googleErrorText(err));
+      const message = googleErrorText(err);
+      console.error(`Google Calendar fetch failed for ${account.email} / ${cal.id}:`, message);
+      googleCalendarStatus.set(googleSourceId(account, cal), { ok: false, error: message });
       return [];
     }
   }));
@@ -722,6 +733,7 @@ async function fetchCalDAVEvents(source, startDate, endDate) {
     });
 
     const events = parseICalData(text, source);
+    caldavSourceStatus.set(source.id, { ok: true, error: null });
     return events.filter(ev => {
       if (!ev.start) return false;
       const evDate = new Date(ev.start);
@@ -730,6 +742,7 @@ async function fetchCalDAVEvents(source, startDate, endDate) {
   } catch (err) {
     if (err.status) console.error(`CalDAV fetch failed for ${source.name}: ${err.status}`);
     else console.error(`CalDAV error for ${source.name}:`, err.message);
+    caldavSourceStatus.set(source.id, { ok: false, error: err.message });
     return [];
   }
 }
@@ -802,6 +815,14 @@ async function fetchIcsFeedText(feed, force) {
 // instead of silently contributing nothing. In memory only — after a restart
 // the feeds report "not read yet" until the next calendar load.
 const icsFeedStatus = new Map();
+
+// Same idea for the other two kinds of connection: the Calendar page names
+// whichever CalDAV source or Google calendar didn't load, so a dead connection
+// reads as a missing calendar plus a warning instead of a quiet month. Google
+// is tracked per calendar because that's the unit a household can hide with a
+// chip; a failed sign-in marks every calendar on that account.
+const caldavSourceStatus = new Map();
+const googleCalendarStatus = new Map();
 
 function recordFeedRead(feed, status) {
   icsFeedStatus.set(feed.id, { at: new Date().toISOString(), ...status });
@@ -1536,15 +1557,31 @@ app.get('/api/events', async (req, res) => {
     const { events: icsFlat, removed: icsDupes } = dedupeCaldavAgainstGoogle(icsResults.flat(), googleFlat);
     console.log(`[/api/events] ${removed} duplicate event(s) removed (CalDAV vs OAuth), ${icsDupes} feed duplicate(s) removed, ${mergedGoogleDupes} merged into multi-calendar events (Google cross-calendar) for ${y}-${m + 1}`);
 
-    // A feed that failed to load contributes no events, which looks exactly
-    // like an empty day on the calendar — so say which ones didn't load, in
-    // the same response that carries the events.
-    const failingFeeds = icsFeeds
-      .map(feed => ({ feed, status: icsFeedStatus.get(feed.id) }))
-      .filter(f => f.status && !f.status.ok)
-      .map(f => ({ id: `ics_${f.feed.id}`, name: f.feed.name, error: f.status.error || 'Could not read it' }));
+    // A connection that failed to load contributes no events, which looks
+    // exactly like an empty day on the calendar — so say which ones didn't
+    // load, in the same response that carries the events. Ids match the filter
+    // chips, so one somebody has switched off doesn't shout.
+    const failingSources = [
+      ...icsFeeds.map(feed => ({
+        id: `ics_${feed.id}`,
+        name: feed.name,
+        status: icsFeedStatus.get(feed.id),
+      })),
+      ...enabledSources.map(source => ({
+        id: source.id,
+        name: source.name || source.id,
+        status: caldavSourceStatus.get(source.id),
+      })),
+      ...googleTokensData.accounts.flatMap(account => getEnabledCalendars(account).map(cal => ({
+        id: googleSourceId(account, cal),
+        name: cal.displayName || account.email || cal.id,
+        status: googleCalendarStatus.get(googleSourceId(account, cal)),
+      }))),
+    ]
+      .filter(s => s.status && !s.status.ok)
+      .map(s => ({ id: s.id, name: s.name, error: s.status.error || 'Could not read it' }));
 
-    res.json({ events: sortEventsForDisplay([...dedupedCaldav, ...icsFlat, ...googleFlat]), failingFeeds });
+    res.json({ events: sortEventsForDisplay([...dedupedCaldav, ...icsFlat, ...googleFlat]), failingSources });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
