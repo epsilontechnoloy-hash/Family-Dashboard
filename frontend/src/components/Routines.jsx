@@ -20,6 +20,13 @@ const TIME_ICONS = {
 const DEFAULT_ROUTINE_TIME_CUTOFFS = { morning: '11:00', afternoon: '17:00', evening: '21:00', bedtime: '23:59' };
 const AUTO_COLLAPSE_CHECK_MS = 60000;
 
+// Enter/Space on a focused element should do what a click does.
+function onActivateKey(e, activate) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  activate();
+}
+
 function toDateKey(d) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
@@ -76,7 +83,15 @@ function RoutineBubble({ routine, personMap, expanded, onToggleExpand, onToggleS
 
   return (
     <div style={{ ...s.bubble, ...(isComplete ? s.bubbleComplete : isOverdue ? s.bubbleOverdue : {}) }}>
-      <div style={s.bubbleHead} onClick={onToggleExpand}>
+      <div
+        style={s.bubbleHead}
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        aria-label={`${routine.title}, ${done}/${total} done`}
+        onClick={onToggleExpand}
+        onKeyDown={e => onActivateKey(e, onToggleExpand)}
+      >
         <PersonAvatars peopleIds={routine.people} personMap={personMap} />
         <div style={{ ...s.bubbleTitle, ...(isComplete ? s.bubbleTitleComplete : isOverdue ? s.bubbleTitleOverdue : {}) }}>{routine.title}</div>
         <div style={s.progressWrap}>
@@ -91,7 +106,16 @@ function RoutineBubble({ routine, personMap, expanded, onToggleExpand, onToggleS
       <div style={{ ...s.stepsOuter, maxHeight: expanded ? 600 : 0 }}>
         <div style={s.stepsList}>
           {routine.steps.map(step => (
-            <div key={step.id} style={s.stepRow} onClick={() => onToggleStep(routine.id, step.id)}>
+            <div
+              key={step.id}
+              style={s.stepRow}
+              role="checkbox"
+              tabIndex={0}
+              aria-checked={!!step.done}
+              aria-label={step.name}
+              onClick={() => onToggleStep(routine.id, step.id)}
+              onKeyDown={e => onActivateKey(e, () => onToggleStep(routine.id, step.id))}
+            >
               <div style={{ ...s.stepCircle, ...(step.done ? s.stepCircleDone : isOverdue ? s.stepCircleOverdue : {}) }}>
                 {step.done && <Icon name="check" size={15} />}
               </div>

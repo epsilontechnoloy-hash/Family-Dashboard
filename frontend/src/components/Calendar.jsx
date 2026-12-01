@@ -16,6 +16,13 @@ const DAY_END_HOUR = 22;
 // matches the same gesture on the Calendar page's filter chips.
 const SOLO_HOLD_MS = 500;
 
+// Enter/Space on a focused element should do what a click does.
+function onActivateKey(e, activate) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  activate();
+}
+
 function EventDetail({ events, date, onClose, onChanged }) {
   const isDark = useIsDarkTheme();
   const [editingEvent, setEditingEvent] = useState(null);
@@ -502,6 +509,10 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                 return (
                   <div
                     key={i}
+                    role={cell.cur ? 'button' : undefined}
+                    tabIndex={cell.cur ? 0 : undefined}
+                    aria-label={cell.cur ? new Date(cur.year, cur.month, cell.day).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : undefined}
+                    aria-pressed={cell.cur ? isSelected : undefined}
                     style={{
                       ...styles.cell,
                       height: rowHeight,
@@ -510,6 +521,7 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                       ...(isSelected ? styles.selectedCell : {}),
                     }}
                     onClick={() => cell.cur && setSelected(isSelected ? null : cell.day)}
+                    onKeyDown={e => onActivateKey(e, () => cell.cur && setSelected(isSelected ? null : cell.day))}
                   >
                     <div style={{ ...styles.dayNum, ...(isToday ? styles.todayNum : {}) }}>{cell.day}</div>
                     {isMobile ? (
@@ -554,6 +566,9 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                 return (
                   <div
                     key={`${seg.ev.id}_${rowIdx}_${si}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={seg.ev.title}
                     style={{
                       position: 'absolute',
                       top,
@@ -576,6 +591,7 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
                       alignItems: 'center',
                     }}
                     onClick={e => { e.stopPropagation(); setSelected(cells[parseInt(rowIdx) * 7 + seg.colStart].day); }}
+                    onKeyDown={e => onActivateKey(e, () => setSelected(cells[parseInt(rowIdx) * 7 + seg.colStart].day))}
                   >
                     {seg.isStart ? seg.ev.title : ''}
                   </div>
