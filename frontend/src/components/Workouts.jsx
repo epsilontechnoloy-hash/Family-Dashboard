@@ -2,7 +2,7 @@ import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
-import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges } from '../utils/weekDates';
+import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges, formatLongDateOrdinal } from '../utils/weekDates';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
 import Icon from './Icon';
@@ -11,6 +11,13 @@ import RemoveButton from './RemoveButton';
 
 const DAY_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 const EQUIPMENT_ICONS = { 'Treadmill': 'footprints', 'Air Bike': 'activity', 'Dumbbells': 'dumbbell' };
+
+// Enter/Space on a focused element should do what a click does.
+function onActivateKey(e, activate) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  activate();
+}
 
 function equipmentIcon(name) {
   return EQUIPMENT_ICONS[name] || 'dumbbell';
@@ -202,8 +209,18 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, c
                   entries.map(entry => (
                     <div
                       key={entry.id}
+                      role="checkbox"
+                      tabIndex={0}
+                      aria-checked={!!entry.done}
+                      aria-label={entry.exerciseName}
                       style={{ ...s.exerciseCard, ...(entry.done ? s.exerciseCardDone : {}) }}
                       onClick={() => onToggle(dateKey, entry.id)}
+                      onKeyDown={e => {
+                        // The remove button inside is its own control — a key press
+                        // on it must not also tick the entry off (and vice versa).
+                        if (e.target !== e.currentTarget) return;
+                        onActivateKey(e, () => onToggle(dateKey, entry.id));
+                      }}
                     >
                       <span style={s.exerciseIcon}><Icon name={equipmentIcon(equipmentById[entry.exerciseId])} size={14} /></span>
                       <div style={s.exerciseInfo}>
@@ -225,7 +242,14 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, c
                     </div>
                   ))
                 ) : (
-                  <div style={s.emptyDay} onClick={() => onAddClick(dateKey)}>No workouts planned</div>
+                  <div
+                    style={s.emptyDay}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Add a workout to ${formatLongDateOrdinal(date, { month: 'short' })}`}
+                    onClick={() => onAddClick(dateKey)}
+                    onKeyDown={e => onActivateKey(e, () => onAddClick(dateKey))}
+                  >No workouts planned</div>
                 )}
               </div>
               <button style={s.addExerciseBtn} onClick={() => onAddClick(dateKey)}>+ Add exercise</button>
