@@ -3242,8 +3242,16 @@ function CalDAVSourceRow({ source, isMobile, paired, onPatched, onRemoved, onRea
     }
   }
 
+  // Both of these repeat once per source, so name the calendar in the label the
+  // way the trash button does — "Show" and "Save changes" alone don't say which
+  // row a screen reader has landed in.
   const saveButton = (
-    <button style={s.addBtn} onClick={save} disabled={saving || !dirty}>{saving ? 'Saving…' : 'Save changes'}</button>
+    <button
+      style={s.addBtn}
+      onClick={save}
+      disabled={saving || !dirty}
+      aria-label={`Save changes to ${source.name || 'this calendar'}`}
+    >{saving ? 'Saving…' : 'Save changes'}</button>
   );
   const colorSwatch = (
     <input
@@ -3270,6 +3278,7 @@ function CalDAVSourceRow({ source, isMobile, paired, onPatched, onRemoved, onRea
         type="checkbox"
         checked={source.enabled !== false}
         onChange={e => patch({ enabled: e.target.checked })}
+        aria-label={`Show ${source.name || 'this calendar'} on the Calendar`}
       />
       Show
     </label>
