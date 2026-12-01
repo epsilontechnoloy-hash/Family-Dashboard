@@ -528,13 +528,24 @@ export default function Chores({ compact = false }) {
           <div style={s.columnBody}>
             <div style={s.choreList}>
               {unclaimed.map(chore => (
-                // Clicking anywhere on the card opens the picker, but the card
-                // holds a Claim button — a nested button can't sit inside a
-                // focusable button, so that button is the keyboard path.
+                // The whole card opens the picker, so the card itself is the
+                // control; the "Claim" chip is just the affordance that says
+                // so, kept out of the tab order and the accessibility tree so
+                // the card isn't announced twice.
                 <div
                   key={chore.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Claim ${chore.name}`}
+                  aria-expanded={claimingId === chore.id}
                   style={s.grabsCard}
                   onClick={() => setClaimingId(chore.id)}
+                  onKeyDown={e => {
+                    // The person avatars are their own buttons — swallowing
+                    // their key press here would cancel the claim.
+                    if (e.target !== e.currentTarget) return;
+                    onActivateKey(e, () => setClaimingId(chore.id));
+                  }}
                 >
                   <div style={s.grabsCardHead}>
                     <div style={s.grabsEmoji}>{chore.emoji}</div>
@@ -543,7 +554,7 @@ export default function Chores({ compact = false }) {
                       <div style={s.grabsStars}>{'⭐'.repeat(chore.stars || 1)}</div>
                     </div>
                     {claimingId !== chore.id && (
-                      <button style={s.claimBtn} onClick={() => setClaimingId(chore.id)}>Claim</button>
+                      <span style={s.claimBtn} aria-hidden="true">Claim</span>
                     )}
                   </div>
                   {claimingId === chore.id && (
@@ -789,7 +800,9 @@ const s = {
   grabsStars: { fontSize: rem(10), letterSpacing: '-1px', marginTop: rem(2) },
   grabsDoneBy: { fontSize: rem(12), color: 'var(--text-3)', fontWeight: 500 },
   claimBtn: {
-    flexShrink: 0, padding: rem('5px 12px'), borderRadius: 8,
+    // inline-block so the chip keeps the height a <button> had now that it's
+    // plain text inside the card's own button.
+    display: 'inline-block', flexShrink: 0, padding: rem('5px 12px'), borderRadius: 8,
     background: 'var(--blue-fill)', color: 'var(--on-blue)', fontSize: rem(13), fontWeight: 600,
   },
   pickerRow: { display: 'flex', gap: rem(5), alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' },
