@@ -3197,47 +3197,81 @@ function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) 
     }
   }
 
+  const saveButton = (
+    <button style={s.addBtn} onClick={save} disabled={saving || !dirty}>{saving ? 'Saving…' : 'Save changes'}</button>
+  );
+  const colorSwatch = (
+    <input
+      style={s.colorInput}
+      type="color"
+      value={source.color || '#3b82f6'}
+      onChange={e => patch({ color: e.target.value })}
+      title="Chip color"
+    />
+  );
+  const nameField = (style) => (
+    <input
+      style={style}
+      type="text"
+      value={draft.name}
+      onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
+      title="Calendar name"
+    />
+  );
+  const showToggle = (style) => (
+    <label style={{ ...s.periodLabel, ...style }} title="Show this calendar on the Calendar">
+      <input
+        style={s.checkbox}
+        type="checkbox"
+        checked={source.enabled !== false}
+        onChange={e => patch({ enabled: e.target.checked })}
+      />
+      Show
+    </label>
+  );
+  const removeButton = (style) => (
+    <button style={{ ...s.trashBtn, ...style }} onClick={onRemoved} title="Remove this calendar" aria-label={`Remove ${source.name || source.id}`}>
+      <Icon name="trash" size={16} />
+    </button>
+  );
+
   return (
     <div>
-      <div style={{ ...s.row, ...s.rowWrap }}>
+      {isMobile ? (
+        <>
+          {/* On a phone the row wrapped into three: the colour alone, then
+              the name, then Show and trash. Keep the colour with its name. */}
+          <div style={s.row}>
+            {colorSwatch}
+            {nameField({ ...s.nameInput, flex: 1, minWidth: 0 })}
+          </div>
+          <div style={{ ...s.row, marginTop: rem(4) }}>
+            {showToggle({ marginLeft: 0 })}
+            {removeButton({ marginLeft: 'auto' })}
+          </div>
+        </>
+      ) : (
+        <div style={{ ...s.row, ...s.rowWrap }}>
+          {colorSwatch}
+          {nameField({ ...s.nameInput, flex: 1, minWidth: rem(150) })}
+          {showToggle({ marginLeft: 'auto' })}
+          {removeButton()}
+        </div>
+      )}
+      {/* On a phone the address, credentials and Save stack full-width: side
+          by side the URL field's minimum width overflowed the card, and the
+          username/password pair squeezed the saved-password hint out of view. */}
+      <div style={{ ...s.row, ...s.rowWrap, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(2) }}>
         <input
-          style={s.colorInput}
-          type="color"
-          value={source.color || '#3b82f6'}
-          onChange={e => patch({ color: e.target.value })}
-          title="Chip color"
-        />
-        <input
-          style={{ ...s.nameInput, flex: 1, minWidth: rem(150) }}
-          type="text"
-          value={draft.name}
-          onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
-          title="Calendar name"
-        />
-        <label style={{ ...s.periodLabel, marginLeft: 'auto' }} title="Show this calendar on the Calendar">
-          <input
-            style={s.checkbox}
-            type="checkbox"
-            checked={source.enabled !== false}
-            onChange={e => patch({ enabled: e.target.checked })}
-          />
-          Show
-        </label>
-        <button style={s.trashBtn} onClick={onRemoved} title="Remove this calendar" aria-label={`Remove ${source.name || source.id}`}>
-          <Icon name="trash" size={16} />
-        </button>
-      </div>
-      <div style={{ ...s.row, ...s.rowWrap, marginTop: rem(2) }}>
-        <input
-          style={{ ...s.nameInput, flex: 1, minWidth: rem(220) }}
+          style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : { flex: 1, minWidth: rem(220) }) }}
           type="url"
           placeholder="CalDAV calendar URL"
           value={draft.url}
           onChange={e => setDraft(prev => ({ ...prev, url: e.target.value }))}
         />
-        <button style={s.addBtn} onClick={save} disabled={saving || !dirty}>{saving ? 'Saving…' : 'Save changes'}</button>
+        {!isMobile && saveButton}
       </div>
-      <div style={{ ...s.row, ...s.rowWrap, marginTop: rem(2) }}>
+      <div style={{ ...s.row, ...s.rowWrap, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(2) }}>
         <input
           style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
           type="text"
@@ -3248,12 +3282,19 @@ function CalDAVSourceRow({ source, isMobile, onPatched, onRemoved, onReadNow }) 
         <input
           style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }}
           type="password"
-          placeholder={source.hasPassword ? 'Password saved — leave blank to keep it' : 'Password'}
+          placeholder="Password"
           autoComplete="new-password"
           value={draft.password}
           onChange={e => setDraft(prev => ({ ...prev, password: e.target.value }))}
         />
+        {isMobile && saveButton}
       </div>
+      {/* On its own line: in a phone-width field the hint was cut off mid-word. */}
+      {source.hasPassword && (
+        <div style={{ ...s.emptySmall, margin: rem('2px 0 0 2px') }}>
+          A saved password is kept unless you type a new one.
+        </div>
+      )}
       {rowError && <div style={{ ...s.emptySmall, color: 'var(--red-text)' }}>{rowError}</div>}
       <div
         style={{
