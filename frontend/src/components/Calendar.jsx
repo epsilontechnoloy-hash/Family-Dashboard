@@ -212,6 +212,7 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
   const [anchor, setAnchor] = useState(() => { const d = new Date(); d.setHours(0,0,0,0); return d; });
   const [events, setEvents] = useState([]);
   const [failingFeeds, setFailingFeeds] = useState([]);
+  const [retryingFeeds, setRetryingFeeds] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   // The month grid is one tab stop: `focusIdx` is the single cell that carries
@@ -317,8 +318,9 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
         results.forEach(r => (r.failingFeeds || []).forEach(f => byId.set(f.id, f)));
         setFailingFeeds([...byId.values()]);
         setLoading(false);
+        setRetryingFeeds(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => { setLoading(false); setRetryingFeeds(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, cur.year, cur.month, anchor.getTime(), refreshToken, localRefreshToken]);
 
@@ -326,6 +328,19 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
   // A feed that's hidden by its chip isn't being relied on right now, so its
   // failure doesn't need to shout on the page.
   const visibleFeedErrors = failingFeeds.filter(f => filters[f.id] !== false);
+
+  // Re-read every subscription, then re-pull this range's events in place; the
+  // refreshed token makes the effect above run again, and its response carries
+  // whatever still fails.
+  async function retryFeeds() {
+    setRetryingFeeds(true);
+    try {
+      await api.refreshIcsFeeds();
+    } catch {
+      // Fall through: the re-fetch below reports what still didn't load.
+    }
+    setLocalRefreshToken(t => t + 1);
+  }
 
   function changeMonth(dir) {
     setFocusIdx(null);
@@ -535,6 +550,14 @@ export default function Calendar({ view = 'month', filters = {}, refreshToken, s
           <span>
             {visibleFeedErrors.map(f => `${f.name} didn't load (${f.error})`).join(' · ')}
           </span>
+          <button
+            type="button"
+            style={{ ...styles.retryBtn, ...(retryingFeeds ? styles.retryBtnBusy : {}) }}
+            onClick={retryFeeds}
+            disabled={retryingFeeds}
+          >
+            {retryingFeeds ? 'Retrying…' : 'Retry'}
+          </button>
         </div>
       )}
 
@@ -906,6 +929,13 @@ const styles = {
     background: 'color-mix(in srgb, var(--red) 14%, var(--surface))',
     border: '1px solid color-mix(in srgb, var(--red) 30%, transparent)',
   },
+  retryBtn: {
+    marginLeft: 'auto', padding: rem('2px 10px'), borderRadius: 999,
+    fontSize: rem(12), fontWeight: 700, font: 'inherit', cursor: 'pointer',
+    color: 'var(--red-text)', background: 'transparent',
+    border: '1px solid color-mix(in srgb, var(--red) 45%, transparent)',
+  },
+  retryBtnBusy: { opacity: 0.65, cursor: 'default' },
   navBtn: { width: 42, height: 42, borderRadius: 'var(--radius-sm)', background: 'var(--bg)', fontSize: rem(24), color: 'var(--text-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '0.5px solid var(--border)', cursor: 'pointer' },
   dowRow: { display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', padding: '0 0', flexShrink: 0 },
   dow: { textAlign: 'center', fontSize: rem(13), fontWeight: 600, color: 'var(--text-3)', padding: rem('6px 0'), letterSpacing: '0.06em', borderBottom: '0.5px solid var(--border)' },
