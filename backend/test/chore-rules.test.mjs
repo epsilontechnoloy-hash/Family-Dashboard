@@ -325,6 +325,40 @@ try {
     assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN })).status, 200);
   });
 
+  await test('a recovery code sets a new PIN when the old one is forgotten', async () => {
+    const reset = await post('/api/settings/grown-up-pin', { pin: PIN, currentPin: PIN });
+    assert.equal(reset.status, 200);
+    const code = reset.body.recoveryCode;
+    assert.match(code, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+    // The code is stored as a hash and the read route never hands it back.
+    const stored = JSON.parse(fs.readFileSync(path.join(dataDir, 'grown-up-pin.json'), 'utf8'));
+    assert.ok(stored.recovery && stored.recovery.hash, 'the recovery code should be stored as a hash');
+    assert.ok(!JSON.stringify(stored).includes(code.replace('-', '')), 'the code itself must not be stored');
+    assert.deepEqual(Object.keys(await get('/api/settings/grown-up-pin')), ['isSet']);
+
+    const wrong = await post('/api/settings/grown-up-pin/recover', { code: 'AAAAAAAA', pin: '9753' });
+    assert.equal(wrong.status, 403);
+    assert.equal(
+      (await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status,
+      200,
+      'a wrong code must not change the PIN',
+    );
+
+    const recovered = await post('/api/settings/grown-up-pin/recover', { code, pin: '9753' });
+    assert.equal(recovered.status, 200);
+    assert.match(recovered.body.recoveryCode, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    assert.equal((await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status, 403);
+    assert.equal((await post('/api/settings/grown-up-pin/verify', { pin: '9753' })).status, 200);
+
+    // A code works once; the replacement code is the only one left.
+    assert.equal((await post('/api/settings/grown-up-pin/recover', { code, pin: '1111' })).status, 403);
+    assert.equal((await post('/api/settings/grown-up-pin/verify', { pin: '9753' })).status, 200);
+
+    // Put the suite's PIN back for the tests that follow.
+    assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN, currentPin: '9753' })).status, 200);
+  });
+
   await test('five wrong tries lock the PIN until the lock runs out', async () => {
     for (let attempt = 1; attempt <= 5; attempt += 1) {
       const res = await post('/api/chores/redeem/approve', {
@@ -336,6 +370,11 @@ try {
       (await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status,
       429,
       'even the right PIN is refused while locked',
+    );
+    assert.equal(
+      (await post('/api/settings/grown-up-pin/recover', { code: 'AAAAAAAA', pin: '9753' })).status,
+      429,
+      'recovery shares the lock, so it is no way around it',
     );
 
     // The lock is 250ms in this run instead of the five minutes in production.
@@ -420,6 +459,27 @@ try {
     const kid = await kidFromApi();
     assert.equal(kid.totalStars, 20);
     assert.deepEqual(kid.rewardHistory, []);
+  });
+
+  await test('a kid can cancel a waiting request and get the held stars back', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    const requestId = asked.body.pending.id;
+    assert.equal((await kidFromApi()).totalStars, 5, 'the request holds the stars');
+
+    const cancelled = await post('/api/chores/redeem/cancel', { personId: 'kid1', requestId });
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.body.totalStars, 20);
+    assert.deepEqual(cancelled.body.pendingRedemptions, []);
+
+    const kid = await kidFromApi();
+    assert.equal(kid.totalStars, 20);
+    assert.deepEqual(kid.rewardHistory, [], 'cancelling is not a redemption');
+
+    // It is gone, so it can neither be cancelled nor answered a second time.
+    assert.equal((await post('/api/chores/redeem/cancel', { personId: 'kid1', requestId })).status, 409);
+    assert.equal((await post('/api/chores/redeem/deny', { personId: 'kid1', requestId, pin: PIN })).status, 409);
+    assert.equal((await kidFromApi()).totalStars, 20, 'a stale cancel must not refund twice');
   });
 
   await test('a request can only be answered once', async () => {

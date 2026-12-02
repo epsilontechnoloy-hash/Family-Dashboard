@@ -51,7 +51,13 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // A forgotten PIN comes back through the recovery code shown when it was set.
+  const [forgot, setForgot] = useState(false);
+  const [code, setCode] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [newCode, setNewCode] = useState('');
   const pinRef = useRef(null);
+  const codeRef = useRef(null);
 
   useEffect(() => {
     api.getGrownUpPin().then(res => setIsSet(!!res.isSet)).catch(() => setIsSet(false));
@@ -60,6 +66,10 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
   useEffect(() => {
     if (isSet && !unlocked) pinRef.current?.focus();
   }, [isSet, unlocked]);
+
+  useEffect(() => {
+    if (forgot) codeRef.current?.focus();
+  }, [forgot]);
 
   async function unlock() {
     if (!/^\d{4,8}$/.test(pin)) {
@@ -81,8 +91,49 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
     }
   }
 
+  // The code is single use and replaced on success, and a wrong one shares the
+  // PIN's wrong-try count and lock — so this opens no shortcut for a kid.
+  async function recover() {
+    if (!code.trim()) {
+      setError('Enter the recovery code.');
+      return;
+    }
+    if (!/^\d{4,8}$/.test(newPin)) {
+      setError('Choose a new 4 to 8 digit PIN.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api.recoverGrownUpPin(code, newPin);
+      setNewCode(res.recoveryCode || '');
+      setCode('');
+      setNewPin('');
+      setForgot(false);
+    } catch (err) {
+      setError(err.message || 'That recovery code did not work.');
+      setCode('');
+      codeRef.current?.focus();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (isSet === null) return null;
   if (!isSet || unlocked) return children;
+  if (newCode) {
+    return (
+      <div style={s.card}>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>🔓 New PIN saved</div>
+        <div style={s.emptySmall}>Your new recovery code — write it down and keep it out of reach:</div>
+        <div style={s.recoveryCode}>{newCode}</div>
+        <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
+          It replaces the old code and is the only way back in if the PIN is forgotten again.
+        </div>
+        <button type="button" style={s.addBtn} onClick={onUnlock}>Open chores settings</button>
+      </div>
+    );
+  }
   return (
     <div style={s.card}>
       <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>🔒 Grown-up settings</div>
@@ -104,7 +155,57 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
           onKeyDown={e => { if (e.key === 'Enter') unlock(); }}
         />
         <button type="button" style={s.addBtn} onClick={unlock} disabled={busy}>Unlock</button>
+        {!forgot && (
+          <button
+            type="button"
+            style={s.forgotBtn}
+            onClick={() => { setForgot(true); setError(''); }}
+          >
+            Forgot PIN?
+          </button>
+        )}
       </div>
+      {forgot && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: rem(8), marginTop: rem(10) }}>
+          <span style={s.emptySmall}>
+            Use the recovery code you wrote down when the PIN was set. It will be replaced with a new one.
+          </span>
+          <div style={{ display: 'flex', gap: rem(8), alignItems: 'center', flexWrap: 'wrap' }}>
+            <input
+              ref={codeRef}
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Recovery code"
+              placeholder="XXXX-XXXX"
+              style={{ ...s.select, flex: '1 1 130px', minWidth: 0, textTransform: 'uppercase' }}
+              value={code}
+              onChange={e => { setCode(e.target.value.toUpperCase()); setError(''); }}
+              onKeyDown={e => { if (e.key === 'Enter') recover(); }}
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={8}
+              aria-label="New grown-up PIN"
+              placeholder="New PIN"
+              style={{ ...s.select, flex: '1 1 110px', minWidth: 0 }}
+              value={newPin}
+              onChange={e => { setNewPin(e.target.value.replace(/\D/g, '')); setError(''); }}
+              onKeyDown={e => { if (e.key === 'Enter') recover(); }}
+            />
+            <button type="button" style={s.addBtn} onClick={recover} disabled={busy}>Use code</button>
+            <button
+              type="button"
+              style={s.pendingCancelBtn}
+              onClick={() => { setForgot(false); setCode(''); setNewPin(''); setError(''); setPin(''); }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       {error && <span role="alert" style={s.errorText}>{error}</span>}
     </div>
   );
@@ -266,6 +367,7 @@ function GeneralEditor({ isMobile, grownUpUnlocked, onGrownUpUnlock, onGeneralSe
   const [savingPin, setSavingPin] = useState(false);
   const [pinError, setPinError] = useState('');
   const [pinNotice, setPinNotice] = useState('');
+  const [pinRecoveryCode, setPinRecoveryCode] = useState('');
 
   useEffect(() => {
     api.getGeneralSettings().then(res => {
@@ -416,12 +518,14 @@ function GeneralEditor({ isMobile, grownUpUnlocked, onGrownUpUnlock, onGeneralSe
     setSavingPin(true);
     setPinError('');
     setPinNotice('');
+    setPinRecoveryCode('');
     try {
-      await api.setGrownUpPin(pinDraft, pinSet ? currentPinDraft : undefined);
+      const res = await api.setGrownUpPin(pinDraft, pinSet ? currentPinDraft : undefined);
       setPinSet(true);
+      setPinRecoveryCode(res.recoveryCode || '');
       setPinDraft('');
       setCurrentPinDraft('');
-      setPinNotice('PIN saved.');
+      setPinNotice(pinSet ? 'PIN changed. The old recovery code no longer works.' : 'PIN saved.');
     } catch (err) {
       setPinError(err.message || 'Could not save that PIN.');
       setCurrentPinDraft('');
@@ -435,6 +539,7 @@ function GeneralEditor({ isMobile, grownUpUnlocked, onGrownUpUnlock, onGeneralSe
     setSavingPin(true);
     setPinError('');
     setPinNotice('');
+    setPinRecoveryCode('');
     try {
       await api.setGrownUpPin('', currentPinDraft);
       setPinSet(false);
@@ -668,6 +773,14 @@ function GeneralEditor({ isMobile, grownUpUnlocked, onGrownUpUnlock, onGeneralSe
             </div>
             {pinError && <span role="alert" style={s.errorText}>{pinError}</span>}
             {pinNotice && <span style={s.emptySmall}>{pinNotice}</span>}
+            {pinRecoveryCode && (
+              <>
+                <span style={s.emptySmall}>
+                  Recovery code — write it down and keep it out of reach. It is the only way back in if the PIN is forgotten:
+                </span>
+                <div style={s.recoveryCode}>{pinRecoveryCode}</div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -4647,6 +4760,20 @@ const s = {
   },
 
   errorText: { color: 'var(--red-text)', fontSize: rem(14), marginTop: rem(8) },
+  forgotBtn: {
+    minHeight: 44, padding: rem('0 12px'), borderRadius: 8, border: 'none',
+    background: 'var(--blue-bg)', color: 'var(--blue-text)', fontSize: rem(14), fontWeight: 600,
+    cursor: 'pointer', flexShrink: 0,
+  },
+  pendingCancelBtn: {
+    minHeight: 44, padding: rem('0 8px'), background: 'none', border: 'none',
+    color: 'var(--text-3)', fontSize: rem(13), fontWeight: 600, cursor: 'pointer',
+  },
+  recoveryCode: {
+    fontFamily: 'monospace', fontSize: rem(20), fontWeight: 700, letterSpacing: '0.12em',
+    color: 'var(--text-1)', background: 'var(--surface2)', border: '1px solid var(--border)',
+    borderRadius: 10, padding: rem('8px 12px'), margin: rem('6px 0 10px'), display: 'inline-block',
+  },
 
   dropZone: {
     border: '2px dashed var(--border-md)', borderRadius: 12, padding: rem('28px 16px'),

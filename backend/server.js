@@ -2631,38 +2631,64 @@ const PIN_LOCK_MS = Number(process.env.GROWN_UP_PIN_LOCK_MS) > 0
   ? Number(process.env.GROWN_UP_PIN_LOCK_MS)
   : 5 * 60 * 1000;
 
+// Recovery codes leave out letters and digits that look alike when they are
+// written down. Eight of them is far too many to guess, and only a hash is kept.
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function hashSecret(secret) {
+  const salt = randomBytes(16).toString('hex');
+  return { salt, hash: scryptSync(secret, salt, 32).toString('hex') };
+}
+
+function matchesSecret(secret, record) {
+  if (!record || !record.hash || !record.salt) return false;
+  if (typeof secret !== 'string' || secret === '') return false;
+  const attempt = scryptSync(secret, record.salt, 32);
+  const stored = Buffer.from(record.hash, 'hex');
+  return stored.length === attempt.length && timingSafeEqual(stored, attempt);
+}
+
+function makeRecoveryCode() {
+  let code = '';
+  for (let i = 0; i < 8; i += 1) {
+    code += RECOVERY_ALPHABET[randomBytes(1)[0] % RECOVERY_ALPHABET.length];
+  }
+  return code;
+}
+
+// Written down as XXXX-XXXX; dashes, spaces and lower case don't matter.
+function normalizeRecoveryCode(code) {
+  return String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function formatRecoveryCode(code) {
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+
+// A wrong try — PIN or recovery code — is counted in the same record, so one
+// key can't be brute-forced by switching to the other.
+function recordPinFailure(record) {
+  const failed = (record.failed || 0) + 1;
+  if (failed >= PIN_MAX_ATTEMPTS) {
+    writeJSON(FILES.grownUpPin, { ...record, failed: 0, lockedUntil: Date.now() + PIN_LOCK_MS });
+    return 'locked';
+  }
+  writeJSON(FILES.grownUpPin, { ...record, failed });
+  return 'wrong';
+}
+
 // Returns 'ok', 'wrong', 'locked' or 'unset', and keeps the attempt count in
 // the PIN file. A correct PIN clears it.
 function checkGrownUpPin(pin) {
   const record = readJSON(FILES.grownUpPin, null);
   if (!record || !record.hash || !record.salt) return 'unset';
   if (record.lockedUntil && Date.now() < record.lockedUntil) return 'locked';
+  if (!matchesSecret(pin, record)) return recordPinFailure(record);
 
-  const ok = typeof pin === 'string' && (() => {
-    const attempt = scryptSync(pin, record.salt, 32);
-    const stored = Buffer.from(record.hash, 'hex');
-    return stored.length === attempt.length && timingSafeEqual(stored, attempt);
-  })();
-
-  if (ok) {
-    if (record.failed || record.lockedUntil) {
-      writeJSON(FILES.grownUpPin, { salt: record.salt, hash: record.hash });
-    }
-    return 'ok';
+  if (record.failed || record.lockedUntil) {
+    writeJSON(FILES.grownUpPin, { ...record, failed: 0, lockedUntil: null });
   }
-
-  const failed = (record.failed || 0) + 1;
-  if (failed >= PIN_MAX_ATTEMPTS) {
-    writeJSON(FILES.grownUpPin, {
-      salt: record.salt,
-      hash: record.hash,
-      failed: 0,
-      lockedUntil: Date.now() + PIN_LOCK_MS,
-    });
-    return 'locked';
-  }
-  writeJSON(FILES.grownUpPin, { salt: record.salt, hash: record.hash, failed });
-  return 'wrong';
+  return 'ok';
 }
 
 function sendPinRefusal(res, status) {
@@ -2776,6 +2802,28 @@ app.post('/api/chores/redeem/deny', (req, res) => {
   const { personId, requestId, pin } = req.body;
   const pinStatus = checkGrownUpPin(pin);
   if (pinStatus !== 'ok') return sendPinRefusal(res, pinStatus);
+  const data = readJSON(FILES.chores, { people: [] });
+  const person = data.people.find(p => p.id === personId);
+  if (!person) return res.status(404).json({ error: 'Person not found' });
+  const pending = Array.isArray(person.pendingRedemptions) ? person.pendingRedemptions : [];
+  const request = pending.find(r => r.id === requestId);
+  if (!request) return res.status(409).json({ error: 'That request is no longer waiting' });
+
+  person.pendingRedemptions = pending.filter(r => r.id !== requestId);
+  person.totalStars = (person.totalStars || 0) + (request.stars || 0);
+  writeJSON(FILES.chores, data);
+  res.json({
+    ok: true,
+    totalStars: person.totalStars,
+    pendingRedemptions: person.pendingRedemptions,
+  });
+});
+
+// A kid can take their own request back instead of waiting on an answer: the
+// held stars return and the request leaves the queue. It needs no PIN because
+// it can only give stars back — it can't approve a treat or spend them.
+app.post('/api/chores/redeem/cancel', (req, res) => {
+  const { personId, requestId } = req.body;
   const data = readJSON(FILES.chores, { people: [] });
   const person = data.people.find(p => p.id === personId);
   if (!person) return res.status(404).json({ error: 'Person not found' });
@@ -4049,9 +4097,44 @@ app.post('/api/settings/grown-up-pin', (req, res) => {
   if (!/^\d{4,8}$/.test(next)) {
     return res.status(400).json({ error: 'Use 4 to 8 digits.' });
   }
-  const salt = randomBytes(16).toString('hex');
-  writeJSON(FILES.grownUpPin, { salt, hash: scryptSync(next, salt, 32).toString('hex') });
-  res.json({ ok: true, isSet: true });
+  // Every PIN comes with a one-time recovery code for the day it is forgotten.
+  // It is shown once to be written down, stored only as a hash, and replaced
+  // whenever the PIN changes.
+  const recoveryCode = formatRecoveryCode(makeRecoveryCode());
+  writeJSON(FILES.grownUpPin, {
+    ...hashSecret(next),
+    recovery: hashSecret(normalizeRecoveryCode(recoveryCode)),
+  });
+  res.json({ ok: true, isSet: true, recoveryCode });
+});
+
+// A forgotten PIN is recovered with that code and replaced in one step. A wrong
+// code shares the PIN's tries and lock, and a used code is gone, so recovery is
+// no easier to guess than the PIN itself.
+app.post('/api/settings/grown-up-pin/recover', (req, res) => {
+  const record = readJSON(FILES.grownUpPin, null);
+  if (!record || !record.hash) return sendPinRefusal(res, 'unset');
+  if (record.lockedUntil && Date.now() < record.lockedUntil) return sendPinRefusal(res, 'locked');
+
+  const next = String(req.body.pin ?? '');
+  if (!/^\d{4,8}$/.test(next)) {
+    return res.status(400).json({ error: 'Use 4 to 8 digits.' });
+  }
+  if (!record.recovery) {
+    return res.status(409).json({
+      error: 'This PIN has no recovery code. Delete grown-up-pin.json in the dashboard data folder to start again.',
+    });
+  }
+  if (!matchesSecret(normalizeRecoveryCode(req.body.code), record.recovery)) {
+    return sendPinRefusal(res, recordPinFailure(record) === 'locked' ? 'locked' : 'wrong');
+  }
+
+  const recoveryCode = formatRecoveryCode(makeRecoveryCode());
+  writeJSON(FILES.grownUpPin, {
+    ...hashSecret(next),
+    recovery: hashSecret(normalizeRecoveryCode(recoveryCode)),
+  });
+  res.json({ ok: true, isSet: true, recoveryCode });
 });
 
 app.post('/api/settings/grown-up-pin/verify', (req, res) => {

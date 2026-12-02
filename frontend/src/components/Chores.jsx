@@ -347,7 +347,7 @@ function HouseCelebration({ names, onDismiss }) {
 // Requests from rewards a grown-up has to approve. The queue stays at the top
 // of the board and Home so an adult sees it without opening anything, and the
 // stars stay held until they answer.
-function PendingApprovals({ items, pinSet, onApprove, onDeny }) {
+function PendingApprovals({ items, pinSet, onApprove, onDeny, onCancel }) {
   const [openId, setOpenId] = useState(null);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -398,17 +398,29 @@ function PendingApprovals({ items, pinSet, onApprove, onDeny }) {
             <div style={s.pendingTitle}>{person.name} · {request.emoji} {request.name}</div>
             <div style={s.pendingMeta}>{request.stars} ⭐ held</div>
           </div>
-          {openId !== request.id && (pinSet === true ? (
-            <button
-              style={s.pendingBtn}
-              onClick={() => { setOpenId(request.id); setPin(''); setError(''); }}
-              aria-label={`Answer as a grown-up: ${request.name} for ${person.name}`}
-            >
-              🔒 Grown-up
-            </button>
-          ) : pinSet === false ? (
-            <span style={s.pendingHint}>Set a grown-up PIN in Manage</span>
-          ) : null)}
+          {openId !== request.id && (
+            <>
+              {pinSet === true ? (
+                <button
+                  style={s.pendingBtn}
+                  onClick={() => { setOpenId(request.id); setPin(''); setError(''); }}
+                  aria-label={`Answer as a grown-up: ${request.name} for ${person.name}`}
+                >
+                  🔒 Grown-up
+                </button>
+              ) : pinSet === false ? (
+                <span style={s.pendingHint}>Set a grown-up PIN in Manage</span>
+              ) : null}
+              <button
+                style={s.pendingCancel}
+                onClick={() => onCancel(person.id, request.id)}
+                disabled={busy}
+                aria-label={`Cancel ${request.name} for ${person.name} and give back ${request.stars} stars`}
+              >
+                Cancel
+              </button>
+            </>
+          )}
           {openId === request.id && (
             <div style={s.pendingAnswer}>
               <input
@@ -691,6 +703,20 @@ export default function Chores({ compact = false }) {
     }));
   }
 
+  // Taking a request back only returns the held stars, so it needs no PIN.
+  async function cancelRequest(personId, requestId) {
+    const res = await api.cancelRedemption(personId, requestId);
+    if (!res.ok) return;
+    setData(prev => ({
+      ...prev,
+      people: prev.people.map(p => p.id !== personId ? p : {
+        ...p,
+        totalStars: res.totalStars,
+        pendingRedemptions: res.pendingRedemptions,
+      }),
+    }));
+  }
+
   async function denyRequest(personId, requestId, pin) {
     const res = await api.denyRedemption(personId, requestId, pin);
     if (!res.ok) return;
@@ -807,7 +833,7 @@ export default function Chores({ compact = false }) {
     return (
       <div style={s.compactWrap}>
         {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
-        {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} />}
+        {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} onCancel={cancelRequest} />}
         {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
         {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -1008,7 +1034,7 @@ export default function Chores({ compact = false }) {
   return (
     <div style={boardStyle}>
       {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
-      {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} />}
+      {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} onCancel={cancelRequest} />}
       {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
       {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
