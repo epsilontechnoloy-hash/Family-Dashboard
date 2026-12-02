@@ -48,42 +48,11 @@ const FILES = {
 };
 
 // ── Grown-up gate for the Manage settings routes ─────────────────────────────
-// A kid must not change people, chores, rewards or general settings, so those
-// routes take the token a correct PIN unlock hands out. The routes the kid
-// pages use — finishing a chore, redeeming, claiming — stay open, and with no
-// PIN set the gate is off, exactly like the UI. Tokens live in memory only,
-// so a restart or a PIN change drops them.
+// The guarded route list lives in grown-up-routes.js so the server tests can
+// check every pattern has a case. Tokens live in memory only, so a restart or a
+// PIN change drops them.
 const GROWN_UP_TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
-const GROWN_UP_ROUTES = [
-  ['POST', /^\/api\/settings\/general$/],
-  ['POST', /^\/api\/people\/(add|update)$/],
-  ['POST', /^\/api\/people\/[^/]+\/photo$/],
-  ['DELETE', /^\/api\/people\/[^/]+\/photo$/],
-  ['POST', /^\/api\/chores\/(add|edit|reorder|set-person-hidden|set-stars|set-reward|randomize|adjust-stars)$/],
-  ['POST', /^\/api\/chores\/rewards\/(add|emoji|needs-approval)$/],
-  ['DELETE', /^\/api\/chores\/rewards\/[^/]+\/[^/]+$/],
-  ['POST', /^\/api\/chores\/up-for-grabs\/(add|edit|reorder|reset|set-stars)$/],
-  ['DELETE', /^\/api\/chores\/up-for-grabs\/[^/]+$/],
-  ['DELETE', /^\/api\/chores\/[^/]+\/[^/]+$/],
-  ['POST', /^\/api\/settings\/weather-location$/],
-  ['POST', /^\/api\/photos\/settings$/],
-  ['POST', /^\/api\/google-oauth-config$/],
-  ['DELETE', /^\/api\/auth\/google\/accounts\/[^/]+$/],
-  ['POST', /^\/api\/google-events\/calendars$/],
-  ['POST', /^\/api\/calendars$/],
-  // "refresh" is a read, not an :id save — the handlers rely on that too.
-  ['POST', /^\/api\/calendars\/(?!refresh$)[^/]+$/],
-  ['DELETE', /^\/api\/calendars\/[^/]+$/],
-  ['POST', /^\/api\/ics-feeds$/],
-  ['POST', /^\/api\/ics-feeds\/(?!refresh$)[^/]+$/],
-  ['DELETE', /^\/api\/ics-feeds\/[^/]+$/],
-  ['POST', /^\/api\/mealie\/settings$/],
-  ['POST', /^\/api\/spoonacular\/settings$/],
-  // The screensaver photo library is edited only from Manage.
-  ['GET', /^\/api\/photos\/fetch-url$/],
-  ['POST', /^\/api\/photos\/upload$/],
-  ['DELETE', /^\/api\/photos\/[^/]+$/],
-];
+const { GROWN_UP_ROUTES } = require('./grown-up-routes');
 const grownUpTokens = new Map(); // token -> expiry
 
 function clearGrownUpTokens() {

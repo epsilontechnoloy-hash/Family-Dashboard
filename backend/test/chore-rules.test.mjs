@@ -17,6 +17,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { redeemedOn } from '../../frontend/src/utils/rewardDate.mjs';
+import grownUpRoutes from '../grown-up-routes.js';
 
 const BACKEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -28,6 +29,54 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'family-chore-rules-'));
 
 const ADULT_REWARD = { id: 'r1', name: 'Ice cream trip', starsRequired: 15, emoji: '🍦', needsApproval: true };
 const PIN = '2468';
+
+const { GROWN_UP_ROUTES } = grownUpRoutes;
+
+// One concrete call per guarded route. The guard is checked before the handler,
+// so each must come back 401 without the unlock — a typo in a route pattern
+// would fall through to the handler and fail here instead.
+const MANAGE_SAVES = [
+  { method: 'POST', path: '/api/settings/general', body: {} },
+  { method: 'POST', path: '/api/settings/weather-location', body: {} },
+  { method: 'POST', path: '/api/photos/settings', body: {} },
+  { method: 'GET', path: '/api/photos/fetch-url' },
+  { method: 'POST', path: '/api/photos/upload', multipart: true },
+  { method: 'DELETE', path: '/api/photos/photo_none.png' },
+  { method: 'POST', path: '/api/google-oauth-config', body: {} },
+  { method: 'DELETE', path: '/api/auth/google/accounts/none' },
+  { method: 'POST', path: '/api/google-events/calendars', body: {} },
+  { method: 'POST', path: '/api/calendars', body: {} },
+  { method: 'POST', path: '/api/calendars/none', body: {} },
+  { method: 'DELETE', path: '/api/calendars/none' },
+  { method: 'POST', path: '/api/ics-feeds', body: {} },
+  { method: 'POST', path: '/api/ics-feeds/none', body: {} },
+  { method: 'DELETE', path: '/api/ics-feeds/none' },
+  { method: 'POST', path: '/api/mealie/settings', body: {} },
+  { method: 'POST', path: '/api/spoonacular/settings', body: {} },
+  { method: 'POST', path: '/api/people/add', body: {} },
+  { method: 'POST', path: '/api/people/update', body: {} },
+  { method: 'POST', path: '/api/people/kid1/photo', multipart: true },
+  { method: 'DELETE', path: '/api/people/kid1/photo' },
+  { method: 'POST', path: '/api/chores/add', body: {} },
+  { method: 'POST', path: '/api/chores/edit', body: {} },
+  { method: 'POST', path: '/api/chores/reorder', body: {} },
+  { method: 'POST', path: '/api/chores/set-person-hidden', body: {} },
+  { method: 'POST', path: '/api/chores/set-stars', body: {} },
+  { method: 'POST', path: '/api/chores/set-reward', body: {} },
+  { method: 'POST', path: '/api/chores/randomize', body: {} },
+  { method: 'POST', path: '/api/chores/adjust-stars', body: {} },
+  { method: 'DELETE', path: '/api/chores/kid1/c1' },
+  { method: 'POST', path: '/api/chores/rewards/add', body: {} },
+  { method: 'POST', path: '/api/chores/rewards/emoji', body: {} },
+  { method: 'POST', path: '/api/chores/rewards/needs-approval', body: {} },
+  { method: 'DELETE', path: '/api/chores/rewards/kid1/r1' },
+  { method: 'POST', path: '/api/chores/up-for-grabs/add', body: {} },
+  { method: 'POST', path: '/api/chores/up-for-grabs/edit', body: {} },
+  { method: 'POST', path: '/api/chores/up-for-grabs/reorder', body: {} },
+  { method: 'POST', path: '/api/chores/up-for-grabs/reset', body: {} },
+  { method: 'POST', path: '/api/chores/up-for-grabs/set-stars', body: {} },
+  { method: 'DELETE', path: '/api/chores/up-for-grabs/none' },
+];
 
 function writeSeed({
   dates = [],
@@ -141,6 +190,22 @@ async function unlockPin(pin = PIN) {
   const res = await post('/api/settings/grown-up-pin/verify', { pin });
   assert.equal(res.status, 200, 'the PIN should unlock');
   return res.body.token;
+}
+
+// Sends one guarded Manage save, optionally with the unlock token.
+async function callManageSave(testCase, token) {
+  const headers = token ? { 'X-Grown-Up-Token': token } : {};
+  if (testCase.multipart) {
+    const form = new FormData();
+    form.append('photo', new Blob([Buffer.from('89504e470d0a1a0a', 'hex')], { type: 'image/png' }), 'tiny.png');
+    return fetch(base + testCase.path, { method: testCase.method, headers, body: form });
+  }
+  if (testCase.body !== undefined) headers['Content-Type'] = 'application/json';
+  return fetch(base + testCase.path, {
+    method: testCase.method,
+    headers,
+    body: testCase.body !== undefined ? JSON.stringify(testCase.body) : undefined,
+  });
 }
 
 const kidFromApi = async () => (await get('/api/chores')).people.find(person => person.id === 'kid1');
@@ -521,6 +586,82 @@ try {
       headers: { 'X-Grown-Up-Token': token },
     });
     assert.equal(removed.status, 200);
+  });
+
+  await test('every guarded Manage route refuses a save without the unlock', async () => {
+    writeSeed({ stars: 5 });
+
+    // A new guarded route without a case here fails the suite.
+    for (const [method, pattern] of GROWN_UP_ROUTES) {
+      assert.ok(
+        MANAGE_SAVES.some(testCase => testCase.method === method && pattern.test(testCase.path)),
+        `no test case covers ${method} ${pattern}`,
+      );
+    }
+    for (const testCase of MANAGE_SAVES) {
+      const res = await callManageSave(testCase);
+      assert.equal(res.status, 401, `${testCase.method} ${testCase.path} should need the unlock`);
+    }
+
+    // Every refusal happened before the handler, so nothing changed.
+    assert.equal((await get('/api/people')).people.length, 1);
+    const kid = await kidFromApi();
+    assert.equal(kid.chores.length, 1);
+    assert.equal(kid.rewards.length, 1);
+    assert.equal(kid.totalStars, 5);
+  });
+
+  await test('the Manage saves the suite used to skip accept the unlock', async () => {
+    writeSeed({ stars: 5 });
+    const token = await unlockPin();
+    const tokenDelete = pathname => fetch(base + pathname, {
+      method: 'DELETE',
+      headers: { 'X-Grown-Up-Token': token },
+    });
+
+    assert.equal((await post('/api/people/update', { id: 'kid1', name: 'Kid 1' }, token)).status, 200);
+    assert.equal((await callManageSave({ method: 'POST', path: '/api/people/kid1/photo', multipart: true }, token)).status, 200);
+    assert.equal((await tokenDelete('/api/people/kid1/photo')).status, 200);
+
+    assert.equal((await post('/api/chores/edit', { personId: 'kid1', choreId: 'c1', name: 'Make bed' }, token)).status, 200);
+    assert.equal((await post('/api/chores/reorder', { personId: 'kid1', choreIds: ['c1'] }, token)).status, 200);
+    assert.equal((await post('/api/chores/set-person-hidden', { personId: 'kid1', hidden: false }, token)).status, 200);
+    assert.equal((await post('/api/chores/set-stars', { personId: 'kid1', choreId: 'c1', stars: 1 }, token)).status, 200);
+    assert.equal((await post('/api/chores/set-reward', { personId: 'kid1', rewardName: 'Ice cream trip', rewardStars: 20 }, token)).status, 200);
+    assert.equal((await post('/api/chores/adjust-stars', { personId: 'kid1', amount: 0 }, token)).status, 200);
+    assert.equal((await post('/api/chores/randomize', {}, token)).status, 200);
+
+    const newReward = await post('/api/chores/rewards/add', { personId: 'kid1', name: 'Treat', starsRequired: 2, emoji: '🍬' }, token);
+    assert.equal(newReward.status, 200);
+    const rewardId = newReward.body.reward.id;
+    assert.equal((await post('/api/chores/rewards/emoji', { personId: 'kid1', rewardId, emoji: '🧁' }, token)).status, 200);
+    assert.equal((await post('/api/chores/rewards/needs-approval', { personId: 'kid1', rewardId, needsApproval: true }, token)).status, 200);
+    assert.equal((await tokenDelete(`/api/chores/rewards/kid1/${rewardId}`)).status, 200);
+
+    const grab = await post('/api/chores/up-for-grabs/add', { name: 'Wash car', emoji: '🚗', stars: 2, reset: 'weekly' }, token);
+    assert.equal(grab.status, 200);
+    const grabId = grab.body.chore.id;
+    assert.equal((await post('/api/chores/up-for-grabs/edit', { choreId: grabId, name: 'Wash the car' }, token)).status, 200);
+    assert.equal((await post('/api/chores/up-for-grabs/set-stars', { choreId: grabId, stars: 3 }, token)).status, 200);
+    assert.equal((await post('/api/chores/up-for-grabs/reorder', { choreIds: [grabId] }, token)).status, 200);
+    assert.equal((await post('/api/chores/up-for-grabs/reset', {}, token)).status, 200);
+    assert.equal((await tokenDelete(`/api/chores/up-for-grabs/${grabId}`)).status, 200);
+
+    const feed = await post('/api/ics-feeds', { name: 'Team', url: 'https://example.com/team.ics' }, token);
+    assert.equal(feed.status, 200);
+    assert.equal((await post(`/api/ics-feeds/${feed.body.feed.id}`, { name: 'Team calendar' }, token)).status, 200);
+    assert.equal((await tokenDelete(`/api/ics-feeds/${feed.body.feed.id}`)).status, 200);
+
+    const calendar = await post('/api/calendars', { name: 'School', url: 'https://example.com/a.ics' }, token);
+    assert.equal(calendar.status, 200);
+    assert.equal((await post(`/api/calendars/${calendar.body.source.id}`, { name: 'School year' }, token)).status, 200);
+    assert.equal((await tokenDelete(`/api/calendars/${calendar.body.source.id}`)).status, 200);
+
+    assert.equal((await post('/api/google-oauth-config', { clientId: 'a', clientSecret: 'b', redirectUri: 'https://example.com/cb' }, token)).status, 200);
+    assert.equal((await tokenDelete('/api/auth/google/accounts/none')).status, 200);
+
+    // Last, because it removes seeded data the checks above use.
+    assert.equal((await tokenDelete('/api/chores/kid1/c1')).status, 200);
   });
 
   await test('a reward that needs a grown-up holds the stars and waits', async () => {
