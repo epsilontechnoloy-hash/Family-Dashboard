@@ -178,6 +178,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
   const [pauseStart, setPauseStart] = useState('');
   const [pauseEnd, setPauseEnd] = useState('');
   const [savingPause, setSavingPause] = useState(false);
+  const [pauseError, setPauseError] = useState('');
 
   useEffect(() => {
     api.getGeneralSettings().then(res => {
@@ -302,6 +303,11 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
 
   async function savePause() {
     if (!pauseStart) return;
+    if (pauseEnd && pauseEnd < pauseStart) {
+      setPauseError('The pause has to end on or after the day it starts.');
+      return;
+    }
+    setPauseError('');
     setSavingPause(true);
     try {
       const res = await api.saveGeneralSettings({ chorePause: { start: pauseStart, end: pauseEnd || pauseStart } });
@@ -309,6 +315,8 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       setPauseStart((res.settings.chorePause && res.settings.chorePause.start) || '');
       setPauseEnd((res.settings.chorePause && res.settings.chorePause.end) || '');
       onGeneralSettingsSaved?.(res.settings);
+    } catch (err) {
+      setPauseError(err.message || 'Could not save that pause.');
     } finally {
       setSavingPause(false);
     }
@@ -321,6 +329,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       setChorePause(null);
       setPauseStart('');
       setPauseEnd('');
+      setPauseError('');
       onGeneralSettingsSaved?.(res.settings);
     } finally {
       setSavingPause(false);
@@ -437,7 +446,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
                 aria-label="Pause from"
                 style={{ ...s.select, flex: '1 1 130px', minWidth: 0 }}
                 value={pauseStart}
-                onChange={e => setPauseStart(e.target.value)}
+                onChange={e => { setPauseStart(e.target.value); setPauseError(''); }}
               />
               <input
                 type="date"
@@ -445,7 +454,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
                 style={{ ...s.select, flex: '1 1 130px', minWidth: 0 }}
                 min={pauseStart || undefined}
                 value={pauseEnd}
-                onChange={e => setPauseEnd(e.target.value)}
+                onChange={e => { setPauseEnd(e.target.value); setPauseError(''); }}
               />
               <button
                 type="button"
@@ -466,6 +475,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
                 </button>
               )}
             </div>
+            {pauseError && <span role="alert" style={s.errorText}>{pauseError}</span>}
             {chorePause && <span style={s.emptySmall}>Paused {chorePause.start} to {chorePause.end}.</span>}
           </div>
         </div>

@@ -135,6 +135,24 @@ function ChoreCard({ chore, color, isMobile, onToggle, floatingStars }) {
   );
 }
 
+// Household-local YYYY-MM-DD, the same key the server uses for a pause range.
+function localDayKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+// Tells everyone that chores aren't expected right now, so a quiet board reads
+// as a holiday rather than as a broken streak.
+function PauseBanner({ end, compact = false }) {
+  const endLabel = new Date(`${end}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const pausedForToday = end === localDayKey(new Date());
+  return (
+    <div style={{ ...s.pauseBanner, ...(compact ? s.pauseBannerInline : {}) }}>
+      <span aria-hidden="true">🏖️</span>
+      <span>{pausedForToday ? 'Chores are paused for today' : `Chores are paused until ${endLabel}`}</span>
+    </div>
+  );
+}
+
 // Shared frame for the celebration cards: the dimmed backdrop, the dialog with
 // its confetti, focus moved in on open and handed back on close, and the
 // twelve-second auto-dismiss. Each card only supplies its content and accent.
@@ -300,6 +318,13 @@ export default function Chores({ compact = false }) {
     }).catch(console.error);
   }, []);
 
+  // The family's pause range, shown as a banner on both the board and Home.
+  const [pause, setPause] = useState(null);
+
+  useEffect(() => {
+    api.getGeneralSettings().then(res => setPause(res.chorePause || null)).catch(() => {});
+  }, []);
+
   function triggerStarPop(choreId) {
     const popId = `${choreId}-${Date.now()}`;
     setFloatingStars(prev => [...prev, { popId, choreId }]);
@@ -427,9 +452,14 @@ export default function Chores({ compact = false }) {
   const personById = Object.fromEntries(data.people.map(p => [p.id, p]));
   const visiblePeople = data.people.filter(p => !p.hidden);
 
+  const pauseEnd = pause && (pause.end || pause.start);
+  const todayKey = localDayKey(new Date());
+  const pausedToday = !!(pause && pause.start && todayKey >= pause.start && todayKey <= pauseEnd);
+
   if (compact) {
     return (
       <div style={s.compactWrap}>
+        {pausedToday && <PauseBanner end={pauseEnd} compact />}
         {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
         {visiblePeople.length === 0 && <div style={s.empty}>No one to show here yet.</div>}
@@ -603,9 +633,10 @@ export default function Chores({ compact = false }) {
 
   return (
     <div style={s.board}>
+      {pausedToday && <PauseBanner end={pauseEnd} />}
       {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
-      <div ref={boardRef} onFocus={revealFocusedColumn} style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` }) }}>
+      <div ref={boardRef} onFocus={revealFocusedColumn} style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` }), ...(pausedToday ? s.wrapPaused : {}) }}>
         {visiblePeople.map(person => {
           const occurrences = person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })));
           const done = occurrences.filter(({ chore, period }) => periodDone(chore, period)).length;
@@ -836,6 +867,17 @@ const s = {
   // Wrapper for the scrolling board, so the edge fade sits on top of the
   // columns pinned to the pane's right edge instead of scrolling with them.
   board: { position: 'relative', height: '100%', minHeight: 0 },
+  // Sits over the board rather than in the grid, so it can't squeeze the
+  // columns; the wrap gets matching top padding while it's up.
+  pauseBanner: {
+    position: 'absolute', top: 0, left: 0, right: 0, zIndex: 3,
+    display: 'flex', alignItems: 'center', gap: rem(8),
+    padding: rem('9px 12px'), borderRadius: 10,
+    background: 'var(--surface2)', border: '0.5px solid var(--border)',
+    fontSize: rem(13), fontWeight: 600, color: 'var(--text-2)',
+  },
+  pauseBannerInline: { position: 'static' },
+  wrapPaused: { paddingTop: rem(48) },
   // --surface is the pane behind the board in both themes, so the fade blends
   // into the background instead of tinting the card it covers.
   edgeFade: {

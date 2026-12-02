@@ -3837,6 +3837,10 @@ app.get('/api/settings/general', (req, res) => {
 app.post('/api/settings/general', (req, res) => {
   const current = readJSON(FILES.generalSettings, DEFAULT_GENERAL_SETTINGS);
   const { hiddenNavItems, hiddenHomePanels, navLabels, countdownHideAfterDays, routineTimeCutoffs, homeCalendarView, hideRecipeSourceLinks, showMealsOnHome, showChoreCelebration, chorePause } = req.body;
+  // Refuse a backwards range instead of quietly clearing the pause that's set.
+  if (chorePause !== undefined && chorePause !== null && !parseChorePause(chorePause)) {
+    return res.status(400).json({ error: 'The pause must end on or after the day it starts.' });
+  }
   const parsedHideAfterDays = Number(countdownHideAfterDays);
   const settings = {
     hiddenNavItems: Array.isArray(hiddenNavItems)
