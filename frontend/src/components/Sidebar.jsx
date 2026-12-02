@@ -30,12 +30,12 @@ const DENSITY = {
 };
 const RAIL_WIDTH = { normal: 84, large: 96, xl: 108 };
 
-function TabButton({ t, active, hideLabel, density, onClick }) {
+function TabButton({ t, active, hideLabel, density, onClick, badge = 0 }) {
   return (
     <button
       style={{ ...s.item, padding: rem(density.itemPad), gap: rem(density.gap) }}
       onClick={onClick}
-      aria-label={t.label}
+      aria-label={badge > 0 ? `${t.label}, ${badge} waiting` : t.label}
       aria-current={active ? 'page' : undefined}
       title={t.label}
     >
@@ -52,6 +52,9 @@ function TabButton({ t, active, hideLabel, density, onClick }) {
           strokeWidth={active ? 2.2 : 2}
           style={{ color: active ? 'var(--sidebar-active-text)' : 'var(--sidebar-inactive)' }}
         />
+        {badge > 0 && (
+          <span style={s.badge} aria-hidden="true">{badge > 9 ? '9+' : badge}</span>
+        )}
       </div>
       {!hideLabel && (
         <span style={{ ...s.label, fontSize: rem(density.label), ...(active ? s.labelActive : {}) }}>{t.label}</span>
@@ -60,7 +63,7 @@ function TabButton({ t, active, hideLabel, density, onClick }) {
   );
 }
 
-export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels = {} }) {
+export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels = {}, pendingApprovals = 0 }) {
   const { isMobile, isShort, isLarge, isXl } = useScreenSize();
   // Short viewports win over wide ones: fitting all ten items on screen
   // matters more than matching a TV's proportions.
@@ -81,6 +84,7 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
           active={tab === t.id}
           hideLabel={isMobile}
           density={density}
+          badge={t.id === 'home' ? pendingApprovals : 0}
           onClick={() => onChange(t.id)}
         />
       ))}
@@ -93,6 +97,7 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
         active={tab === manageTab.id}
         hideLabel={isMobile}
         density={density}
+        badge={pendingApprovals}
         onClick={() => onChange(manageTab.id)}
       />
     </nav>
@@ -119,6 +124,7 @@ const s = {
   divider: { width: rem(28), height: 1, background: 'rgba(255,255,255,0.16)', marginBottom: rem(8), flexShrink: 0 },
   pill: {
     display: 'flex', alignItems: 'center', justifyContent: 'center',
+    position: 'relative',
     background: 'transparent',
     transition: 'background var(--dur-mid) var(--ease), box-shadow var(--dur-mid) var(--ease)',
   },
@@ -137,4 +143,12 @@ const s = {
   // contrasts. --sidebar-active-label is themed separately per mode:
   // white in light mode, the original cyan in dark mode (unchanged there).
   labelActive: { color: 'var(--sidebar-active-label)', fontWeight: 700 },
+  badge: {
+    position: 'absolute', top: rem(-4), right: rem(-5),
+    minWidth: rem(18), height: rem(18), padding: rem('0 4px'),
+    borderRadius: 99, background: '#dc2626', color: '#fff',
+    fontSize: rem(10), fontWeight: 800, lineHeight: 1,
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
+  },
 };

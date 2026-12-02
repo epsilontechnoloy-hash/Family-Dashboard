@@ -764,6 +764,35 @@ try {
     assert.equal((await kidFromApi()).totalStars, 20, 'a stale cancel must not refund twice');
   });
 
+  await test('answering a request leaves the kid a notice', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    const approved = await post('/api/chores/redeem/approve', {
+      personId: 'kid1', requestId: asked.body.pending.id, pin: PIN,
+    });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.body.rewardNotices.length, 1);
+    assert.equal(approved.body.rewardNotices[0].status, 'approved');
+    assert.equal(approved.body.rewardNotices[0].name, 'Ice cream trip');
+    assert.equal(approved.body.rewardNotices[0].stars, 15);
+    assert.equal((await kidFromApi()).rewardNotices[0].status, 'approved');
+
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const second = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    const denied = await post('/api/chores/redeem/deny', {
+      personId: 'kid1', requestId: second.body.pending.id, pin: PIN,
+    });
+    assert.equal(denied.status, 200);
+    assert.equal(denied.body.rewardNotices[0].status, 'denied');
+    assert.equal((await kidFromApi()).totalStars, 20, 'the stars came back');
+
+    const noticeId = denied.body.rewardNotices[0].id;
+    const dismissed = await post('/api/chores/rewards/notice-dismiss', { personId: 'kid1', noticeId });
+    assert.equal(dismissed.status, 200);
+    assert.deepEqual(dismissed.body.rewardNotices, []);
+    assert.deepEqual((await kidFromApi()).rewardNotices, []);
+  });
+
   await test('a request can only be answered once', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });

@@ -2806,6 +2806,21 @@ app.post('/api/chores/redeem/undo', (req, res) => {
   res.json({ ok: true, totalStars: person.totalStars, rewardHistory: person.rewardHistory });
 });
 
+// The answer a parent gives leaves a short note on that kid's board until it is
+// dismissed, so an approved or denied request doesn't just vanish.
+function addRewardNotice(person, request, status) {
+  const notice = {
+    id: `rn${randomUUID()}`,
+    name: request.name,
+    emoji: request.emoji || '🎁',
+    stars: request.stars,
+    status,
+    at: new Date().toISOString(),
+  };
+  person.rewardNotices = [...(person.rewardNotices || []), notice].slice(-REWARD_HISTORY_LIMIT);
+  return person.rewardNotices;
+}
+
 app.post('/api/chores/redeem/approve', (req, res) => {
   const { personId, requestId, pin } = req.body;
   const pinStatus = checkGrownUpPin(pin);
@@ -2828,12 +2843,14 @@ app.post('/api/chores/redeem/approve', (req, res) => {
     at: new Date().toISOString(),
   };
   person.rewardHistory = [...(person.rewardHistory || []), redeemed].slice(-REWARD_HISTORY_LIMIT);
+  addRewardNotice(person, request, 'approved');
   writeJSON(FILES.chores, data);
   res.json({
     ok: true,
     totalStars: person.totalStars || 0,
     redeemed,
     rewardHistory: person.rewardHistory,
+    rewardNotices: person.rewardNotices,
     pendingRedemptions: person.pendingRedemptions,
   });
 });
@@ -2851,10 +2868,12 @@ app.post('/api/chores/redeem/deny', (req, res) => {
 
   person.pendingRedemptions = pending.filter(r => r.id !== requestId);
   person.totalStars = (person.totalStars || 0) + (request.stars || 0);
+  addRewardNotice(person, request, 'denied');
   writeJSON(FILES.chores, data);
   res.json({
     ok: true,
     totalStars: person.totalStars,
+    rewardNotices: person.rewardNotices,
     pendingRedemptions: person.pendingRedemptions,
   });
 });
@@ -2879,6 +2898,18 @@ app.post('/api/chores/redeem/cancel', (req, res) => {
     totalStars: person.totalStars,
     pendingRedemptions: person.pendingRedemptions,
   });
+});
+
+// Clearing a "yes" or "no" note only removes the message — never stars or
+// history — so it needs no PIN, just like cancelling a waiting request.
+app.post('/api/chores/rewards/notice-dismiss', (req, res) => {
+  const { personId, noticeId } = req.body;
+  const data = readJSON(FILES.chores, { people: [] });
+  const person = data.people.find(p => p.id === personId);
+  if (!person) return res.status(404).json({ error: 'Person not found' });
+  person.rewardNotices = (person.rewardNotices || []).filter(n => n.id !== noticeId);
+  writeJSON(FILES.chores, data);
+  res.json({ ok: true, rewardNotices: person.rewardNotices });
 });
 
 app.post('/api/chores/rewards/add', (req, res) => {

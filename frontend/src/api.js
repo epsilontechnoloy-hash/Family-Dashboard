@@ -86,6 +86,7 @@ export const api = {
   approveRedemption: (personId, requestId, pin) => post('/chores/redeem/approve', { personId, requestId, pin }),
   denyRedemption: (personId, requestId, pin) => post('/chores/redeem/deny', { personId, requestId, pin }),
   cancelRedemption: (personId, requestId) => post('/chores/redeem/cancel', { personId, requestId }),
+  dismissRewardNotice: (personId, noticeId) => post('/chores/rewards/notice-dismiss', { personId, noticeId }),
   onGrownUpExpired: (handler) => { grownUpExpiredHandler = handler; },
   grownUpToken: () => grownUpToken,
   reportGrownUpStatus: (status) => noteGrownUpResult({ status }),

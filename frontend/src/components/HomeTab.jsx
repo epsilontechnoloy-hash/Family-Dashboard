@@ -25,7 +25,7 @@ function loadPanelWidth() {
   return DEFAULT_PANEL_WIDTH;
 }
 
-export default function HomeTab({ view, filters, onNavigate, hiddenPanels = [], navLabels = {}, showMealsOnHome = false, hideRecipeSourceLinks }) {
+export default function HomeTab({ view, filters, onNavigate, hiddenPanels = [], navLabels = {}, showMealsOnHome = false, hideRecipeSourceLinks, onPendingCountChange }) {
   const [panelIndex, setPanelIndex] = useState(0);
   const [panelWidth, setPanelWidth] = useState(loadPanelWidth);
   const touchStartX = useRef(null);
@@ -187,7 +187,7 @@ export default function HomeTab({ view, filters, onNavigate, hiddenPanels = [], 
           >
             {activePanel === 'routines' && <Routines />}
             {activePanel === 'tasks' && <Tasks compact />}
-            {activePanel === 'chores' && <Chores compact />}
+            {activePanel === 'chores' && <Chores compact onPendingChange={onPendingCountChange} />}
           </div>
 
           <div style={s.dots}>

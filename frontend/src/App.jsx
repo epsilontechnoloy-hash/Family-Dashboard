@@ -135,6 +135,7 @@ export default function App() {
   const [screensaverSettings, setScreensaverSettings] = useState(DEFAULT_SCREENSAVER_SETTINGS);
   const [showScreensaver, setShowScreensaver] = useState(false);
   const [generalSettings, setGeneralSettings] = useState(DEFAULT_GENERAL_SETTINGS);
+  const [pendingApprovals, setPendingApprovals] = useState(0);
   const lastActivityRef = useRef(Date.now());
   const { isMobile, isLarge } = useScreenSize();
   const { isDark } = useDayNight();
@@ -161,6 +162,23 @@ export default function App() {
   useEffect(() => {
     api.getGeneralSettings().then(setGeneralSettings).catch(console.error);
   }, []);
+
+  // How many reward requests are waiting, for the badges on Home and Manage.
+  // The Chores board also reports this while it is open, so answering or
+  // cancelling a request updates the count right away.
+  useEffect(() => {
+    let alive = true;
+    api.chores()
+      .then(res => {
+        if (!alive) return;
+        setPendingApprovals((res.people || []).reduce(
+          (total, person) => total + (person.pendingRedemptions || []).length,
+          0,
+        ));
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [tab]);
 
   useEffect(() => {
     if (generalSettings.hiddenNavItems?.includes(tab)) setTab('home');
@@ -239,7 +257,13 @@ export default function App() {
         />
       )}
 
-      <Sidebar tab={tab} onChange={setTab} hiddenNavItems={generalSettings.hiddenNavItems} navLabels={generalSettings.navLabels} />
+      <Sidebar
+        tab={tab}
+        onChange={setTab}
+        hiddenNavItems={generalSettings.hiddenNavItems}
+        navLabels={generalSettings.navLabels}
+        pendingApprovals={pendingApprovals}
+      />
 
       <div style={s.mainCol}>
         <WeatherBar />
@@ -254,6 +278,7 @@ export default function App() {
               navLabels={generalSettings.navLabels}
               showMealsOnHome={generalSettings.showMealsOnHome}
               hideRecipeSourceLinks={generalSettings.hideRecipeSourceLinks}
+              onPendingCountChange={setPendingApprovals}
             />
           )}
 
@@ -273,7 +298,7 @@ export default function App() {
           {tab === 'chores' && (
             <div style={paneOuterStyle}>
               <div style={paneLayoutStyle}>
-                <Chores />
+                <Chores onPendingChange={setPendingApprovals} />
               </div>
             </div>
           )}

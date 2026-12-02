@@ -344,6 +344,37 @@ function HouseCelebration({ names, onDismiss }) {
   );
 }
 
+// The answer to a request stays on the board until someone dismisses it, so a
+// parent's yes or no doesn't just make the request vanish.
+function RewardNotices({ items, onDismiss }) {
+  return (
+    <section aria-label="Reward answers" style={s.noticeStrip}>
+      <div style={s.noticeHead}>🎁 Reward answers</div>
+      {items.map(({ person, notice }) => (
+        <div key={notice.id} style={s.noticeRow}>
+          <Avatar person={person} size={26} />
+          <div style={s.noticeText}>
+            <div style={s.noticeTitle}>{person.name} · {notice.emoji || '🎁'} {notice.name}</div>
+            <div style={s.noticeMeta}>
+              {notice.status === 'approved'
+                ? <>Approved — enjoy it! <span aria-hidden="true">🎉</span></>
+                : <>Not approved — {notice.stars} ⭐ back in the jar.</>}
+            </div>
+          </div>
+          <button
+            type="button"
+            style={s.noticeDismiss}
+            onClick={() => onDismiss(person.id, notice.id)}
+            aria-label={`Dismiss the answer for ${notice.name}`}
+          >
+            Dismiss
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 // Requests from rewards a grown-up has to approve. The queue stays at the top
 // of the board and Home so an adult sees it without opening anything, and the
 // stars stay held until they answer.
@@ -515,7 +546,7 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
   );
 }
 
-export default function Chores({ compact = false }) {
+export default function Chores({ compact = false, onPendingChange }) {
   const [data, setData] = useState(null);
   const [personColors, setPersonColors] = useState({});
   const [floatingStars, setFloatingStars] = useState([]); // [{ popId, choreId }]
@@ -552,6 +583,16 @@ export default function Chores({ compact = false }) {
   }
 
   useEffect(() => { api.chores().then(setData).catch(console.error); }, []);
+
+  // Keeps the sidebar badge honest while this board is open, including right
+  // after a request is answered or cancelled.
+  const pendingCount = (data?.people || []).reduce(
+    (total, person) => total + (person.pendingRedemptions || []).length,
+    0,
+  );
+  useEffect(() => {
+    if (onPendingChange) onPendingChange(pendingCount);
+  }, [onPendingChange, pendingCount]);
   useEffect(() => {
     api.people().then(res => {
       const map = {};
@@ -698,6 +739,7 @@ export default function Chores({ compact = false }) {
         ...p,
         totalStars: res.totalStars,
         rewardHistory: res.rewardHistory,
+        rewardNotices: res.rewardNotices,
         pendingRedemptions: res.pendingRedemptions,
       }),
     }));
@@ -725,7 +767,20 @@ export default function Chores({ compact = false }) {
       people: prev.people.map(p => p.id !== personId ? p : {
         ...p,
         totalStars: res.totalStars,
+        rewardNotices: res.rewardNotices,
         pendingRedemptions: res.pendingRedemptions,
+      }),
+    }));
+  }
+
+  async function dismissNotice(personId, noticeId) {
+    const res = await api.dismissRewardNotice(personId, noticeId);
+    if (!res.ok) return;
+    setData(prev => ({
+      ...prev,
+      people: prev.people.map(p => p.id !== personId ? p : {
+        ...p,
+        rewardNotices: res.rewardNotices,
       }),
     }));
   }
@@ -820,6 +875,9 @@ export default function Chores({ compact = false }) {
   const visiblePeople = data.people.filter(p => !p.hidden);
   const pendingApprovals = data.people.flatMap(person =>
     (person.pendingRedemptions || []).map(request => ({ person, request })));
+  const rewardNotices = data.people
+    .flatMap(person => (person.rewardNotices || []).map(notice => ({ person, notice })))
+    .sort((a, b) => String(b.notice.at).localeCompare(String(a.notice.at)));
 
   const pauseEnd = pause && (pause.end || pause.start);
   const todayKey = localDayKey(new Date());
@@ -834,6 +892,7 @@ export default function Chores({ compact = false }) {
       <div style={s.compactWrap}>
         {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
         {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} onCancel={cancelRequest} />}
+        {rewardNotices.length > 0 && <RewardNotices items={rewardNotices} onDismiss={dismissNotice} />}
         {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
         {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -1515,6 +1574,24 @@ const s = {
   },
   pendingHint: { fontSize: rem(11), color: 'var(--text-3)', fontWeight: 600 },
   pendingError: { flexBasis: '100%', fontSize: rem(12), color: '#dc2626', fontWeight: 600 },
+  noticeStrip: {
+    display: 'flex', flexDirection: 'column', gap: rem(8),
+    background: 'var(--surface)', border: '1px solid var(--border)',
+    borderRadius: 14, padding: rem('12px 14px'), marginBottom: rem(12),
+  },
+  noticeHead: {
+    display: 'flex', alignItems: 'center', gap: rem(8),
+    fontSize: rem(13), fontWeight: 800, color: 'var(--text-1)',
+    fontFamily: 'var(--font-heading)',
+  },
+  noticeRow: { display: 'flex', alignItems: 'center', gap: rem(8), flexWrap: 'wrap' },
+  noticeText: { flex: 1, minWidth: rem(120) },
+  noticeTitle: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-1)' },
+  noticeMeta: { fontSize: rem(11), color: 'var(--text-3)', fontWeight: 600 },
+  noticeDismiss: {
+    minHeight: 44, padding: rem('0 8px'), background: 'none', border: 'none',
+    color: 'var(--text-3)', fontSize: rem(12), fontWeight: 600, cursor: 'pointer',
+  },
   rewardHistory: { display: 'flex', flexDirection: 'column', gap: rem(4), marginTop: rem(10) },
   rewardHistoryTitle: {
     fontSize: rem(11), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
