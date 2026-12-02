@@ -847,6 +847,8 @@ function ChoresEditor({ isMobile }) {
               <div
                 key={chore.id}
                 style={s.choreRowWrap}
+                role="group"
+                aria-label={chore.name || 'Chore'}
                 onDragOver={e => handleChoreDragOver(e, 'grabs', i)}
                 onDrop={e => handleChoreDrop(e, 'grabs', i)}
               >
@@ -867,12 +869,13 @@ function ChoresEditor({ isMobile }) {
                     <input
                       style={s.rowEmojiInput}
                       type="text"
+                      aria-label={`Emoji for ${chore.name || 'this chore'}`}
                       value={chore.emoji}
                       onChange={e => updateGrabsChoreField(chore.id, { emoji: e.target.value })}
                       onBlur={e => saveGrabsChoreEdit(chore.id, { emoji: e.target.value })}
                       title="Emoji (type or paste)"
                     />
-                    <EmojiPickerButton background="transparent" onSelect={emoji => { updateGrabsChoreField(chore.id, { emoji }); saveGrabsChoreEdit(chore.id, { emoji }); }} />
+                    <EmojiPickerButton background="transparent" label={`Choose emoji for ${chore.name || 'this chore'}`} onSelect={emoji => { updateGrabsChoreField(chore.id, { emoji }); saveGrabsChoreEdit(chore.id, { emoji }); }} />
                   </div>
                   <input
                     style={{ ...s.rowNameInput, ...s.rowNameInputFloor }}
@@ -884,6 +887,7 @@ function ChoresEditor({ isMobile }) {
                   />
                   <select
                     style={s.rowResetSelect}
+                    aria-label={`Reset for ${chore.name || 'this chore'}`}
                     value={chore.reset}
                     onChange={e => {
                       updateGrabsChoreField(chore.id, { reset: e.target.value });
@@ -893,7 +897,7 @@ function ChoresEditor({ isMobile }) {
                     {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
                   </select>
                   <StarPicker value={stars} onChange={n => setGrabsStars(chore.id, n)} label={`Rating for ${chore.name}`} />
-                  <button style={s.trashBtn} onClick={() => deleteGrabsChore(chore.id)} title="Delete chore">
+                  <button style={s.trashBtn} onClick={() => deleteGrabsChore(chore.id)} title="Delete chore" aria-label={`Delete ${chore.name || 'this chore'}`}>
                     🗑️
                   </button>
                 </div>
@@ -909,10 +913,11 @@ function ChoresEditor({ isMobile }) {
               style={s.emojiInput}
               type="text"
               placeholder="🙂"
+              aria-label="New chore emoji"
               value={grabsDraft.emoji}
               onChange={e => setGrabsDraft(prev => ({ ...prev, emoji: e.target.value }))}
             />
-            <EmojiPickerButton onSelect={emoji => setGrabsDraft(prev => ({ ...prev, emoji }))} />
+            <EmojiPickerButton label="Choose emoji for the new chore" onSelect={emoji => setGrabsDraft(prev => ({ ...prev, emoji }))} />
           </div>
           <input
             style={s.nameInput}
@@ -927,11 +932,13 @@ function ChoresEditor({ isMobile }) {
             type="number"
             min={1}
             max={5}
+            aria-label="New chore stars"
             value={grabsDraft.stars}
             onChange={e => setGrabsDraft(prev => ({ ...prev, stars: e.target.value }))}
           />
           <select
             style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }}
+            aria-label="New chore reset"
             value={grabsDraft.reset}
             onChange={e => setGrabsDraft(prev => ({ ...prev, reset: e.target.value }))}
           >
@@ -954,7 +961,9 @@ function ChoresEditor({ isMobile }) {
         const showReward = isChildPerson(person);
         const rewardDraft = getRewardDraft(person);
         return (
-          <div key={person.id} style={{ ...s.card, ...(person.hidden ? s.cardHidden : {}) }}>
+          // Each chore row and the person's card repeat the same controls, so both
+          // are groups named after what they hold (chore name / person name).
+          <div key={person.id} style={{ ...s.card, ...(person.hidden ? s.cardHidden : {}) }} role="group" aria-label={person.name || 'Family member'}>
             <div style={{ ...s.personHead, ...(isMobile ? s.personHeadMobile : {}) }}>
               <Avatar person={person} size={39} />
               <div style={s.personName}>{person.name}</div>
@@ -970,15 +979,16 @@ function ChoresEditor({ isMobile }) {
 
             <div style={s.starAdjustRow}>
               <span style={s.starAdjustTotal}>⭐ {person.totalStars || 0}</span>
-              <button style={s.starAdjustBtn} onClick={() => adjustStars(person.id, -1)} title="Remove stars">−</button>
+              <button style={s.starAdjustBtn} onClick={() => adjustStars(person.id, -1)} title="Remove stars" aria-label={`Remove stars from ${person.name || 'this person'}`}>−</button>
               <input
                 style={s.starAdjustInput}
                 type="number"
                 min={1}
+                aria-label="Number of stars"
                 value={getAdjustDraft(person.id)}
                 onChange={e => setAdjustDraft(person.id, e.target.value)}
               />
-              <button style={{ ...s.starAdjustBtn, ...s.starAdjustBtnPlus }} onClick={() => adjustStars(person.id, 1)} title="Add stars">+</button>
+              <button style={{ ...s.starAdjustBtn, ...s.starAdjustBtnPlus }} onClick={() => adjustStars(person.id, 1)} title="Add stars" aria-label={`Add stars to ${person.name || 'this person'}`}>+</button>
             </div>
 
             <div style={s.list}>
@@ -988,6 +998,8 @@ function ChoresEditor({ isMobile }) {
                   <div
                     key={chore.id}
                     style={s.choreRowWrap}
+                    role="group"
+                    aria-label={chore.name || 'Chore'}
                     onDragOver={e => handleChoreDragOver(e, person.id, i)}
                     onDrop={e => handleChoreDrop(e, person.id, i)}
                   >
@@ -1008,12 +1020,13 @@ function ChoresEditor({ isMobile }) {
                         <input
                           style={s.rowEmojiInput}
                           type="text"
+                          aria-label={`Emoji for ${chore.name || 'this chore'}`}
                           value={chore.emoji}
                           onChange={e => updateChoreField(person.id, chore.id, { emoji: e.target.value })}
                           onBlur={e => saveChoreEdit(person.id, chore.id, { emoji: e.target.value })}
                           title="Emoji (type or paste)"
                         />
-                        <EmojiPickerButton background="transparent" onSelect={emoji => { updateChoreField(person.id, chore.id, { emoji }); saveChoreEdit(person.id, chore.id, { emoji }); }} />
+                        <EmojiPickerButton background="transparent" label={`Choose emoji for ${chore.name || 'this chore'}`} onSelect={emoji => { updateChoreField(person.id, chore.id, { emoji }); saveChoreEdit(person.id, chore.id, { emoji }); }} />
                       </div>
                       <input
                         style={{ ...s.rowNameInput, ...s.rowNameInputFloor }}
@@ -1025,6 +1038,7 @@ function ChoresEditor({ isMobile }) {
                       />
                       <select
                         style={s.rowResetSelect}
+                        aria-label={`Reset for ${chore.name || 'this chore'}`}
                         value={chore.reset}
                         onChange={e => {
                           updateChoreField(person.id, chore.id, { reset: e.target.value });
@@ -1034,7 +1048,7 @@ function ChoresEditor({ isMobile }) {
                         {RESET_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
                       <StarPicker value={stars} onChange={n => setStars(person.id, chore.id, n)} label={`Rating for ${chore.name}`} />
-                      <button style={s.trashBtn} onClick={() => deleteChore(person.id, chore.id)} title="Delete chore">
+                      <button style={s.trashBtn} onClick={() => deleteChore(person.id, chore.id)} title="Delete chore" aria-label={`Delete ${chore.name || 'this chore'}`}>
                         🗑️
                       </button>
                     </div>
@@ -1075,10 +1089,11 @@ function ChoresEditor({ isMobile }) {
                   style={s.emojiInput}
                   type="text"
                   placeholder="🙂"
+                  aria-label="New chore emoji"
                   value={draft.emoji}
                   onChange={e => setDraft(person.id, { emoji: e.target.value })}
                 />
-                <EmojiPickerButton onSelect={emoji => setDraft(person.id, { emoji })} />
+                <EmojiPickerButton label="Choose emoji for the new chore" onSelect={emoji => setDraft(person.id, { emoji })} />
               </div>
               <input
                 style={{ ...s.nameInput, ...s.nameInputFloor }}
@@ -1090,6 +1105,7 @@ function ChoresEditor({ isMobile }) {
               />
               <select
                 style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }}
+                aria-label="New chore reset"
                 value={draft.reset}
                 onChange={e => setDraft(person.id, { reset: e.target.value })}
               >
@@ -1120,6 +1136,7 @@ function ChoresEditor({ isMobile }) {
                     style={{ ...s.starsNumberInput, ...(isMobile ? s.fullWidthInput : {}) }}
                     type="number"
                     min={1}
+                    aria-label="Stars needed for the goal"
                     value={rewardDraft.stars}
                     onChange={e => setRewardDraft(person.id, { stars: e.target.value })}
                   />
@@ -1141,11 +1158,11 @@ function ChoresEditor({ isMobile }) {
                     <div key={reward.id} style={{ ...s.row, ...s.rowWrap }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: rem(3) }}>
                         <span style={s.rowEmoji}>{reward.emoji}</span>
-                        <EmojiPickerButton background="transparent" onSelect={emoji => saveRewardEmoji(person.id, reward.id, emoji)} label="Change reward emoji" />
+                        <EmojiPickerButton background="transparent" onSelect={emoji => saveRewardEmoji(person.id, reward.id, emoji)} label={`Change reward emoji for ${reward.name || 'this reward'}`} />
                       </div>
                       <span style={s.rowName}>{reward.name}</span>
                       <span style={s.rowReset}>{reward.starsRequired} ⭐</span>
-                      <button style={s.trashBtn} onClick={() => deleteRewardItem(person.id, reward.id)} title="Delete reward">
+                      <button style={s.trashBtn} onClick={() => deleteRewardItem(person.id, reward.id)} title="Delete reward" aria-label={`Delete reward ${reward.name || ''}`.trim()}>
                         🗑️
                       </button>
                     </div>
@@ -1159,6 +1176,7 @@ function ChoresEditor({ isMobile }) {
                       style={s.emojiInput}
                       type="text"
                       placeholder="🎁"
+                      aria-label="New reward emoji"
                       value={getRewardItemDraft(person.id).emoji}
                       onChange={e => setRewardItemDraft(person.id, { emoji: e.target.value })}
                     />
@@ -1176,6 +1194,7 @@ function ChoresEditor({ isMobile }) {
                     style={{ ...s.starsNumberInput, ...(isMobile ? s.fullWidthInput : {}) }}
                     type="number"
                     min={1}
+                    aria-label="Stars needed for the new reward"
                     value={getRewardItemDraft(person.id).starsRequired}
                     onChange={e => setRewardItemDraft(person.id, { starsRequired: e.target.value })}
                   />
@@ -2208,6 +2227,7 @@ function PeopleEditor({ isMobile }) {
                   style={s.cancelBtn}
                   onClick={() => removePhoto(person.id)}
                   disabled={photoBusyId === person.id}
+                  aria-label={`Remove Photo for ${person.name || 'this person'}`}
                 >
                   {photoBusyId === person.id ? 'Removing…' : 'Remove Photo'}
                 </button>
@@ -2240,7 +2260,7 @@ function PeopleEditor({ isMobile }) {
         <div style={{ fontSize: rem(17), fontWeight: 700, marginBottom: rem(12) }}>Add Family Member</div>
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
           <input style={{ ...s.nameInput, ...(isMobile ? s.fullWidthInput : {}) }} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Name" onKeyDown={e => { if (e.key === 'Enter') addPerson(); }} />
-          <select style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }} value={newType} onChange={e => setNewType(e.target.value)}>
+          <select style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }} aria-label="Member type" value={newType} onChange={e => setNewType(e.target.value)}>
             <option value="child">Child</option>
             <option value="adult">Adult</option>
           </select>
