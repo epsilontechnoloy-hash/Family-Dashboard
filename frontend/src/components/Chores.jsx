@@ -184,7 +184,7 @@ function PauseBanner({ state, start, end }) {
 // its confetti, focus moved in on open and handed back on close, Tab trapped
 // inside the card so it can't reach the board behind, and the twelve-second
 // auto-dismiss. Each card only supplies its content and accent.
-function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelledBy, describedBy, onDismiss, children }) {
+function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelledBy, describedBy, onDismiss, secondary, children }) {
   const cardRef = useRef(null);
   const dismissRef = useRef(null);
   const returnFocusRef = useRef(null);
@@ -262,13 +262,21 @@ function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelle
           </span>
         ))}
         {children}
-        <button
-          ref={dismissRef}
-          style={{ ...s.celebrationBtn, background: accentColor, color: buttonTextColor }}
-          onClick={onDismiss}
-        >
-          Nice!
-        </button>
+        <div style={s.celebrationActions}>
+          {secondary}
+          <button
+            ref={dismissRef}
+            style={{
+              ...s.celebrationBtn,
+              ...(secondary ? s.celebrationBtnPair : {}),
+              background: accentColor,
+              color: buttonTextColor,
+            }}
+            onClick={onDismiss}
+          >
+            Nice!
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -351,6 +359,18 @@ function HouseCelebration({ names, onDismiss }) {
 function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
   const isDark = useIsDarkTheme();
   const nameColor = accentText(reward.color, isDark, 4.5, 0.08);
+  // Undo only ever accompanies the live card, so the shell can give the pair a
+  // row of its own; a replay passes nothing and keeps the single button.
+  const undoButton = reward.redemptionId ? (
+    <button
+      style={{ ...s.undoBtn, ...s.celebrationBtnPair }}
+      onClick={onUndo}
+      disabled={undoing}
+      aria-label="Undo this redemption"
+    >
+      {undoing ? 'Undoing…' : '↩ Undo'}
+    </button>
+  ) : null;
   return (
     <CelebrationShell
       accentColor={reward.color}
@@ -359,6 +379,7 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
       labelledBy="reward-done-title"
       describedBy="reward-done-desc"
       onDismiss={onDismiss}
+      secondary={undoButton}
     >
       <Avatar person={reward} size={76} />
       <div id="reward-done-title" style={{ ...s.celebrationTitle, color: nameColor }}>
@@ -373,16 +394,6 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
           Spent {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
         </div>
       </div>
-      {reward.redemptionId ? (
-        <button
-          style={s.undoBtn}
-          onClick={onUndo}
-          disabled={undoing}
-          aria-label="Undo this redemption"
-        >
-          {undoing ? 'Undoing…' : '↩ Undo'}
-        </button>
-      ) : null}
     </CelebrationShell>
   );
 }
@@ -1351,12 +1362,19 @@ const s = {
     background: 'var(--surface)', border: '0.5px solid var(--border)',
     borderRadius: 99, padding: rem('2px 7px'),
   },
+  // The card's actions sit on one row and both are finger-sized on a phone,
+  // where the buttons used to stack at 31px and 36px tall.
+  celebrationActions: {
+    display: 'flex', alignItems: 'stretch', justifyContent: 'center',
+    gap: rem(10), flexWrap: 'wrap', width: '100%', marginTop: rem(4),
+  },
+  celebrationBtnPair: { flex: '1 1 0', maxWidth: rem(160) },
   celebrationBtn: {
-    marginTop: rem(4), padding: rem('9px 22px'), borderRadius: 10,
+    padding: rem('9px 22px'), borderRadius: 10, minHeight: rem(44),
     fontSize: rem(15), fontWeight: 700, border: 'none', cursor: 'pointer',
   },
   undoBtn: {
-    padding: rem('7px 16px'), borderRadius: 10,
+    padding: rem('7px 16px'), borderRadius: 10, minHeight: rem(44),
     fontSize: rem(13), fontWeight: 700, cursor: 'pointer',
     background: 'var(--surface2)', color: 'var(--text-2)',
     border: '0.5px solid var(--border)',
