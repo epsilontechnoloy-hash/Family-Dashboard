@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pendingBadgeTarget } from '../src/pendingBadge.js';
+import { pendingBadgeTarget } from '../src/pendingBadge.mjs';
 
 test('the badge sits on Home while Home shows the queue', () => {
   assert.equal(pendingBadgeTarget({ count: 2 }), 'home');

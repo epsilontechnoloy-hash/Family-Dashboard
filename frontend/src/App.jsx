@@ -1,7 +1,7 @@
 import { rem } from './ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from './api';
-import { pendingBadgeTarget } from './pendingBadge';
+import { pendingBadgeTarget } from './pendingBadge.mjs';
 import WeatherBar from './components/WeatherBar';
 import Sidebar, { TABS as NAV_TABS } from './components/Sidebar';
 import HomeTab from './components/HomeTab';
