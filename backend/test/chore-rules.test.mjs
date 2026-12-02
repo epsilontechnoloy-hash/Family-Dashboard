@@ -496,6 +496,33 @@ try {
     assert.equal((await post('/api/mealie/settings', mealie, token)).status, 200);
   });
 
+  await test('screensaver photo upload, delete and add-from-URL take the unlock', async () => {
+    const tinyPng = new Blob([Buffer.from('89504e470d0a1a0a', 'hex')], { type: 'image/png' });
+    async function upload(token) {
+      const form = new FormData();
+      form.append('photo', tinyPng, 'tiny.png');
+      const res = await fetch(`${base}/api/photos/upload`, {
+        method: 'POST',
+        headers: token ? { 'X-Grown-Up-Token': token } : {},
+        body: form,
+      });
+      return { status: res.status, body: await res.json().catch(() => ({})) };
+    }
+
+    assert.equal((await upload()).status, 401);
+    assert.equal((await fetch(`${base}/api/photos/fetch-url?url=https%3A%2F%2Fexample.com%2Fa.png`)).status, 401);
+    assert.equal((await fetch(`${base}/api/photos/photo_none.png`, { method: 'DELETE' })).status, 401);
+
+    const token = await unlockPin();
+    const uploaded = await upload(token);
+    assert.equal(uploaded.status, 200);
+    const removed = await fetch(`${base}/api/photos/${encodeURIComponent(uploaded.body.filename)}`, {
+      method: 'DELETE',
+      headers: { 'X-Grown-Up-Token': token },
+    });
+    assert.equal(removed.status, 200);
+  });
+
   await test('a reward that needs a grown-up holds the stars and waits', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const res = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });

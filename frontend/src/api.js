@@ -24,7 +24,8 @@ function noteGrownUpResult(res) {
 }
 
 async function get(path) {
-  const r = await fetch(BASE + path);
+  const r = await fetch(BASE + path, { headers: grownUpHeaders() });
+  noteGrownUpResult(r);
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
     throw new Error(body.error || `GET ${path} failed: ${r.status}`);
@@ -86,6 +87,8 @@ export const api = {
   denyRedemption: (personId, requestId, pin) => post('/chores/redeem/deny', { personId, requestId, pin }),
   cancelRedemption: (personId, requestId) => post('/chores/redeem/cancel', { personId, requestId }),
   onGrownUpExpired: (handler) => { grownUpExpiredHandler = handler; },
+  grownUpToken: () => grownUpToken,
+  reportGrownUpStatus: (status) => noteGrownUpResult({ status }),
   getGrownUpPin: () => get('/settings/grown-up-pin'),
   setGrownUpPin: (pin, currentPin) => post('/settings/grown-up-pin', { pin, currentPin }).then(rememberGrownUpUnlock),
   verifyGrownUpPin: (pin) => post('/settings/grown-up-pin/verify', { pin }).then(rememberGrownUpUnlock),
@@ -154,7 +157,8 @@ export const api = {
   deleteTask: (listId, taskId) => post('/tasks/delete', { listId, taskId }),
   getPhotos: () => get('/photos'),
   uploadPhoto: async (formData) => {
-    const r = await fetch(BASE + '/photos/upload', { method: 'POST', body: formData });
+    const r = await fetch(BASE + '/photos/upload', { method: 'POST', headers: grownUpHeaders(), body: formData });
+    noteGrownUpResult(r);
     if (!r.ok) {
       const body = await r.json().catch(() => ({}));
       throw new Error(body.error || `POST /photos/upload failed: ${r.status}`);

@@ -4245,6 +4245,8 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
       formData.append('photo', file);
       const xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/photos/upload');
+      const token = api.grownUpToken();
+      if (token) xhr.setRequestHeader('X-Grown-Up-Token', token);
       xhr.upload.onprogress = e => {
         if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100));
       };
@@ -4252,6 +4254,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
         if (xhr.status >= 200 && xhr.status < 300) {
           resolve(JSON.parse(xhr.responseText));
         } else {
+          api.reportGrownUpStatus(xhr.status);
           let message = `Upload failed (${xhr.status})`;
           try { message = JSON.parse(xhr.responseText).error || message; } catch { /* non-JSON error body, e.g. nginx 413 page */ }
           reject(new Error(message));

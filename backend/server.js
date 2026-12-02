@@ -79,6 +79,10 @@ const GROWN_UP_ROUTES = [
   ['DELETE', /^\/api\/ics-feeds\/[^/]+$/],
   ['POST', /^\/api\/mealie\/settings$/],
   ['POST', /^\/api\/spoonacular\/settings$/],
+  // The screensaver photo library is edited only from Manage.
+  ['GET', /^\/api\/photos\/fetch-url$/],
+  ['POST', /^\/api\/photos\/upload$/],
+  ['DELETE', /^\/api\/photos\/[^/]+$/],
 ];
 const grownUpTokens = new Map(); // token -> expiry
 
