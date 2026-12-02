@@ -1332,7 +1332,11 @@ const s = {
     position: 'fixed', inset: 0, zIndex: 1000,
     display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
     background: 'rgba(7, 12, 20, 0.55)', padding: rem(20),
-    overflowY: 'auto', overscrollBehavior: 'contain',
+    // The confetti bursts past the card and, at phone width, past the screen:
+    // that made the overlay horizontally scrollable, so the card could be
+    // dragged sideways. `clip` (unlike `hidden`) refuses even a programmatic
+    // scrollLeft while vertical scrolling still works for a short screen.
+    overflowY: 'auto', overflowX: 'clip', overscrollBehavior: 'contain',
   },
   celebrationCard: {
     position: 'relative', overflow: 'visible', margin: 'auto',
