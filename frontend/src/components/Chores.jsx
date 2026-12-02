@@ -140,13 +140,19 @@ function localDayKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+// A 100-day run is repeatable, so its chip carries how many times it's been
+// earned. The 7- and 30-day chips are one-offs.
+function badgeLabel(days, prestige) {
+  return days === 100 && prestige > 1 ? `🏅 100-day streak ×${prestige}` : `🏅 ${days}-day streak`;
+}
+
 // Tells everyone that chores aren't expected right now, so a quiet board reads
 // as a holiday rather than as a broken streak.
-function PauseBanner({ end, compact = false }) {
+function PauseBanner({ end }) {
   const endLabel = new Date(`${end}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const pausedForToday = end === localDayKey(new Date());
   return (
-    <div style={{ ...s.pauseBanner, ...(compact ? s.pauseBannerInline : {}) }}>
+    <div style={s.pauseBanner}>
       <span aria-hidden="true">🏖️</span>
       <span>{pausedForToday ? 'Chores are paused for today' : `Chores are paused until ${endLabel}`}</span>
     </div>
@@ -238,7 +244,11 @@ function AllDoneCelebration({ celebration, onDismiss }) {
         <div style={s.celebrationMeta}>
           All {celebration.choreCount} done{streak > 1 ? ` · 🔥 ${streak} days in a row` : ''}
         </div>
-        {newBadge ? <div style={s.celebrationBadge}>🏅 {newBadge}-day streak badge!</div> : null}
+        {newBadge ? (
+          <div style={s.celebrationBadge}>
+            🏅 {newBadge}-day streak{newBadge === 100 && celebration.prestige > 1 ? ` ×${celebration.prestige}` : ''} badge!
+          </div>
+        ) : null}
         {goal ? (
           <div style={s.celebrationGoal}>
             <div style={s.goalTrack} aria-hidden="true">
@@ -371,6 +381,7 @@ export default function Chores({ compact = false }) {
           ? { name: person.rewardGoal.name || 'a reward', stars: person.rewardGoal.stars }
           : null,
         newBadge: res.newBadge || null,
+        prestige: res.prestige || 0,
       });
     }
     if (res.houseCelebrate) setHouseDone({ names: res.houseNames || [] });
@@ -459,7 +470,7 @@ export default function Chores({ compact = false }) {
   if (compact) {
     return (
       <div style={s.compactWrap}>
-        {pausedToday && <PauseBanner end={pauseEnd} compact />}
+        {pausedToday && <PauseBanner end={pauseEnd} />}
         {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
         {visiblePeople.length === 0 && <div style={s.empty}>No one to show here yet.</div>}
@@ -499,7 +510,7 @@ export default function Chores({ compact = false }) {
                               {(person.choreBadges || []).length > 0 && (
                   <div style={s.compactBadgeRow}>
                     {person.choreBadges.map(days => (
-                      <span key={days} style={s.badgeChip}>🏅 {days}-day streak</span>
+                      <span key={days} style={s.badgeChip}>{badgeLabel(days, person.chorePrestige)}</span>
                     ))}
                   </div>
                 )}
@@ -632,11 +643,11 @@ export default function Chores({ compact = false }) {
   const columnCount = visiblePeople.length + 1;
 
   return (
-    <div style={s.board}>
+    <div style={{ ...s.board, ...(isMobile ? s.boardMobile : {}) }}>
       {pausedToday && <PauseBanner end={pauseEnd} />}
       {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
-      <div ref={boardRef} onFocus={revealFocusedColumn} style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` }), ...(pausedToday ? s.wrapPaused : {}) }}>
+      <div ref={boardRef} onFocus={revealFocusedColumn} style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))`, flex: 1, minHeight: 0, height: 'auto' }) }}>
         {visiblePeople.map(person => {
           const occurrences = person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })));
           const done = occurrences.filter(({ chore, period }) => periodDone(chore, period)).length;
@@ -670,7 +681,7 @@ export default function Chores({ compact = false }) {
                 {(person.choreBadges || []).length > 0 && (
                   <div style={s.badgeRow}>
                     {person.choreBadges.map(days => (
-                      <span key={days} style={s.badgeChip}>🏅 {days}-day streak</span>
+                      <span key={days} style={s.badgeChip}>{badgeLabel(days, person.chorePrestige)}</span>
                     ))}
                   </div>
                 )}
@@ -855,7 +866,9 @@ export default function Chores({ compact = false }) {
 const s = {
   wrap: {
     display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: rem(12),
-    height: '100%', padding: rem(4),
+    // The board is a flex column (banner, then this), so the grid takes whatever
+    // height is left instead of claiming 100% and pushing the banner off.
+    flex: 1, minHeight: 0, padding: rem(4),
     // Past a handful of kids the 1fr columns squeeze chore names to nothing,
     // so each column keeps a readable minimum and the board pans sideways
     // instead (native touch panning — no drag handlers live on this page).
@@ -866,18 +879,18 @@ const s = {
   },
   // Wrapper for the scrolling board, so the edge fade sits on top of the
   // columns pinned to the pane's right edge instead of scrolling with them.
-  board: { position: 'relative', height: '100%', minHeight: 0 },
-  // Sits over the board rather than in the grid, so it can't squeeze the
-  // columns; the wrap gets matching top padding while it's up.
+  // A flex column: the pause banner (when there is one) keeps its own row and
+  // the board below it takes the rest, so the two can never overlap. On a phone
+  // the stacked cards scroll this box, with the banner pinned to its top.
+  board: { position: 'relative', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', gap: rem(10) },
+  boardMobile: { overflowY: 'auto', overflowX: 'hidden' },
   pauseBanner: {
-    position: 'absolute', top: 0, left: 0, right: 0, zIndex: 3,
-    display: 'flex', alignItems: 'center', gap: rem(8),
+    display: 'flex', alignItems: 'center', gap: rem(8), flexShrink: 0,
+    position: 'sticky', top: 0, zIndex: 2,
     padding: rem('9px 12px'), borderRadius: 10,
     background: 'var(--surface2)', border: '0.5px solid var(--border)',
     fontSize: rem(13), fontWeight: 600, color: 'var(--text-2)',
   },
-  pauseBannerInline: { position: 'static' },
-  wrapPaused: { paddingTop: rem(48) },
   // --surface is the pane behind the board in both themes, so the fade blends
   // into the background instead of tinting the card it covers.
   edgeFade: {
@@ -886,8 +899,11 @@ const s = {
   },
   edgeFadeLeft: { left: 0, background: 'linear-gradient(to left, transparent, var(--surface))' },
   edgeFadeRight: { right: 0, background: 'linear-gradient(to right, transparent, var(--surface))' },
+  // Single column of stacked cards at their natural height; the board around it
+  // is what scrolls. Sizing this to the leftover space squashed every row to
+  // nothing, and with no scrolling the people at the bottom were unreachable.
   wrapMobile: {
-    gridTemplateColumns: '1fr', height: 'auto', overflowY: 'auto', gap: rem(10),
+    gridTemplateColumns: '1fr', height: 'auto', flex: '0 0 auto', gap: rem(10),
   },
   empty: { padding: rem(20), color: 'var(--text-3)' },
   emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0') },

@@ -1311,9 +1311,13 @@ function nextStreak(person, dates, todayKey, pause) {
   return celebrationStreak(dates, todayKey, pause);
 }
 
-// Streak badges, in days. Awarded once and kept, so they outlive the rolling
-// history window above.
-const CHORE_BADGE_DAYS = [7, 30, 100];
+// One-off streak badges, in days. Awarded once and kept, so they outlive the
+// rolling history window above.
+const CHORE_BADGE_DAYS = [7, 30];
+
+// The 100-day badge is repeatable: every completed 100-day run adds a prestige
+// star, so there's still something to chase once the one-off badges are done.
+const CHORE_PRESTIGE_DAYS = 100;
 
 // The children a whole-house moment has to wait for: anyone with at least one
 // daily chore. Hidden people still count — they're only hidden from the board.
@@ -2384,6 +2388,8 @@ app.post('/api/chores/toggle', (req, res) => {
     const datesWithToday = [...celebrated, today];
     celebrate = true;
     streak = nextStreak(person, datesWithToday, today, pause);
+    const previousStreak = person.choreStreak && Number.isFinite(person.choreStreak.count)
+      ? person.choreStreak.count : 0;
     person.choreStreak = { count: streak, last: today };
     person.celebrationDates = datesWithToday.slice(-CELEBRATION_HISTORY_DAYS);
     delete person.celebrationOn;
@@ -2396,6 +2402,19 @@ app.post('/api/chores/toggle', (req, res) => {
       person.choreBadges = [...badges, ...earned].sort((a, b) => a - b);
       newBadge = Math.max(...earned);
     }
+    // Prestige counts completed 100-day runs: awarded when the streak crosses
+    // 100, not on every day past it, so a break costs the run but not the star.
+    let prestige = Number.isFinite(person.chorePrestige)
+      ? person.chorePrestige
+      : (badges.includes(CHORE_PRESTIGE_DAYS) ? 1 : 0);
+    if (streak >= CHORE_PRESTIGE_DAYS && previousStreak < CHORE_PRESTIGE_DAYS) {
+      prestige += 1;
+      newBadge = CHORE_PRESTIGE_DAYS;
+      if (!badges.includes(CHORE_PRESTIGE_DAYS)) {
+        person.choreBadges = [...(person.choreBadges || []), CHORE_PRESTIGE_DAYS].sort((a, b) => a - b);
+      }
+    }
+    person.chorePrestige = prestige;
   }
 
   // Whole house: the last child with daily chores just finished. Decided here
@@ -2419,7 +2438,7 @@ app.post('/api/chores/toggle', (req, res) => {
     : person.totalStars + stars;
 
   writeJSON(FILES.chores, data);
-  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate, streak, newBadge, houseCelebrate, houseNames });
+  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate, streak, newBadge, prestige: person.chorePrestige || 0, houseCelebrate, houseNames });
 });
 
 app.post('/api/chores/set-person-hidden', (req, res) => {
