@@ -63,7 +63,7 @@ function TabButton({ t, active, hideLabel, density, onClick, badge = 0 }) {
   );
 }
 
-export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels = {}, pendingApprovals = 0 }) {
+export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels = {}, pendingApprovals = 0, pendingBadgeTab = null }) {
   const { isMobile, isShort, isLarge, isXl } = useScreenSize();
   // Short viewports win over wide ones: fitting all ten items on screen
   // matters more than matching a TV's proportions.
@@ -84,7 +84,7 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
           active={tab === t.id}
           hideLabel={isMobile}
           density={density}
-          badge={t.id === 'home' ? pendingApprovals : 0}
+          badge={t.id === pendingBadgeTab ? pendingApprovals : 0}
           onClick={() => onChange(t.id)}
         />
       ))}

@@ -1,6 +1,7 @@
 import { rem } from './ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from './api';
+import { pendingBadgeTarget } from './pendingBadge';
 import WeatherBar from './components/WeatherBar';
 import Sidebar, { TABS as NAV_TABS } from './components/Sidebar';
 import HomeTab from './components/HomeTab';
@@ -163,9 +164,9 @@ export default function App() {
     api.getGeneralSettings().then(setGeneralSettings).catch(console.error);
   }, []);
 
-  // How many reward requests are waiting, for the badge on Home — the page
-  // that shows the queue. The Chores board also reports this while it is open,
-  // so answering or cancelling a request updates the count right away.
+  // How many reward requests are waiting. The Chores board also reports this
+  // while it is open, so answering or cancelling a request updates the count
+  // right away. The badge itself goes wherever the queue can be seen.
   useEffect(() => {
     let alive = true;
     api.chores()
@@ -235,6 +236,14 @@ export default function App() {
     setCalendarView(view);
   }
 
+  // The waiting badge belongs where the queue can be seen: Home while its
+  // Chores panel is shown, otherwise the Chores board.
+  const pendingBadgeTab = pendingBadgeTarget({
+    hiddenHomePanels: generalSettings.hiddenHomePanels || [],
+    hiddenNavItems: generalSettings.hiddenNavItems || [],
+    count: pendingApprovals,
+  });
+
   // One place for the pane chrome: mobile and large-display density both
   // resolve here instead of in nine copies of the same two spreads.
   const paneOuterStyle = { ...s.paneOuter, ...(isMobile ? s.paneOuterMobile : {}), ...(isLarge ? s.paneOuterLarge : {}) };
@@ -263,6 +272,7 @@ export default function App() {
         hiddenNavItems={generalSettings.hiddenNavItems}
         navLabels={generalSettings.navLabels}
         pendingApprovals={pendingApprovals}
+        pendingBadgeTab={pendingBadgeTab}
       />
 
       <div style={s.mainCol}>
