@@ -1,13 +1,14 @@
 import { rem } from '../ui/scale';
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
-import { accentText } from '../utils/accentColor';
+import { accentText, onAccent } from '../utils/accentColor';
 import Avatar from './Avatar';
 import Icon from './Icon';
 
 const CONFETTI_EMOJI = ['🎉', '✨', '⭐', '🎊'];
+const CELEBRATION_CONFETTI = ['🎉', '✨', '⭐', '🎊', '🌟'];
 const GRABS_COLOR = '#1e2533';
 const CHORE_PERIODS = [
   { id: 'morning', label: 'Morning', emoji: '☀️' },
@@ -43,6 +44,24 @@ function makeConfetti() {
       tx: Math.cos(angle) * dist,
       ty: Math.sin(angle) * dist,
       rot: Math.round((Math.random() - 0.5) * 360),
+    };
+  });
+}
+
+// A wider, slower burst than the per-chore star pop or the reward confetti:
+// this one only fires once a day, so it can afford to be the biggest thing on
+// the board.
+function makeCelebrationConfetti() {
+  const count = 28;
+  return Array.from({ length: count }).map((_, i) => {
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.25;
+    const dist = 130 + Math.random() * 110;
+    return {
+      key: i,
+      emoji: CELEBRATION_CONFETTI[i % CELEBRATION_CONFETTI.length],
+      tx: Math.cos(angle) * dist,
+      ty: Math.sin(angle) * dist,
+      rot: Math.round((Math.random() - 0.5) * 720),
     };
   });
 }
@@ -95,12 +114,88 @@ function ChoreCard({ chore, color, isMobile, onToggle, floatingStars }) {
   );
 }
 
+// The once-a-day "everything done" moment. It takes focus so a screen reader
+// announces it and so Escape reaches it, and hands focus back afterwards — the
+// chore row that was just ticked. The confetti is decoration: with reduced
+// motion on the card still appears and is still announced, it just doesn't
+// move.
+function AllDoneCelebration({ celebration, onDismiss }) {
+  const isDark = useIsDarkTheme();
+  const dismissRef = useRef(null);
+  const returnFocusRef = useRef(null);
+  const [particles] = useState(() => (
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : makeCelebrationConfetti()
+  ));
+
+  useEffect(() => {
+    returnFocusRef.current = document.activeElement;
+    dismissRef.current?.focus();
+    const id = setTimeout(onDismiss, 12000);
+    return () => {
+      clearTimeout(id);
+      if (returnFocusRef.current && returnFocusRef.current.focus) returnFocusRef.current.focus();
+    };
+  }, [onDismiss]);
+
+  const nameColor = accentText(celebration.color, isDark, 4.5, 0.08);
+
+  return (
+    <div
+      style={s.celebrationOverlay}
+      onClick={e => { if (e.target === e.currentTarget) onDismiss(); }}
+      onKeyDown={e => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        onDismiss();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-labelledby="all-done-title"
+        aria-describedby="all-done-desc"
+        className="all-done-card"
+        style={{ ...s.celebrationCard, borderColor: celebration.color }}
+      >
+        {particles.map(p => (
+          <span
+            key={p.key}
+            className="all-done-particle"
+            style={{ '--tx': `${p.tx}px`, '--ty': `${p.ty}px`, '--rot': `${p.rot}deg` }}
+            aria-hidden="true"
+          >
+            {p.emoji}
+          </span>
+        ))}
+        <Avatar person={celebration} size={76} />
+        <div id="all-done-title" style={{ ...s.celebrationTitle, color: nameColor }}>
+          {celebration.name} finished every chore!
+        </div>
+        <div id="all-done-desc" style={s.celebrationDesc}>
+          All {celebration.choreCount} of today's chores done · ⭐ {celebration.stars} saved up
+        </div>
+        <button
+          ref={dismissRef}
+          style={{ ...s.celebrationBtn, background: celebration.color, color: onAccent(celebration.color) }}
+          onClick={onDismiss}
+        >
+          Nice!
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Chores({ compact = false }) {
   const [data, setData] = useState(null);
   const [personColors, setPersonColors] = useState({});
   const [floatingStars, setFloatingStars] = useState([]); // [{ popId, choreId }]
   const [claimingId, setClaimingId] = useState(null);
   const [celebrations, setCelebrations] = useState({}); // rewardId -> particles
+  // The once-a-day card for a child who has just finished every daily chore;
+  // null when nothing is on screen. The server decides whether it fires, so a
+  // reload or a second display can't repeat it.
+  const [allDone, setAllDone] = useState(null);
+  const dismissAllDone = useCallback(() => setAllDone(null), []);
   // Compact (Home panel) cards only — which ones are collapsed, keyed by
   // personId or 'grabs'. Everything starts expanded.
   const [collapsedCards, setCollapsedCards] = useState(() => new Set());
@@ -158,6 +253,15 @@ export default function Chores({ compact = false }) {
       })
     }));
     if (!wasDone) triggerStarPop(`${chore.id}-${period}`);
+    if (res.celebrate) {
+      setAllDone({
+        name: person.name,
+        color: personColors[person.id] || person.color,
+        photoUrl: person.photoUrl,
+        stars: res.totalStars,
+        choreCount: person.chores.filter(c => c.reset === 'daily').length,
+      });
+    }
   }
 
   async function claimChore(chore, person) {
@@ -239,6 +343,7 @@ export default function Chores({ compact = false }) {
   if (compact) {
     return (
       <div style={s.compactWrap}>
+        {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {visiblePeople.length === 0 && <div style={s.empty}>No one to show here yet.</div>}
         {visiblePeople.map(person => {
           const color = personColors[person.id] || person.color;
@@ -403,6 +508,7 @@ export default function Chores({ compact = false }) {
 
   return (
     <div style={s.board}>
+      {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       <div ref={boardRef} onFocus={revealFocusedColumn} style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` }) }}>
         {visiblePeople.map(person => {
           const occurrences = person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })));
@@ -811,5 +917,27 @@ const s = {
     width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center',
     justifyContent: 'center', fontSize: rem(12), color: 'var(--text-3)', background: 'var(--surface)',
     border: '0.5px solid var(--border)', flexShrink: 0,
+  },
+
+  celebrationOverlay: {
+    position: 'fixed', inset: 0, zIndex: 1000,
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    background: 'rgba(7, 12, 20, 0.55)', padding: rem(20),
+  },
+  celebrationCard: {
+    position: 'relative', overflow: 'visible',
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: rem(10),
+    padding: rem('28px 32px'), borderRadius: 22, maxWidth: 460,
+    background: 'var(--surface)', border: '2px solid var(--border)',
+    boxShadow: '0 18px 50px rgba(0,0,0,0.35)',
+  },
+  celebrationTitle: {
+    fontSize: rem(22), fontWeight: 800, textAlign: 'center',
+    fontFamily: 'var(--font-heading)',
+  },
+  celebrationDesc: { fontSize: rem(14), fontWeight: 600, color: 'var(--text-2)', textAlign: 'center' },
+  celebrationBtn: {
+    marginTop: rem(4), padding: rem('9px 22px'), borderRadius: 10,
+    fontSize: rem(15), fontWeight: 700, border: 'none', cursor: 'pointer',
   },
 };

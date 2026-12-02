@@ -236,6 +236,34 @@ nav[aria-label="Primary"] :focus-visible {
   animation: confetti-burst 0.9s ease-out forwards;
 }
 
+@keyframes all-done-pop {
+  0%   { transform: scale(0.88); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.all-done-card { animation: all-done-pop 0.35s ease-out both; }
+
+@keyframes all-done-confetti-burst {
+  0%   { transform: translate(-50%, -50%) translate(0, 0) scale(0.3) rotate(0deg); opacity: 1; }
+  70%  { opacity: 1; }
+  100% { transform: translate(-50%, -50%) translate(var(--tx), var(--ty)) scale(1.05) rotate(var(--rot)); opacity: 0; }
+}
+.all-done-particle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 26px;
+  pointer-events: none;
+  animation: all-done-confetti-burst 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* The card still appears with reduced motion on — it just arrives in place
+   instead of popping. The component doesn't render the confetti at all when
+   that setting is on; this hides it if the setting changes mid-burst. */
+@media (prefers-reduced-motion: reduce) {
+  .all-done-card { animation: none; }
+  .all-done-particle { display: none; }
+}
+
 @keyframes timer-flash-bg {
   0%, 100% { background-color: var(--surface); }
   50% { background-color: rgba(220,38,38,0.28); }

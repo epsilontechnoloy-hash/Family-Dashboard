@@ -1234,6 +1234,16 @@ function chorePeriods(chore) {
   return Array.isArray(chore.periods) && chore.periods.length ? chore.periods : ['morning'];
 }
 
+// chores.json only stores a person's id; their type lives in people.json. Same
+// fallback rule as the weekly shuffle: an id starting with "kid" is a child when
+// people.json doesn't say.
+function isChildPerson(personId) {
+  const peopleData = readJSON(FILES.people, { people: [] });
+  const person = (peopleData.people || []).find(p => p.id === personId);
+  const type = (person && person.type) || (personId.startsWith('kid') ? 'child' : 'adult');
+  return type === 'child';
+}
+
 // The same chore can legitimately run at more than one time of day, so a shared
 // name only means "same chore" when the two occurrences share a period. "Wipe
 // table" in the morning and again at night are separate jobs.
@@ -2252,6 +2262,21 @@ app.post('/api/chores/toggle', (req, res) => {
   chore.done = periods.every(p => !!chore.periodDone[p]);
   chore.doneAt = chore.done ? new Date().toISOString() : null;
 
+  // Finishing every daily chore they have earns one celebration a day — not one
+  // per re-tick, not from a weekly chore, and not from an up-for-grabs claim
+  // (that's a separate list). The date is kept on the person so a reload, or a
+  // second display watching the same board, can't fire it twice.
+  const dailyChores = person.chores.filter(c => c.reset === 'daily');
+  const today = localDateKey(new Date());
+  const allDailyDone = dailyChores.length > 0
+    && dailyChores.every(c => chorePeriods(c).every(p => !!c.periodDone[p]));
+  let celebrate = false;
+  if (!wasDone && chore.reset === 'daily' && allDailyDone
+    && person.celebrationOn !== today && isChildPerson(personId)) {
+    person.celebrationOn = today;
+    celebrate = true;
+  }
+
   const stars = chore.stars || 1;
   if (person.totalStars === undefined) person.totalStars = 0;
   person.totalStars = wasDone
@@ -2259,7 +2284,7 @@ app.post('/api/chores/toggle', (req, res) => {
     : person.totalStars + stars;
 
   writeJSON(FILES.chores, data);
-  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars });
+  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate });
 });
 
 app.post('/api/chores/set-person-hidden', (req, res) => {
