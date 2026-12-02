@@ -1292,6 +1292,11 @@ const CELEBRATION_HISTORY_DAYS = 60;
 // How many redemptions to keep per person. This is a record of where the stars
 // went, not a lifetime ledger, so it only holds the last handful.
 const REWARD_HISTORY_LIMIT = 20;
+// A request nobody answers would hold a kid's stars forever, so it expires after
+// a week. The wait is shortened for tests.
+const REWARD_REQUEST_TTL_MS = Number(process.env.REWARD_REQUEST_TTL_MS) > 0
+  ? Number(process.env.REWARD_REQUEST_TTL_MS)
+  : 7 * 24 * 60 * 60 * 1000;
 
 // A pause is one inclusive run of household-local dates — a holiday, say. No
 // celebration cards fire on those days, and they don't break a streak.
@@ -2373,6 +2378,9 @@ app.get('/api/tides', async (req, res) => {
 // Chores
 app.get('/api/chores', (req, res) => {
   const data = readJSON(FILES.chores, { people: [] });
+  // Expire old waiting requests while the board is read, so their stars come
+  // back and the kid sees a note even if no grown-up ever answers.
+  if (expireRewardRequests(data)) writeJSON(FILES.chores, data);
   const peopleData = readJSON(FILES.people, { people: [] });
   const metaById = {};
   (peopleData.people || []).forEach(p => { metaById[p.id] = { name: p.name, color: p.color, type: p.type || (p.id === 'family' ? 'group' : (p.id.startsWith('kid') ? 'child' : 'adult')), photoUrl: personPhotoUrl(p) }; });
@@ -2819,6 +2827,26 @@ function addRewardNotice(person, request, status) {
   };
   person.rewardNotices = [...(person.rewardNotices || []), notice].slice(-REWARD_HISTORY_LIMIT);
   return person.rewardNotices;
+}
+
+// Expires waiting requests and gives their held stars back, leaving the kid a
+// note saying so. Returns whether anything changed, so a plain read only
+// rewrites the file when it has to.
+function expireRewardRequests(data, now = Date.now()) {
+  let changed = false;
+  (data.people || []).forEach(person => {
+    const pending = Array.isArray(person.pendingRedemptions) ? person.pendingRedemptions : [];
+    const kept = pending.filter(request => {
+      const at = Date.parse(request.at);
+      if (!Number.isFinite(at) || now - at < REWARD_REQUEST_TTL_MS) return true;
+      person.totalStars = (person.totalStars || 0) + (request.stars || 0);
+      addRewardNotice(person, request, 'expired');
+      changed = true;
+      return false;
+    });
+    if (kept.length !== pending.length) person.pendingRedemptions = kept;
+  });
+  return changed;
 }
 
 app.post('/api/chores/redeem/approve', (req, res) => {

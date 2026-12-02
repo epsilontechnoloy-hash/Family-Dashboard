@@ -97,7 +97,6 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
         active={tab === manageTab.id}
         hideLabel={isMobile}
         density={density}
-        badge={pendingApprovals}
         onClick={() => onChange(manageTab.id)}
       />
     </nav>

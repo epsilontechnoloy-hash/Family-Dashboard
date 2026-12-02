@@ -145,7 +145,14 @@ const port = await freePort();
 const base = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, ['server.js'], {
   cwd: BACKEND_DIR,
-  env: { ...process.env, TZ: 'UTC', DATA_DIR: dataDir, PORT: String(port), GROWN_UP_PIN_LOCK_MS: '250' },
+  env: {
+    ...process.env,
+    TZ: 'UTC',
+    DATA_DIR: dataDir,
+    PORT: String(port),
+    GROWN_UP_PIN_LOCK_MS: '250',
+    REWARD_REQUEST_TTL_MS: '1000',
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let serverLog = '';
@@ -791,6 +798,27 @@ try {
     assert.equal(dismissed.status, 200);
     assert.deepEqual(dismissed.body.rewardNotices, []);
     assert.deepEqual((await kidFromApi()).rewardNotices, []);
+  });
+
+  await test('a request nobody answers expires and gives the stars back', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    assert.ok(asked.body.pending, 'expected a request');
+    assert.equal((await kidFromApi()).totalStars, 5, 'the request holds the stars');
+    assert.equal((await kidFromApi()).pendingRedemptions.length, 1, 'a fresh request still waits');
+
+    // Five seconds is well past the one-second wait this run uses.
+    const choresFile = path.join(dataDir, 'chores.json');
+    const data = JSON.parse(fs.readFileSync(choresFile, 'utf8'));
+    const kid = data.people.find(p => p.id === 'kid1');
+    kid.pendingRedemptions[0].at = new Date(Date.now() - 5000).toISOString();
+    fs.writeFileSync(choresFile, JSON.stringify(data));
+
+    const expired = await kidFromApi();
+    assert.deepEqual(expired.pendingRedemptions, [], 'the request is gone');
+    assert.equal(expired.totalStars, 20, 'the held stars came back');
+    assert.equal(expired.rewardNotices[0].status, 'expired');
+    assert.equal(expired.rewardNotices[0].name, 'Ice cream trip');
   });
 
   await test('a request can only be answered once', async () => {

@@ -356,9 +356,9 @@ function RewardNotices({ items, onDismiss }) {
           <div style={s.noticeText}>
             <div style={s.noticeTitle}>{person.name} · {notice.emoji || '🎁'} {notice.name}</div>
             <div style={s.noticeMeta}>
-              {notice.status === 'approved'
-                ? <>Approved — enjoy it! <span aria-hidden="true">🎉</span></>
-                : <>Not approved — {notice.stars} ⭐ back in the jar.</>}
+              {notice.status === 'approved' && <>Approved — enjoy it! <span aria-hidden="true">🎉</span></>}
+              {notice.status === 'denied' && <>Not approved — {notice.stars} ⭐ back in the jar.</>}
+              {notice.status === 'expired' && <>No answer — {notice.stars} ⭐ back in the jar.</>}
             </div>
           </div>
           <button

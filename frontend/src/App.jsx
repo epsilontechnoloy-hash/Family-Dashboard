@@ -163,9 +163,9 @@ export default function App() {
     api.getGeneralSettings().then(setGeneralSettings).catch(console.error);
   }, []);
 
-  // How many reward requests are waiting, for the badges on Home and Manage.
-  // The Chores board also reports this while it is open, so answering or
-  // cancelling a request updates the count right away.
+  // How many reward requests are waiting, for the badge on Home — the page
+  // that shows the queue. The Chores board also reports this while it is open,
+  // so answering or cancelling a request updates the count right away.
   useEffect(() => {
     let alive = true;
     api.chores()
