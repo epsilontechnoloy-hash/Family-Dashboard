@@ -1,0 +1,303 @@
+// Chore and reward rules, exercised against a throwaway data directory.
+//
+// Run from backend/:   npm test
+// or:                  node test/chore-rules.test.mjs
+//
+// The real server is spawned with DATA_DIR pointing at a fresh temp folder and
+// TZ=UTC so "today" is predictable; the demo data in /app/data is never read
+// or written. Each test seeds chores.json / people.json / general-settings.json
+// directly and then talks to the HTTP API, because the server re-reads those
+// files on every request.
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { redeemedOn } from '../../frontend/src/utils/rewardDate.mjs';
+
+const BACKEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DAY_MS = 24 * 60 * 60 * 1000;
+const today = new Date().toISOString().slice(0, 10);
+const dayKey = offset => new Date(Date.parse(`${today}T00:00:00Z`) + offset * DAY_MS).toISOString().slice(0, 10);
+const lastDays = count => Array.from({ length: count }, (_, i) => dayKey(i - count)); // [today-count .. today-1]
+
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'family-chore-rules-'));
+
+function writeSeed({
+  dates = [],
+  streak = null,
+  badges = [],
+  prestige = undefined,
+  pause = null,
+  stars = 0,
+  history = [],
+  showCelebration = true,
+} = {}) {
+  const kid = {
+    id: 'kid1',
+    name: 'Kid 1',
+    color: '#db2777',
+    totalStars: stars,
+    rewardGoal: { name: 'Ice cream trip', stars: 20 },
+    rewards: [{ id: 'r1', name: 'Extra screen time', starsRequired: 5, emoji: '📱' }],
+    rewardHistory: history,
+    chores: [{
+      id: 'c1', name: 'Make bed', emoji: '🛏️', reset: 'daily',
+      done: false, doneAt: null, stars: 1, periods: ['morning'],
+      periodDone: {}, periodDoneAt: {},
+    }],
+  };
+  if (dates.length) kid.celebrationDates = dates;
+  if (streak !== null) kid.choreStreak = { count: streak, last: dates.length ? dates[dates.length - 1] : null };
+  if (badges.length) kid.choreBadges = [...badges];
+  if (Number.isInteger(prestige)) kid.chorePrestige = prestige;
+
+  fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify({ people: [kid], upForGrabs: [] }, null, 2));
+  fs.writeFileSync(path.join(dataDir, 'people.json'), JSON.stringify({
+    people: [{ id: 'kid1', name: 'Kid 1', color: '#db2777', type: 'child' }],
+  }, null, 2));
+  // Rewrite the whole settings file so a pause from one test can't leak into
+  // the next.
+  fs.writeFileSync(path.join(dataDir, 'general-settings.json'), JSON.stringify({
+    hiddenNavItems: [],
+    hiddenHomePanels: [],
+    navLabels: {},
+    countdownHideAfterDays: 1,
+    routineTimeCutoffs: { morning: '11:00', afternoon: '17:00', evening: '21:00', bedtime: '23:59' },
+    homeCalendarView: 'month',
+    hideRecipeSourceLinks: false,
+    showMealsOnHome: false,
+    showChoreCelebration: showCelebration,
+    chorePause: pause,
+  }, null, 2));
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+const port = await freePort();
+const base = `http://127.0.0.1:${port}`;
+const child = spawn(process.execPath, ['server.js'], {
+  cwd: BACKEND_DIR,
+  env: { ...process.env, TZ: 'UTC', DATA_DIR: dataDir, PORT: String(port) },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let serverLog = '';
+child.stdout.on('data', chunk => { serverLog += chunk; });
+child.stderr.on('data', chunk => { serverLog += chunk; });
+
+async function waitForServer() {
+  const deadline = Date.now() + 15000;
+  for (;;) {
+    try {
+      const res = await fetch(`${base}/api/chores`);
+      if (res.ok) return;
+    } catch {
+      // not listening yet
+    }
+    if (Date.now() > deadline) throw new Error(`server did not start\n${serverLog}`);
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+}
+
+async function get(pathname) {
+  const res = await fetch(base + pathname);
+  assert.equal(res.status, 200, `GET ${pathname} returned ${res.status}`);
+  return res.json();
+}
+
+async function post(pathname, body) {
+  const res = await fetch(base + pathname, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const parsed = await res.json().catch(() => ({}));
+  return { status: res.status, body: parsed };
+}
+
+const kidFromApi = async () => (await get('/api/chores')).people.find(person => person.id === 'kid1');
+const toggle = () => post('/api/chores/toggle', { personId: 'kid1', choreId: 'c1', period: 'morning' });
+
+let passed = 0;
+let failed = 0;
+async function test(name, fn) {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`ok   ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.error(`FAIL ${name}\n     ${err.message}`);
+  }
+}
+
+try {
+  await waitForServer();
+
+  await test('finishing a daily chore extends the streak and earns the 7-day badge', async () => {
+    writeSeed({ dates: lastDays(6), streak: 6 });
+    const res = await toggle();
+    assert.equal(res.status, 200);
+    assert.equal(res.body.celebrate, true);
+    assert.equal(res.body.streak, 7);
+    assert.equal(res.body.newBadge, 7);
+    const kid = await kidFromApi();
+    assert.deepEqual(kid.choreBadges, [7]);
+    assert.equal(kid.celebrationDates.length, 7);
+    assert.deepEqual(kid.choreStreak, { count: 7, last: today });
+  });
+
+  await test('a 30-day run is owed both the 7 and the 30 badge, and announces the 30', async () => {
+    writeSeed({ dates: lastDays(29), streak: 29 });
+    const res = await toggle();
+    assert.equal(res.body.streak, 30);
+    assert.equal(res.body.newBadge, 30);
+    assert.deepEqual((await kidFromApi()).choreBadges, [7, 30]);
+  });
+
+  await test('a badge already held is not awarded again', async () => {
+    writeSeed({ dates: lastDays(6), streak: 6, badges: [7] });
+    const res = await toggle();
+    assert.equal(res.body.streak, 7);
+    assert.equal(res.body.newBadge, null);
+    assert.deepEqual((await kidFromApi()).choreBadges, [7]);
+  });
+
+  await test('crossing 100 days earns the 100 badge and one prestige', async () => {
+    writeSeed({ dates: lastDays(99), streak: 99, badges: [7, 30] });
+    const res = await toggle();
+    assert.equal(res.body.streak, 100);
+    assert.equal(res.body.newBadge, 100);
+    assert.equal(res.body.prestige, 1);
+    assert.deepEqual((await kidFromApi()).choreBadges, [7, 30, 100]);
+  });
+
+  await test('every day past 100 does not add another prestige', async () => {
+    writeSeed({ dates: lastDays(100), streak: 100, badges: [7, 30, 100], prestige: 1 });
+    const res = await toggle();
+    assert.equal(res.body.streak, 101);
+    assert.equal(res.body.newBadge, null);
+    assert.equal(res.body.prestige, 1);
+  });
+
+  await test('a missed day restarts the streak at one', async () => {
+    writeSeed({ dates: [dayKey(-4), dayKey(-2)], streak: 2, badges: [7] });
+    const res = await toggle();
+    assert.equal(res.body.streak, 1);
+    assert.equal(res.body.newBadge, null);
+    assert.deepEqual((await kidFromApi()).choreBadges, [7]);
+  });
+
+  await test('a pause bridges the days away without breaking the streak', async () => {
+    writeSeed({
+      dates: [dayKey(-5), dayKey(-4), dayKey(-3)],
+      streak: 3,
+      pause: { start: dayKey(-2), end: dayKey(-1) },
+    });
+    const res = await toggle();
+    assert.equal(res.body.celebrate, true);
+    assert.equal(res.body.streak, 4);
+  });
+
+  await test('a paused today fires no card and records no celebration', async () => {
+    writeSeed({ pause: { start: today, end: today } });
+    const res = await toggle();
+    assert.equal(res.body.celebrate, false);
+    const kid = await kidFromApi();
+    assert.equal(kid.celebrationDates, undefined);
+    assert.equal(kid.choreStreak, undefined);
+  });
+
+  await test('a backwards pause is refused and the existing pause survives', async () => {
+    writeSeed({ pause: { start: today, end: today } });
+    const bad = await post('/api/settings/general', { chorePause: { start: today, end: dayKey(-1) } });
+    assert.equal(bad.status, 400);
+    const settings = await get('/api/settings/general');
+    assert.deepEqual(settings.chorePause, { start: today, end: today });
+  });
+
+  await test('the redemption history keeps only the last 20 entries', async () => {
+    const history = Array.from({ length: 20 }, (_, i) => ({
+      id: `h${i}`, name: 'Extra screen time', emoji: '📱', stars: 1,
+      at: new Date(Date.now() - (20 - i) * DAY_MS).toISOString(),
+    }));
+    writeSeed({ stars: 100, history });
+    const res = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.remainingStars, 95);
+    assert.equal(res.body.rewardHistory.length, 20);
+    assert.equal(res.body.rewardHistory[0].id, 'h1', 'oldest entry should be dropped');
+    assert.equal(res.body.rewardHistory.at(-1).id, res.body.redeemed.id);
+  });
+
+  await test('undo returns the stars and drops only that history entry', async () => {
+    writeSeed({
+      stars: 10,
+      history: [{ id: 'h-old', name: 'Ice cream trip', emoji: '🍦', stars: 2, at: '2025-01-01T12:00:00.000Z' }],
+    });
+    const redeemed = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    assert.equal(redeemed.body.remainingStars, 5);
+
+    const undid = await post('/api/chores/redeem/undo', {
+      personId: 'kid1',
+      redemptionId: redeemed.body.redeemed.id,
+    });
+    assert.equal(undid.status, 200);
+    assert.equal(undid.body.totalStars, 10);
+    assert.deepEqual(undid.body.rewardHistory.map(entry => entry.id), ['h-old']);
+  });
+
+  await test('only the newest redemption can be undone', async () => {
+    writeSeed({
+      stars: 10,
+      history: [{ id: 'h-old', name: 'Ice cream trip', emoji: '🍦', stars: 2, at: '2025-01-01T12:00:00.000Z' }],
+    });
+    const redeemed = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+
+    const stale = await post('/api/chores/redeem/undo', { personId: 'kid1', redemptionId: 'h-old' });
+    assert.equal(stale.status, 409);
+    const unknown = await post('/api/chores/redeem/undo', { personId: 'kid1', redemptionId: 'nope' });
+    assert.equal(unknown.status, 409);
+
+    // The stars from the stale attempt are still spent.
+    assert.equal((await kidFromApi()).totalStars, 5);
+    const undid = await post('/api/chores/redeem/undo', {
+      personId: 'kid1',
+      redemptionId: redeemed.body.redeemed.id,
+    });
+    assert.equal(undid.status, 200);
+    assert.equal(undid.body.totalStars, 10);
+  });
+
+  await test('redemption dates show the year only outside the current year', async () => {
+    const year = new Date().getFullYear();
+    assert.equal(redeemedOn(''), '');
+    const thisYear = redeemedOn(`${year}-06-03T12:00:00.000Z`);
+    assert.ok(thisYear.length > 0);
+    assert.ok(!thisYear.includes(String(year)), `this year should omit it: ${thisYear}`);
+    const earlier = redeemedOn(`${year - 1}-06-03T12:00:00.000Z`);
+    assert.ok(earlier.includes(String(year - 1)), `an earlier year should show it: ${earlier}`);
+  });
+} finally {
+  child.kill('SIGTERM');
+  await Promise.race([
+    new Promise(resolve => child.once('exit', resolve)),
+    new Promise(resolve => setTimeout(resolve, 2000)),
+  ]);
+  fs.rmSync(dataDir, { recursive: true, force: true });
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed > 0) process.exitCode = 1;

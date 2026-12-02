@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
+import { redeemedOn } from '../utils/rewardDate.mjs';
 import Avatar from './Avatar';
 import Icon from './Icon';
 
@@ -149,17 +150,6 @@ function localDayKey(date) {
 // earned. The 7- and 30-day chips are one-offs.
 function badgeLabel(days, prestige) {
   return days === 100 && prestige > 1 ? `🏅 100-day streak ×${prestige}` : `🏅 ${days}-day streak`;
-}
-
-// "Dec 2" for the redemption history — the year is noise for this year's
-// treats, but a record from an earlier year needs it to make sense.
-function redeemedOn(iso) {
-  if (!iso) return '';
-  const date = new Date(iso);
-  const thisYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString(undefined, thisYear
-    ? { month: 'short', day: 'numeric' }
-    : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 // Tells everyone that chores aren't expected right now, so a quiet board reads
