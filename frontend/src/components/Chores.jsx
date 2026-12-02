@@ -466,6 +466,13 @@ export default function Chores({ compact = false }) {
                   <Icon name="chevron-right" size={16} />
                 </div>
               </div>
+                              {(person.choreBadges || []).length > 0 && (
+                  <div style={s.compactBadgeRow}>
+                    {person.choreBadges.map(days => (
+                      <span key={days} style={s.badgeChip}>🏅 {days}-day streak</span>
+                    ))}
+                  </div>
+                )}
               <div style={{ ...s.compactBodyOuter, maxHeight: collapsed ? 0 : 700 }}>
                 <div style={s.compactCardBody}>
                   {person.chores.length === 0 ? (
@@ -632,7 +639,7 @@ export default function Chores({ compact = false }) {
                 {(person.choreBadges || []).length > 0 && (
                   <div style={s.badgeRow}>
                     {person.choreBadges.map(days => (
-                      <span key={days} style={s.badgeChip}>🏅 {days}-day</span>
+                      <span key={days} style={s.badgeChip}>🏅 {days}-day streak</span>
                     ))}
                   </div>
                 )}
@@ -877,6 +884,9 @@ const s = {
   compactProgressFill: { height: '100%', borderRadius: 99, transition: 'width 0.2s ease' },
   compactProgressLabel: { fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', minWidth: 26, textAlign: 'right' },
   compactCardBody: { display: 'flex', flexDirection: 'column', gap: rem(1), padding: rem('0 8px 8px') },
+  // Badges sit under the header, outside the collapsible body, so they stay
+  // visible on a collapsed card. Indented to line up with the name.
+  compactBadgeRow: { display: 'flex', gap: rem(4), flexWrap: 'wrap', padding: rem('0 12px 8px 50px') },
   compactStepRow: {
     display: 'flex', alignItems: 'center', gap: rem(8), padding: rem('5px 4px'), cursor: 'pointer', borderRadius: 8,
   },
