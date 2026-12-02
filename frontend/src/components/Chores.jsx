@@ -387,7 +387,9 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
       </div>
       <div id="reward-done-desc" style={s.celebrationDesc}>
         {reward.replayedOn ? (
-          <div style={s.celebrationBadge}>↺ Replayed · redeemed {reward.replayedOn}</div>
+          <div style={s.celebrationBadge}>
+            ↺ Replayed · redeemed <span style={{ whiteSpace: 'nowrap' }}>{reward.replayedOn}</span>
+          </div>
         ) : null}
         <div style={s.celebrationCheer}>Treat earned — enjoy it!</div>
         <div style={s.celebrationMeta}>
