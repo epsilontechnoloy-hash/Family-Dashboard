@@ -4137,9 +4137,21 @@ app.post('/api/settings/grown-up-pin/recover', (req, res) => {
   res.json({ ok: true, isSet: true, recoveryCode });
 });
 
+// The right PIN is also the only moment an older PIN — one set before recovery
+// codes existed — can be given one, so forgetting it later is not a dead end.
+// It is shown once here and only its hash is stored.
 app.post('/api/settings/grown-up-pin/verify', (req, res) => {
   const status = checkGrownUpPin(req.body.pin);
   if (status !== 'ok') return sendPinRefusal(res, status);
+  const record = readJSON(FILES.grownUpPin, null);
+  if (record && !record.recovery) {
+    const recoveryCode = formatRecoveryCode(makeRecoveryCode());
+    writeJSON(FILES.grownUpPin, {
+      ...record,
+      recovery: hashSecret(normalizeRecoveryCode(recoveryCode)),
+    });
+    return res.json({ ok: true, recoveryCode });
+  }
   res.json({ ok: true });
 });
 

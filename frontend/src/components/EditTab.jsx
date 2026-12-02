@@ -56,6 +56,8 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
   const [code, setCode] = useState('');
   const [newPin, setNewPin] = useState('');
   const [newCode, setNewCode] = useState('');
+  // A PIN set before recovery codes existed gets one on its first unlock.
+  const [issuedCode, setIssuedCode] = useState('');
   const pinRef = useRef(null);
   const codeRef = useRef(null);
 
@@ -79,8 +81,13 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
     setBusy(true);
     setError('');
     try {
-      await api.verifyGrownUpPin(pin);
+      const res = await api.verifyGrownUpPin(pin);
       setPin('');
+      // Show the new code before opening settings, so it can be written down.
+      if (res.recoveryCode) {
+        setIssuedCode(res.recoveryCode);
+        return;
+      }
       onUnlock();
     } catch (err) {
       setError(err.message || 'That PIN is not right.');
@@ -120,7 +127,25 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
   }
 
   if (isSet === null) return null;
-  if (!isSet || unlocked) return children;
+  if (!isSet) return children;
+  if (issuedCode) {
+    return (
+      <div style={s.card}>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>🔑 Recovery code for your PIN</div>
+        <div style={s.emptySmall}>
+          This PIN was set before recovery codes existed. Write this one down and keep it out of reach — it is the only way back in if the PIN is forgotten:
+        </div>
+        <div style={s.recoveryCode}>{issuedCode}</div>
+        <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
+          Changing the PIN later prints a fresh code.
+        </div>
+        <button type="button" style={s.addBtn} onClick={() => { setIssuedCode(''); onUnlock(); }}>
+          I wrote it down
+        </button>
+      </div>
+    );
+  }
+  if (unlocked) return children;
   if (newCode) {
     return (
       <div style={s.card}>
@@ -139,6 +164,7 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
       <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>🔒 Grown-up settings</div>
       <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
         Enter the grown-up PIN to change chores, rewards or the PIN itself.
+        Changing the PIN also prints a fresh recovery code.
       </div>
       <div style={{ display: 'flex', gap: rem(8), alignItems: 'center', flexWrap: 'wrap' }}>
         <input

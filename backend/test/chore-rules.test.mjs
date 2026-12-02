@@ -359,6 +359,36 @@ try {
     assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN, currentPin: '9753' })).status, 200);
   });
 
+  await test('a PIN from before recovery codes gets one on its first unlock', async () => {
+    assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN, currentPin: PIN })).status, 200);
+    // Emulate a PIN stored before recovery codes existed.
+    const pinFile = path.join(dataDir, 'grown-up-pin.json');
+    const older = JSON.parse(fs.readFileSync(pinFile, 'utf8'));
+    delete older.recovery;
+    fs.writeFileSync(pinFile, JSON.stringify(older));
+
+    const first = await post('/api/settings/grown-up-pin/verify', { pin: PIN });
+    assert.equal(first.status, 200);
+    const code = first.body.recoveryCode;
+    assert.match(code, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+    const stored = JSON.parse(fs.readFileSync(pinFile, 'utf8'));
+    assert.ok(stored.recovery && stored.recovery.hash, 'the code should be stored as a hash');
+    assert.ok(!JSON.stringify(stored).includes(code.replace('-', '')), 'the code itself must not be stored');
+
+    // The code is handed over once; the next unlock has nothing new to show.
+    const again = await post('/api/settings/grown-up-pin/verify', { pin: PIN });
+    assert.equal(again.status, 200);
+    assert.equal(again.body.recoveryCode, undefined);
+
+    // And it really reopens the gate when the PIN is forgotten.
+    assert.equal((await post('/api/settings/grown-up-pin/recover', { code, pin: '9753' })).status, 200);
+    assert.equal((await post('/api/settings/grown-up-pin/verify', { pin: '9753' })).status, 200);
+
+    // Put the suite's PIN back for the tests that follow.
+    assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN, currentPin: '9753' })).status, 200);
+  });
+
   await test('five wrong tries lock the PIN until the lock runs out', async () => {
     for (let attempt = 1; attempt <= 5; attempt += 1) {
       const res = await post('/api/chores/redeem/approve', {
