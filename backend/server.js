@@ -329,7 +329,7 @@ const HOME_PANEL_IDS = ['chores', 'routines', 'tasks'];
 // flag an incomplete routine as overdue and to auto-collapse a completed one.
 const DEFAULT_ROUTINE_TIME_CUTOFFS = { morning: '11:00', afternoon: '17:00', evening: '21:00', bedtime: '23:59' };
 const VALID_CALENDAR_VIEWS = ['day', 'week', '2week', 'month'];
-const DEFAULT_GENERAL_SETTINGS = { hiddenNavItems: [], hiddenHomePanels: [], navLabels: {}, countdownHideAfterDays: 1, routineTimeCutoffs: DEFAULT_ROUTINE_TIME_CUTOFFS, homeCalendarView: 'month', hideRecipeSourceLinks: false, showMealsOnHome: false, showChoreCelebration: true };
+const DEFAULT_GENERAL_SETTINGS = { hiddenNavItems: [], hiddenHomePanels: [], navLabels: {}, countdownHideAfterDays: 1, routineTimeCutoffs: DEFAULT_ROUTINE_TIME_CUTOFFS, homeCalendarView: 'month', hideRecipeSourceLinks: false, showMealsOnHome: false, showChoreCelebration: true, chorePause: null };
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 // Keeps only entries whose key is a real nav item and whose value is a
@@ -1248,15 +1248,42 @@ function isChildPerson(personId) {
 // not so many that chores.json grows forever.
 const CELEBRATION_HISTORY_DAYS = 60;
 
+// A pause is one inclusive run of household-local dates — a holiday, say. No
+// celebration cards fire on those days, and they don't break a streak.
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isPausedDay(dateKey, pause) {
+  if (!pause || !DATE_KEY_RE.test(pause.start || '')) return false;
+  return dateKey >= pause.start && dateKey <= (pause.end || pause.start);
+}
+
+// Returns a clean { start, end } or null. A missing or backwards end collapses
+// onto the start, so "pause today" is just a start date.
+function parseChorePause(value) {
+  if (!value || !DATE_KEY_RE.test(value.start || '')) return null;
+  const end = DATE_KEY_RE.test(value.end || '') ? value.end : value.start;
+  return end < value.start ? null : { start: value.start, end };
+}
+
+// Step a YYYY-MM-DD key by whole days on the same UTC-noon anchor as the streak
+// walk, so DST can't turn a step into 23 or 25 hours.
+function shiftDayKey(key, days) {
+  return new Date(new Date(`${key}T12:00:00Z`).getTime() + days * 24 * 60 * 60 * 1000)
+    .toISOString().slice(0, 10);
+}
+
 // Consecutive days ending on `todayKey`, counting today. Dates are stored as
 // household-local YYYY-MM-DD keys, so step back on a UTC noon anchor: noon
-// never crosses a DST boundary in either direction.
-function celebrationStreak(dates, todayKey) {
+// never crosses a DST boundary in either direction. Paused days are stepped
+// over without counting, so a holiday doesn't reset the run.
+function celebrationStreak(dates, todayKey, pause) {
   const seen = new Set(dates);
   let streak = 0;
   let cursor = new Date(`${todayKey}T12:00:00Z`);
-  while (seen.has(cursor.toISOString().slice(0, 10))) {
-    streak++;
+  for (;;) {
+    const key = cursor.toISOString().slice(0, 10);
+    if (seen.has(key)) streak++;
+    else if (!isPausedDay(key, pause)) break;
     cursor = new Date(cursor.getTime() - 24 * 60 * 60 * 1000);
   }
   return streak;
@@ -1266,15 +1293,22 @@ function celebrationStreak(dates, todayKey) {
 // history window above: the dates remember when, this remembers how many.
 // Without it a streak could never pass CELEBRATION_HISTORY_DAYS, and the
 // 100-day badge would be unreachable.
-function nextStreak(person, dates, todayKey) {
-  const previousDay = new Date(new Date(`${todayKey}T12:00:00Z`).getTime() - 24 * 60 * 60 * 1000)
-    .toISOString().slice(0, 10);
+function nextStreak(person, dates, todayKey, pause) {
   const stored = person.choreStreak;
-  if (stored && stored.last === previousDay) return stored.count + 1;
-  if (stored && stored.last === todayKey) return stored.count;
-  // No counter yet (first run after it was added) or a gap: work it out from
-  // whatever history is still there.
-  return celebrationStreak(dates, todayKey);
+  if (stored && stored.last) {
+    if (stored.last === shiftDayKey(todayKey, -1)) return stored.count + 1;
+    if (stored.last === todayKey) return stored.count;
+    // A break only ends the run if some day in it wasn't paused. Being away on
+    // holiday shouldn't cost a child their streak.
+    let bridged = true;
+    for (let day = shiftDayKey(stored.last, 1); day < todayKey; day = shiftDayKey(day, 1)) {
+      if (!isPausedDay(day, pause)) { bridged = false; break; }
+    }
+    if (bridged) return stored.count + 1;
+  }
+  // No counter yet (first run after it was added) or a real gap: work it out
+  // from whatever history is still there.
+  return celebrationStreak(dates, todayKey, pause);
 }
 
 // Streak badges, in days. Awarded once and kept, so they outlive the rolling
@@ -2329,7 +2363,12 @@ app.post('/api/chores/toggle', (req, res) => {
     && dailyChores.every(c => chorePeriods(c).every(p => !!c.periodDone[p]));
   // Manage → General can switch the card off; while it's off the day isn't
   // marked as celebrated, so switching it back on mid-day still works.
-  const celebrateEnabled = readJSON(FILES.generalSettings, DEFAULT_GENERAL_SETTINGS).showChoreCelebration !== false;
+  const generalSettings = readJSON(FILES.generalSettings, DEFAULT_GENERAL_SETTINGS);
+  const celebrateEnabled = generalSettings.showChoreCelebration !== false;
+  // Nothing fires while the household is paused, and the day isn't recorded, so
+  // the streak simply waits for them to come back.
+  const pause = generalSettings.chorePause;
+  const pausedToday = isPausedDay(today, pause);
   // Builds before the streak existed only kept the last celebrated day, so fold
   // that single date into the history rather than dropping it.
   const celebrated = Array.isArray(person.celebrationDates)
@@ -2338,13 +2377,13 @@ app.post('/api/chores/toggle', (req, res) => {
   let celebrate = false;
   let streak = 0;
   let newBadge = null;
-  if (!wasDone && chore.reset === 'daily' && allDailyDone && celebrateEnabled
+  if (!wasDone && chore.reset === 'daily' && allDailyDone && celebrateEnabled && !pausedToday
     && !celebrated.includes(today) && isChildPerson(personId)) {
     // Count the streak before trimming the history: a streak longer than the
     // window would otherwise be cut down to the window and never reach 100.
     const datesWithToday = [...celebrated, today];
     celebrate = true;
-    streak = nextStreak(person, datesWithToday, today);
+    streak = nextStreak(person, datesWithToday, today, pause);
     person.choreStreak = { count: streak, last: today };
     person.celebrationDates = datesWithToday.slice(-CELEBRATION_HISTORY_DAYS);
     delete person.celebrationOn;
@@ -2364,7 +2403,7 @@ app.post('/api/chores/toggle', (req, res) => {
   // per-child card so each child still gets their own moment first.
   let houseCelebrate = false;
   let houseNames = [];
-  if (celebrateEnabled && data.houseCelebrationOn !== today) {
+  if (celebrateEnabled && !pausedToday && data.houseCelebrationOn !== today) {
     const children = dailyChoreChildren(data, readJSON(FILES.people, { people: [] }));
     if (children.length > 1 && children.every(c => c.done)) {
       data.houseCelebrationOn = today;
@@ -3797,7 +3836,7 @@ app.get('/api/settings/general', (req, res) => {
 
 app.post('/api/settings/general', (req, res) => {
   const current = readJSON(FILES.generalSettings, DEFAULT_GENERAL_SETTINGS);
-  const { hiddenNavItems, hiddenHomePanels, navLabels, countdownHideAfterDays, routineTimeCutoffs, homeCalendarView, hideRecipeSourceLinks, showMealsOnHome, showChoreCelebration } = req.body;
+  const { hiddenNavItems, hiddenHomePanels, navLabels, countdownHideAfterDays, routineTimeCutoffs, homeCalendarView, hideRecipeSourceLinks, showMealsOnHome, showChoreCelebration, chorePause } = req.body;
   const parsedHideAfterDays = Number(countdownHideAfterDays);
   const settings = {
     hiddenNavItems: Array.isArray(hiddenNavItems)
@@ -3825,6 +3864,9 @@ app.post('/api/settings/general', (req, res) => {
     showChoreCelebration: showChoreCelebration !== undefined
       ? !!showChoreCelebration
       : (current.showChoreCelebration !== false),
+    chorePause: chorePause !== undefined
+      ? parseChorePause(chorePause)
+      : parseChorePause(current.chorePause),
   };
   writeJSON(FILES.generalSettings, settings);
   res.json({ ok: true, settings });

@@ -174,6 +174,10 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
   const [savingCountdownDays, setSavingCountdownDays] = useState(false);
   const [showChoreCelebration, setShowChoreCelebration] = useState(true);
   const [savingCelebration, setSavingCelebration] = useState(false);
+  const [chorePause, setChorePause] = useState(null);
+  const [pauseStart, setPauseStart] = useState('');
+  const [pauseEnd, setPauseEnd] = useState('');
+  const [savingPause, setSavingPause] = useState(false);
 
   useEffect(() => {
     api.getGeneralSettings().then(res => {
@@ -182,6 +186,9 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       setNavLabels(res.navLabels || {});
       setCountdownHideAfterDays(res.countdownHideAfterDays ?? 1);
       setShowChoreCelebration(res.showChoreCelebration !== false);
+      setChorePause(res.chorePause || null);
+      setPauseStart((res.chorePause && res.chorePause.start) || '');
+      setPauseEnd((res.chorePause && res.chorePause.end) || '');
     }).catch(console.error);
   }, []);
 
@@ -293,6 +300,33 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
     }
   }
 
+  async function savePause() {
+    if (!pauseStart) return;
+    setSavingPause(true);
+    try {
+      const res = await api.saveGeneralSettings({ chorePause: { start: pauseStart, end: pauseEnd || pauseStart } });
+      setChorePause(res.settings.chorePause || null);
+      setPauseStart((res.settings.chorePause && res.settings.chorePause.start) || '');
+      setPauseEnd((res.settings.chorePause && res.settings.chorePause.end) || '');
+      onGeneralSettingsSaved?.(res.settings);
+    } finally {
+      setSavingPause(false);
+    }
+  }
+
+  async function clearPause() {
+    setSavingPause(true);
+    try {
+      const res = await api.saveGeneralSettings({ chorePause: null });
+      setChorePause(null);
+      setPauseStart('');
+      setPauseEnd('');
+      onGeneralSettingsSaved?.(res.settings);
+    } finally {
+      setSavingPause(false);
+    }
+  }
+
   async function saveCountdownHideAfterDays() {
     const n = Number(countdownHideAfterDays);
     if (!Number.isFinite(n) || n < 0) return;
@@ -394,6 +428,46 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
               style={s.toggleCheckbox}
             />
           </label>
+          <div style={{ ...s.row, flexDirection: 'column', alignItems: 'stretch', gap: rem(8) }}>
+            <span style={{ ...s.rowName, flex: 'none' }}>Pause chores</span>
+            <span style={s.emptySmall}>For days away from home. No celebration cards on those days, and streaks pick up where they left off instead of starting over.</span>
+            <div style={{ display: 'flex', gap: rem(8), alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="date"
+                aria-label="Pause from"
+                style={{ ...s.select, flex: '1 1 130px', minWidth: 0 }}
+                value={pauseStart}
+                onChange={e => setPauseStart(e.target.value)}
+              />
+              <input
+                type="date"
+                aria-label="Pause until"
+                style={{ ...s.select, flex: '1 1 130px', minWidth: 0 }}
+                min={pauseStart || undefined}
+                value={pauseEnd}
+                onChange={e => setPauseEnd(e.target.value)}
+              />
+              <button
+                type="button"
+                style={{ ...s.addBtn, opacity: savingPause || !pauseStart ? 0.6 : 1 }}
+                onClick={savePause}
+                disabled={savingPause || !pauseStart}
+              >
+                Pause
+              </button>
+              {chorePause && (
+                <button
+                  type="button"
+                  style={{ ...s.addBtn, background: 'var(--surface2)', color: 'var(--text-1)', opacity: savingPause ? 0.6 : 1 }}
+                  onClick={clearPause}
+                  disabled={savingPause}
+                >
+                  Resume
+                </button>
+              )}
+            </div>
+            {chorePause && <span style={s.emptySmall}>Paused {chorePause.start} to {chorePause.end}.</span>}
+          </div>
         </div>
       </div>
 
