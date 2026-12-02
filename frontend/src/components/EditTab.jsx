@@ -1859,7 +1859,7 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
                   />
                 </div>
               ) : (
-                <div key={i} style={s.currentPill}>
+                <div key={i} style={s.currentPill} role="group" aria-label={m}>
                   <span
                     style={s.currentPillName}
                     role="button"
@@ -1871,8 +1871,8 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
                   >
                     {m}
                   </span>
-                  <button style={s.removeBtn} onClick={() => startEditMeal(i, m)} aria-label="Rename meal" title="Rename meal"><Icon name="pencil" size={13} /></button>
-                  <button style={s.removeBtn} onClick={() => removeMeal(i)} aria-label="Remove meal" title="Remove meal"><Icon name="x" size={14} /></button>
+                  <button style={s.removeBtn} onClick={() => startEditMeal(i, m)} aria-label={`Edit name of ${m}`} title={`Rename ${m}`}><Icon name="pencil" size={13} /></button>
+                  <button style={s.removeBtn} onClick={() => removeMeal(i)} aria-label={`Remove ${m}`} title={`Remove ${m}`}><Icon name="x" size={14} /></button>
                 </div>
               )
             ))}
@@ -1884,6 +1884,7 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
           <input
             style={s.nameInput}
             type="text"
+            aria-label="Meal name"
             placeholder="e.g. Chicken tacos"
             value={nameInput}
             onChange={e => setNameInput(e.target.value)}
@@ -1966,6 +1967,7 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
             <input
               style={s.nameInput}
               type="text"
+              aria-label="Recipe URL"
               placeholder="https://example.com/recipe"
               value={urlInput}
               onChange={e => setUrlInput(e.target.value)}
@@ -2063,7 +2065,7 @@ function WorkoutsEditor() {
       <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="dumbbell" size={18} /> Exercise Library</div>
 
       {Object.entries(grouped).map(([equipment, exercises]) => (
-        <div key={equipment} style={s.rewardEditor}>
+        <div key={equipment} style={s.rewardEditor} role="group" aria-label={equipment || 'Equipment'}>
           <div style={s.rewardLabel}>{equipment}</div>
           <div style={s.list}>
             {exercises.map(ex => (
@@ -2082,10 +2084,10 @@ function WorkoutsEditor() {
                   <span style={s.rowReset}>{ex.type}</span>
                   <span style={s.rowName}>{ex.name}</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: rem(2), marginLeft: 'auto', flexShrink: 0 }}>
-                    <button style={s.trashBtn} onClick={() => setEditingId(ex.id)} title="Edit exercise" aria-label="Edit exercise">
+                    <button style={s.trashBtn} onClick={() => setEditingId(ex.id)} title={`Edit ${ex.name}`} aria-label={`Edit ${ex.name}`}>
                       <Icon name="pencil" size={16} />
                     </button>
-                    <RemoveButton onConfirm={() => deleteExercise(ex.id)} title="Delete exercise" size={16} style={s.trashBtn} />
+                    <RemoveButton onConfirm={() => deleteExercise(ex.id)} title={`Delete ${ex.name}`} size={16} style={s.trashBtn} />
                   </div>
                 </div>
               )
@@ -3583,11 +3585,12 @@ function SpoonacularSettingsCard({ isMobile }) {
         <input
           style={s.nameInput}
           type="password"
+          aria-label="Spoonacular API key"
           placeholder={settings.hasKey ? 'API key saved — enter a new one to replace it' : 'API key'}
           value={keyDraft}
           onChange={e => setKeyDraft(e.target.value)}
         />
-        <button style={s.addBtn} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+        <button style={s.addBtn} onClick={save} disabled={saving} aria-label="Save Spoonacular API key">{saving ? 'Saving…' : 'Save'}</button>
       </div>
       <div style={{ ...s.emptySmall, marginTop: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) }}>
         {settings.hasKey
@@ -3640,6 +3643,7 @@ function MealieSettingsCard({ isMobile }) {
         <input
           style={s.nameInput}
           type="text"
+          aria-label="Mealie URL"
           placeholder="https://mealie.example.com"
           value={urlDraft}
           onChange={e => setUrlDraft(e.target.value)}
@@ -3649,11 +3653,12 @@ function MealieSettingsCard({ isMobile }) {
         <input
           style={s.nameInput}
           type="password"
+          aria-label="Mealie API token"
           placeholder={settings.hasToken ? 'API token saved — enter a new one to replace it' : 'API token'}
           value={tokenDraft}
           onChange={e => setTokenDraft(e.target.value)}
         />
-        <button style={s.addBtn} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+        <button style={s.addBtn} onClick={save} disabled={saving} aria-label="Save Mealie settings">{saving ? 'Saving…' : 'Save'}</button>
       </div>
       <div style={{ ...s.emptySmall, marginTop: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) }}>
         {settings.hasToken
