@@ -513,6 +513,21 @@ export default function Chores({ compact = false }) {
     });
   }
 
+  // A history row replays that redemption's card. It spends and records
+  // nothing — the stars are already gone — so there's no "left" to show and
+  // the card reads just as a memory of the moment.
+  function replayRedemption(person, entry) {
+    setRewardDone({
+      name: person.name,
+      color: personColors[person.id] || person.color,
+      photoUrl: person.photoUrl,
+      emoji: entry.emoji || '🎁',
+      rewardName: entry.name,
+      stars: entry.stars,
+      remainingStars: null,
+    });
+  }
+
   // The board pans sideways once there are more columns than fit. A 4px
   // scrollbar is the only other cue and it all but disappears against the
   // dark theme, so a fade on each edge marks the columns still out of view on
@@ -646,7 +661,15 @@ export default function Chores({ compact = false }) {
                     <div style={s.rewardHistory}>
                       <div style={s.rewardHistoryTitle}>Recently redeemed</div>
                       {[...person.rewardHistory].slice(-3).reverse().map(entry => (
-                        <div key={entry.id} style={s.rewardHistoryRow}>
+                        <div
+                          key={entry.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Replay ${entry.name}, redeemed ${redeemedOn(entry.at)}`}
+                          style={s.rewardHistoryRow}
+                          onClick={() => replayRedemption(person, entry)}
+                          onKeyDown={e => onActivateKey(e, () => replayRedemption(person, entry))}
+                        >
                           <span>{entry.emoji} {entry.name}</span>
                           <span style={s.rewardHistoryWhen}>{redeemedOn(entry.at)}</span>
                         </div>
@@ -883,7 +906,15 @@ export default function Chores({ compact = false }) {
                       <div style={s.rewardHistory}>
                         <div style={s.rewardHistoryTitle}>Recently redeemed</div>
                         {[...person.rewardHistory].slice(-3).reverse().map(entry => (
-                          <div key={entry.id} style={s.rewardHistoryRow}>
+                          <div
+                            key={entry.id}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Replay ${entry.name}, redeemed ${redeemedOn(entry.at)}`}
+                            style={s.rewardHistoryRow}
+                            onClick={() => replayRedemption(person, entry)}
+                            onKeyDown={e => onActivateKey(e, () => replayRedemption(person, entry))}
+                          >
                             <span>{entry.emoji} {entry.name}</span>
                             <span style={s.rewardHistoryWhen}>{redeemedOn(entry.at)}</span>
                           </div>
@@ -1195,7 +1226,7 @@ const s = {
   },
   rewardHistoryRow: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(8),
-    fontSize: rem(12), fontWeight: 600, color: 'var(--text-2)',
+    fontSize: rem(12), fontWeight: 600, color: 'var(--text-2)', cursor: 'pointer',
   },
   rewardHistoryWhen: { color: 'var(--text-3)', flexShrink: 0 },
 
