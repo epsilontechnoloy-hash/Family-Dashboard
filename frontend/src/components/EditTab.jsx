@@ -56,8 +56,10 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
   const [code, setCode] = useState('');
   const [newPin, setNewPin] = useState('');
   const [newCode, setNewCode] = useState('');
-  // A PIN set before recovery codes existed gets one on its first unlock.
+  // A PIN set before recovery codes existed gets a candidate code on every
+  // unlock; the PIN is kept until the code is written down and saved.
   const [issuedCode, setIssuedCode] = useState('');
+  const [issuedPin, setIssuedPin] = useState('');
   const pinRef = useRef(null);
   const codeRef = useRef(null);
 
@@ -82,12 +84,14 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
     setError('');
     try {
       const res = await api.verifyGrownUpPin(pin);
-      setPin('');
-      // Show the new code before opening settings, so it can be written down.
       if (res.recoveryCode) {
+        // Show the code before opening settings, so it can be written down.
         setIssuedCode(res.recoveryCode);
+        setIssuedPin(pin);
+        setPin('');
         return;
       }
+      setPin('');
       onUnlock();
     } catch (err) {
       setError(err.message || 'That PIN is not right.');
@@ -126,6 +130,26 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
     }
   }
 
+  // Only this stores the code, so a reload before it leaves the PIN as it was.
+  async function keepCode() {
+    setBusy(true);
+    setError('');
+    try {
+      await api.saveGrownUpRecovery(issuedPin, issuedCode);
+      setIssuedCode('');
+      setIssuedPin('');
+      onUnlock();
+    } catch (err) {
+      setError(err.message || 'Could not save the code. Unlock again for a new one.');
+      setIssuedCode('');
+      setIssuedPin('');
+      setPin('');
+      pinRef.current?.focus();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (isSet === null) return null;
   if (!isSet) return children;
   if (issuedCode) {
@@ -133,13 +157,13 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
       <div style={s.card}>
         <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>🔑 Recovery code for your PIN</div>
         <div style={s.emptySmall}>
-          This PIN was set before recovery codes existed. Write this one down and keep it out of reach — it is the only way back in if the PIN is forgotten:
+          This PIN was set before recovery codes existed. Each unlock shows a fresh code, and only the one you save below works — so write it down and keep it out of reach:
         </div>
         <div style={s.recoveryCode}>{issuedCode}</div>
         <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
-          Changing the PIN later prints a fresh code.
+          It is saved only when you press the button, so nothing is lost by reloading. Changing the PIN later prints a fresh code.
         </div>
-        <button type="button" style={s.addBtn} onClick={() => { setIssuedCode(''); onUnlock(); }}>
+        <button type="button" style={s.addBtn} onClick={keepCode} disabled={busy}>
           I wrote it down
         </button>
       </div>

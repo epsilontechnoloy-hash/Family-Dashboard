@@ -4137,22 +4137,35 @@ app.post('/api/settings/grown-up-pin/recover', (req, res) => {
   res.json({ ok: true, isSet: true, recoveryCode });
 });
 
-// The right PIN is also the only moment an older PIN — one set before recovery
-// codes existed — can be given one, so forgetting it later is not a dead end.
-// It is shown once here and only its hash is stored.
+// A PIN set before recovery codes existed has none to unlock with, so every
+// correct unlock of it shows a candidate code — but stores nothing. Only the
+// code the parent saves below counts, so a reload costs nothing but a fresh
+// code instead of leaving the PIN unrecoverable.
 app.post('/api/settings/grown-up-pin/verify', (req, res) => {
   const status = checkGrownUpPin(req.body.pin);
   if (status !== 'ok') return sendPinRefusal(res, status);
   const record = readJSON(FILES.grownUpPin, null);
   if (record && !record.recovery) {
-    const recoveryCode = formatRecoveryCode(makeRecoveryCode());
-    writeJSON(FILES.grownUpPin, {
-      ...record,
-      recovery: hashSecret(normalizeRecoveryCode(recoveryCode)),
-    });
-    return res.json({ ok: true, recoveryCode });
+    return res.json({ ok: true, recoveryCode: formatRecoveryCode(makeRecoveryCode()) });
   }
   res.json({ ok: true });
+});
+
+// Saving takes the PIN again, so a kid who somehow saw a code can't make it
+// the way back in, and a wrong PIN is counted like any other wrong try.
+app.post('/api/settings/grown-up-pin/recovery', (req, res) => {
+  const status = checkGrownUpPin(req.body.pin);
+  if (status !== 'ok') return sendPinRefusal(res, status);
+  const record = readJSON(FILES.grownUpPin, null);
+  if (!record) return sendPinRefusal(res, 'unset');
+  // Never replace a code that is already saved — that one still works.
+  if (record.recovery) return res.json({ ok: true, isSet: true });
+  const code = normalizeRecoveryCode(req.body.code);
+  if (!/^[A-Z0-9]{8}$/.test(code)) {
+    return res.status(400).json({ error: 'Enter the 8-character recovery code.' });
+  }
+  writeJSON(FILES.grownUpPin, { ...record, recovery: hashSecret(code) });
+  res.json({ ok: true, isSet: true });
 });
 
 app.get('/api/settings/general', (req, res) => {

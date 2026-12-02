@@ -63,6 +63,7 @@ export const api = {
   getGrownUpPin: () => get('/settings/grown-up-pin'),
   setGrownUpPin: (pin, currentPin) => post('/settings/grown-up-pin', { pin, currentPin }),
   verifyGrownUpPin: (pin) => post('/settings/grown-up-pin/verify', { pin }),
+  saveGrownUpRecovery: (pin, code) => post('/settings/grown-up-pin/recovery', { pin, code }),
   recoverGrownUpPin: (code, pin) => post('/settings/grown-up-pin/recover', { code, pin }),
   addReward: (personId, name, starsRequired, emoji, needsApproval) => post('/chores/rewards/add', { personId, name, starsRequired, emoji, needsApproval }),
   setRewardNeedsApproval: (personId, rewardId, needsApproval) => post('/chores/rewards/needs-approval', { personId, rewardId, needsApproval }),
