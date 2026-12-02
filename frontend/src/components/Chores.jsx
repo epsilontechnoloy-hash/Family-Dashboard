@@ -361,6 +361,9 @@ function RewardCelebration({ reward, onDismiss }) {
         {reward.name} redeemed {reward.emoji} {reward.rewardName}!
       </div>
       <div id="reward-done-desc" style={s.celebrationDesc}>
+        {reward.replayedOn ? (
+          <div style={s.celebrationBadge}>↺ Replayed · redeemed {reward.replayedOn}</div>
+        ) : null}
         <div style={s.celebrationCheer}>Treat earned — enjoy it!</div>
         <div style={s.celebrationMeta}>
           Spent {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
@@ -525,6 +528,7 @@ export default function Chores({ compact = false }) {
       rewardName: entry.name,
       stars: entry.stars,
       remainingStars: null,
+      replayedOn: redeemedOn(entry.at),
     });
   }
 
