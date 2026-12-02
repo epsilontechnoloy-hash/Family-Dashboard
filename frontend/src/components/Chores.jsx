@@ -642,6 +642,17 @@ export default function Chores({ compact = false }) {
                     })
                   )}
                   {compactOccurrences.length > 12 && <div style={s.compactMore}>+{compactOccurrences.length - 12} more</div>}
+                  {(person.rewardHistory || []).length > 0 && (
+                    <div style={s.rewardHistory}>
+                      <div style={s.rewardHistoryTitle}>Recently redeemed</div>
+                      {[...person.rewardHistory].slice(-3).reverse().map(entry => (
+                        <div key={entry.id} style={s.rewardHistoryRow}>
+                          <span>{entry.emoji} {entry.name}</span>
+                          <span style={s.rewardHistoryWhen}>{redeemedOn(entry.at)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
