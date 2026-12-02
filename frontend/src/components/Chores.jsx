@@ -148,13 +148,18 @@ function badgeLabel(days, prestige) {
 
 // Tells everyone that chores aren't expected right now, so a quiet board reads
 // as a holiday rather than as a broken streak.
-function PauseBanner({ end }) {
-  const endLabel = new Date(`${end}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+function PauseBanner({ state, start, end }) {
+  const dayLabel = key => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const pausedForToday = end === localDayKey(new Date());
+  const text = state === 'upcoming'
+    ? (start === end
+      ? `Chores paused from ${dayLabel(start)}`
+      : `Chores paused from ${dayLabel(start)} to ${dayLabel(end)}`)
+    : (pausedForToday ? 'Chores are paused for today' : `Chores are paused until ${dayLabel(end)}`);
   return (
     <div style={s.pauseBanner}>
       <span aria-hidden="true">🏖️</span>
-      <span>{pausedForToday ? 'Chores are paused for today' : `Chores are paused until ${endLabel}`}</span>
+      <span>{text}</span>
     </div>
   );
 }
@@ -465,12 +470,16 @@ export default function Chores({ compact = false }) {
 
   const pauseEnd = pause && (pause.end || pause.start);
   const todayKey = localDayKey(new Date());
-  const pausedToday = !!(pause && pause.start && todayKey >= pause.start && todayKey <= pauseEnd);
+  // 'active' once the pause has started, 'upcoming' before that, null after it
+  // ends — so a holiday booked in advance is visible on the day it's booked.
+  const pauseState = pause && pause.start
+    ? (todayKey < pause.start ? 'upcoming' : (todayKey <= pauseEnd ? 'active' : null))
+    : null;
 
   if (compact) {
     return (
       <div style={s.compactWrap}>
-        {pausedToday && <PauseBanner end={pauseEnd} />}
+        {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
         {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
         {visiblePeople.length === 0 && <div style={s.empty}>No one to show here yet.</div>}
@@ -650,7 +659,7 @@ export default function Chores({ compact = false }) {
 
   return (
     <div style={boardStyle}>
-      {pausedToday && <PauseBanner end={pauseEnd} />}
+      {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
       {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
       <div ref={boardRef} onFocus={revealFocusedColumn} style={wrapStyle}>
@@ -994,7 +1003,9 @@ const s = {
     background: 'var(--surface)', borderRadius: 16, overflow: 'hidden',
     border: '0.5px solid var(--border)', minWidth: 0, boxShadow: 'var(--shadow-sm)',
   },
-  columnMobile: { height: 'auto', maxHeight: '60vh' },
+  // No max-height: the board scrolls the stacked cards now, so capping each
+  // column would only add a nested scroller inside a scrolling page.
+  columnMobile: { height: 'auto' },
 
   columnHeader: { padding: rem('16px 16px 13px'), flexShrink: 0 },
   headerTop: { display: 'flex', alignItems: 'center', gap: rem(10), marginBottom: rem(8) },
