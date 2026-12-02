@@ -179,6 +179,11 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
   const [pauseEnd, setPauseEnd] = useState('');
   const [savingPause, setSavingPause] = useState(false);
   const [pauseError, setPauseError] = useState('');
+  const [pinSet, setPinSet] = useState(false);
+  const [pinDraft, setPinDraft] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
+  const [pinError, setPinError] = useState('');
+  const [pinSaved, setPinSaved] = useState(false);
 
   useEffect(() => {
     api.getGeneralSettings().then(res => {
@@ -191,6 +196,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       setPauseStart((res.chorePause && res.chorePause.start) || '');
       setPauseEnd((res.chorePause && res.chorePause.end) || '');
     }).catch(console.error);
+    api.getGrownUpPin().then(res => setPinSet(!!res.isSet)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -319,6 +325,23 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       setPauseError(err.message || 'Could not save that pause.');
     } finally {
       setSavingPause(false);
+    }
+  }
+
+  async function saveGrownUpPin() {
+    if (!/^\d{4,8}$/.test(pinDraft)) { setPinError('Use 4 to 8 digits.'); return; }
+    setSavingPin(true);
+    setPinError('');
+    setPinSaved(false);
+    try {
+      await api.setGrownUpPin(pinDraft);
+      setPinSet(true);
+      setPinDraft('');
+      setPinSaved(true);
+    } catch (err) {
+      setPinError(err.message || 'Could not save that PIN.');
+    } finally {
+      setSavingPin(false);
     }
   }
 
@@ -477,6 +500,36 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
             </div>
             {pauseError && <span role="alert" style={s.errorText}>{pauseError}</span>}
             {chorePause && <span style={s.emptySmall}>Paused {chorePause.start} to {chorePause.end}.</span>}
+          </div>
+          <div style={{ ...s.row, flexDirection: 'column', alignItems: 'stretch', gap: rem(8) }}>
+            <span style={{ ...s.rowName, flex: 'none' }}>Grown-up PIN</span>
+            <span style={s.emptySmall}>
+              Needed to answer rewards that need a grown-up. {pinSet ? 'A PIN is set.' : 'No PIN set yet.'}
+            </span>
+            <div style={{ display: 'flex', gap: rem(8), alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={8}
+                aria-label="New grown-up PIN"
+                placeholder="4–8 digits"
+                style={{ ...s.select, flex: '1 1 130px', minWidth: 0 }}
+                value={pinDraft}
+                onChange={e => { setPinDraft(e.target.value.replace(/\D/g, '')); setPinError(''); setPinSaved(false); }}
+                onKeyDown={e => { if (e.key === 'Enter') saveGrownUpPin(); }}
+              />
+              <button
+                type="button"
+                style={{ ...s.addBtn, opacity: savingPin || !/^\d{4,8}$/.test(pinDraft) ? 0.6 : 1 }}
+                onClick={saveGrownUpPin}
+                disabled={savingPin || !/^\d{4,8}$/.test(pinDraft)}
+              >
+                {pinSet ? 'Change PIN' : 'Set PIN'}
+              </button>
+            </div>
+            {pinError && <span role="alert" style={s.errorText}>{pinError}</span>}
+            {pinSaved && <span style={s.emptySmall}>PIN saved.</span>}
           </div>
         </div>
       </div>

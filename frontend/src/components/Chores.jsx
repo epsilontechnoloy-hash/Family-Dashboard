@@ -347,7 +347,44 @@ function HouseCelebration({ names, onDismiss }) {
 // Requests from rewards a grown-up has to approve. The queue stays at the top
 // of the board and Home so an adult sees it without opening anything, and the
 // stars stay held until they answer.
-function PendingApprovals({ items, onApprove, onDeny }) {
+function PendingApprovals({ items, pinSet, onApprove, onDeny }) {
+  const [openId, setOpenId] = useState(null);
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pinRef = useRef(null);
+
+  useEffect(() => {
+    if (openId) pinRef.current?.focus();
+  }, [openId]);
+
+  function close() {
+    setOpenId(null);
+    setPin('');
+    setError('');
+  }
+
+  // The request is visible to everyone, but answering it takes the household
+  // PIN — otherwise a kid could approve their own treat.
+  async function answer(person, request, approve) {
+    if (!/^\d{4,8}$/.test(pin)) {
+      setError('Enter the grown-up PIN.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await (approve ? onApprove : onDeny)(person.id, request.id, pin);
+      close();
+    } catch (err) {
+      setError(err.message || 'That PIN did not work.');
+      setPin('');
+      pinRef.current?.focus();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section aria-label="Waiting for a grown-up" style={s.pendingStrip}>
       <div style={s.pendingHead}>
@@ -361,20 +398,45 @@ function PendingApprovals({ items, onApprove, onDeny }) {
             <div style={s.pendingTitle}>{person.name} · {request.emoji} {request.name}</div>
             <div style={s.pendingMeta}>{request.stars} ⭐ held</div>
           </div>
-          <button
-            style={s.pendingBtn}
-            onClick={() => onApprove(person.id, request.id)}
-            aria-label={`Approve ${request.name} for ${person.name}`}
-          >
-            Approve
-          </button>
-          <button
-            style={{ ...s.pendingBtn, ...s.pendingDeny }}
-            onClick={() => onDeny(person.id, request.id)}
-            aria-label={`Deny ${request.name} for ${person.name}`}
-          >
-            Deny
-          </button>
+          {openId !== request.id && (pinSet === true ? (
+            <button
+              style={s.pendingBtn}
+              onClick={() => { setOpenId(request.id); setPin(''); setError(''); }}
+              aria-label={`Answer as a grown-up: ${request.name} for ${person.name}`}
+            >
+              🔒 Grown-up
+            </button>
+          ) : pinSet === false ? (
+            <span style={s.pendingHint}>Set a grown-up PIN in Manage</span>
+          ) : null)}
+          {openId === request.id && (
+            <div style={s.pendingAnswer}>
+              <input
+                ref={pinRef}
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={8}
+                aria-label="Grown-up PIN"
+                placeholder="PIN"
+                value={pin}
+                onChange={e => { setPin(e.target.value.replace(/\D/g, '')); setError(''); }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') answer(person, request, true);
+                  if (e.key === 'Escape') close();
+                }}
+                style={s.pendingPin}
+              />
+              <button style={s.pendingBtn} onClick={() => answer(person, request, true)} disabled={busy}>
+                Approve
+              </button>
+              <button style={{ ...s.pendingBtn, ...s.pendingDeny }} onClick={() => answer(person, request, false)} disabled={busy}>
+                Deny
+              </button>
+              <button style={s.pendingCancel} onClick={close} disabled={busy}>Cancel</button>
+              {error && <span role="alert" style={s.pendingError}>{error}</span>}
+            </div>
+          )}
         </div>
       ))}
     </section>
@@ -488,6 +550,12 @@ export default function Chores({ compact = false }) {
 
   // The family's pause range, shown as a banner on both the board and Home.
   const [pause, setPause] = useState(null);
+  // Whether a grown-up PIN exists yet; the queue can't be answered without one.
+  const [pinSet, setPinSet] = useState(null);
+
+  useEffect(() => {
+    api.getGrownUpPin().then(res => setPinSet(!!res.isSet)).catch(() => setPinSet(false));
+  }, []);
 
   useEffect(() => {
     api.getGeneralSettings().then(res => setPause(res.chorePause || null)).catch(() => {});
@@ -609,8 +677,8 @@ export default function Chores({ compact = false }) {
 
   // Answering a request: approving records the treat (the stars were already
   // taken when it was asked for), denying puts them back.
-  async function approveRequest(personId, requestId) {
-    const res = await api.approveRedemption(personId, requestId);
+  async function approveRequest(personId, requestId, pin) {
+    const res = await api.approveRedemption(personId, requestId, pin);
     if (!res.ok) return;
     setData(prev => ({
       ...prev,
@@ -623,8 +691,8 @@ export default function Chores({ compact = false }) {
     }));
   }
 
-  async function denyRequest(personId, requestId) {
-    const res = await api.denyRedemption(personId, requestId);
+  async function denyRequest(personId, requestId, pin) {
+    const res = await api.denyRedemption(personId, requestId, pin);
     if (!res.ok) return;
     setData(prev => ({
       ...prev,
@@ -739,7 +807,7 @@ export default function Chores({ compact = false }) {
     return (
       <div style={s.compactWrap}>
         {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
-        {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} onApprove={approveRequest} onDeny={denyRequest} />}
+        {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} />}
         {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
         {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -940,7 +1008,7 @@ export default function Chores({ compact = false }) {
   return (
     <div style={boardStyle}>
       {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
-      {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} onApprove={approveRequest} onDeny={denyRequest} />}
+      {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} />}
       {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
       {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -1409,6 +1477,18 @@ const s = {
   pendingDeny: {
     background: 'var(--surface2)', color: 'var(--text-2)', border: '1px solid var(--border)',
   },
+  pendingAnswer: { display: 'flex', alignItems: 'center', gap: rem(8), flexWrap: 'wrap', width: '100%' },
+  pendingPin: {
+    width: rem(90), minHeight: 44, padding: rem('0 10px'), borderRadius: 10,
+    border: '1px solid var(--border-md)', background: 'var(--bg)',
+    color: 'var(--text-1)', fontSize: rem(14), fontWeight: 600, letterSpacing: '0.1em',
+  },
+  pendingCancel: {
+    minHeight: 44, padding: rem('0 8px'), background: 'none', border: 'none',
+    color: 'var(--text-3)', fontSize: rem(12), fontWeight: 600, cursor: 'pointer',
+  },
+  pendingHint: { fontSize: rem(11), color: 'var(--text-3)', fontWeight: 600 },
+  pendingError: { flexBasis: '100%', fontSize: rem(12), color: '#dc2626', fontWeight: 600 },
   rewardHistory: { display: 'flex', flexDirection: 'column', gap: rem(4), marginTop: rem(10) },
   rewardHistoryTitle: {
     fontSize: rem(11), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',

@@ -5,7 +5,7 @@ const path = require('path');
 const fetch = require('node-fetch');
 const cron = require('node-cron');
 const multer = require('multer');
-const { randomUUID } = require('crypto');
+const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto');
 const { google } = require('googleapis');
 
 const app = express();
@@ -23,6 +23,7 @@ const PEOPLE_PHOTOS_DIR = path.join(DATA_DIR, 'people-photos');
 const APP_TIMEZONE = process.env.TZ || 'America/New_York';
 const FILES = {
   chores: path.join(DATA_DIR, 'chores.json'),
+  grownUpPin: path.join(DATA_DIR, 'grown-up-pin.json'),
   meals: path.join(DATA_DIR, 'meals.json'),
   schedule: path.join(DATA_DIR, 'schedule.json'),
   calendars: path.join(DATA_DIR, 'calendars.json'),
@@ -2620,6 +2621,17 @@ app.post('/api/chores/up-for-grabs/set-stars', (req, res) => {
   res.json({ ok: true, chore });
 });
 
+// Answering a "needs a grown-up" request takes the household PIN, so a kid
+// can't approve their own treat. Only a salted hash is stored, and it is never
+// sent back to a client.
+function checkGrownUpPin(pin) {
+  const record = readJSON(FILES.grownUpPin, null);
+  if (!record || !record.hash || !record.salt || typeof pin !== 'string') return false;
+  const attempt = scryptSync(pin, record.salt, 32);
+  const stored = Buffer.from(record.hash, 'hex');
+  return stored.length === attempt.length && timingSafeEqual(stored, attempt);
+}
+
 // Reward redemption
 app.post('/api/chores/redeem', (req, res) => {
   const { personId, rewardId } = req.body;
@@ -2688,7 +2700,10 @@ app.post('/api/chores/redeem/undo', (req, res) => {
 });
 
 app.post('/api/chores/redeem/approve', (req, res) => {
-  const { personId, requestId } = req.body;
+  const { personId, requestId, pin } = req.body;
+  if (!checkGrownUpPin(pin)) {
+    return res.status(403).json({ error: 'A grown-up PIN is needed to answer this request.' });
+  }
   const data = readJSON(FILES.chores, { people: [] });
   const person = data.people.find(p => p.id === personId);
   if (!person) return res.status(404).json({ error: 'Person not found' });
@@ -2718,7 +2733,10 @@ app.post('/api/chores/redeem/approve', (req, res) => {
 });
 
 app.post('/api/chores/redeem/deny', (req, res) => {
-  const { personId, requestId } = req.body;
+  const { personId, requestId, pin } = req.body;
+  if (!checkGrownUpPin(pin)) {
+    return res.status(403).json({ error: 'A grown-up PIN is needed to answer this request.' });
+  }
   const data = readJSON(FILES.chores, { people: [] });
   const person = data.people.find(p => p.id === personId);
   if (!person) return res.status(404).json({ error: 'Person not found' });
@@ -3967,6 +3985,21 @@ app.post('/api/photos/settings', (req, res) => {
   };
   writeJSON(FILES.photosSettings, settings);
   res.json({ ok: true, settings });
+});
+
+app.get('/api/settings/grown-up-pin', (req, res) => {
+  const record = readJSON(FILES.grownUpPin, null);
+  res.json({ isSet: !!(record && record.hash) });
+});
+
+app.post('/api/settings/grown-up-pin', (req, res) => {
+  const pin = String(req.body.pin || '');
+  if (!/^\d{4,8}$/.test(pin)) {
+    return res.status(400).json({ error: 'Use 4 to 8 digits.' });
+  }
+  const salt = randomBytes(16).toString('hex');
+  writeJSON(FILES.grownUpPin, { salt, hash: scryptSync(pin, salt, 32).toString('hex') });
+  res.json({ ok: true, isSet: true });
 });
 
 app.get('/api/settings/general', (req, res) => {

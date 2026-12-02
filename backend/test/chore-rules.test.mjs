@@ -27,6 +27,7 @@ const lastDays = count => Array.from({ length: count }, (_, i) => dayKey(i - cou
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'family-chore-rules-'));
 
 const ADULT_REWARD = { id: 'r1', name: 'Ice cream trip', starsRequired: 15, emoji: '🍦', needsApproval: true };
+const PIN = '2468';
 
 function writeSeed({
   dates = [],
@@ -286,6 +287,19 @@ try {
     assert.equal(undid.body.totalStars, 10);
   });
 
+  await test('the grown-up PIN can be set, and only a hash is stored', async () => {
+    assert.equal((await get('/api/settings/grown-up-pin')).isSet, false);
+    assert.equal((await post('/api/settings/grown-up-pin', { pin: '123' })).status, 400);
+
+    const set = await post('/api/settings/grown-up-pin', { pin: PIN });
+    assert.equal(set.status, 200);
+    assert.equal((await get('/api/settings/grown-up-pin')).isSet, true);
+
+    const stored = JSON.parse(fs.readFileSync(path.join(dataDir, 'grown-up-pin.json'), 'utf8'));
+    assert.ok(stored.salt && stored.hash);
+    assert.ok(!JSON.stringify(stored).includes(PIN), 'the PIN itself must not be stored or returned');
+  });
+
   await test('a reward that needs a grown-up holds the stars and waits', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const res = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
@@ -309,6 +323,24 @@ try {
     assert.equal((await kidFromApi()).rewardHistory.length, 1);
   });
 
+  await test('answering a request takes the grown-up PIN', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    const requestId = asked.body.pending.id;
+
+    const missing = await post('/api/chores/redeem/approve', { personId: 'kid1', requestId });
+    assert.equal(missing.status, 403);
+    const wrong = await post('/api/chores/redeem/deny', { personId: 'kid1', requestId, pin: '0000' });
+    assert.equal(wrong.status, 403);
+
+    const kid = await kidFromApi();
+    assert.equal(kid.pendingRedemptions.length, 1, 'the request should still be waiting');
+    assert.equal(kid.totalStars, 5, 'no answer means neither a refund nor another charge');
+
+    const answered = await post('/api/chores/redeem/approve', { personId: 'kid1', requestId, pin: PIN });
+    assert.equal(answered.status, 200);
+  });
+
   await test('approving a request records the treat without charging again', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
@@ -316,6 +348,7 @@ try {
     const approved = await post('/api/chores/redeem/approve', {
       personId: 'kid1',
       requestId: asked.body.pending.id,
+      pin: PIN,
     });
     assert.equal(approved.status, 200);
     assert.equal(approved.body.totalStars, 5, 'approval must not charge a second time');
@@ -335,6 +368,7 @@ try {
     const denied = await post('/api/chores/redeem/deny', {
       personId: 'kid1',
       requestId: asked.body.pending.id,
+      pin: PIN,
     });
     assert.equal(denied.status, 200);
     assert.equal(denied.body.totalStars, 20);
@@ -350,9 +384,9 @@ try {
     const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
     const requestId = asked.body.pending.id;
 
-    assert.equal((await post('/api/chores/redeem/approve', { personId: 'kid1', requestId })).status, 200);
-    assert.equal((await post('/api/chores/redeem/approve', { personId: 'kid1', requestId })).status, 409);
-    assert.equal((await post('/api/chores/redeem/deny', { personId: 'kid1', requestId })).status, 409);
+    assert.equal((await post('/api/chores/redeem/approve', { personId: 'kid1', requestId, pin: PIN })).status, 200);
+    assert.equal((await post('/api/chores/redeem/approve', { personId: 'kid1', requestId, pin: PIN })).status, 409);
+    assert.equal((await post('/api/chores/redeem/deny', { personId: 'kid1', requestId, pin: PIN })).status, 409);
     assert.equal((await kidFromApi()).totalStars, 5, 'a stale approve must not charge again');
   });
 
