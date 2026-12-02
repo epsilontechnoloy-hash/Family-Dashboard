@@ -31,6 +31,11 @@ function cheerForToday() {
   return CELEBRATION_CHEERS[dayOfYear % CELEBRATION_CHEERS.length];
 }
 
+// Everything Tab can reach inside a celebration card. Every card is the avatar,
+// the text and one dismiss button today, but the trap stays correct if a card
+// grows another control.
+const FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 const GRABS_COLOR = '#1e2533';
 const CHORE_PERIODS = [
   { id: 'morning', label: 'Morning', emoji: '☀️' },
@@ -146,6 +151,13 @@ function badgeLabel(days, prestige) {
   return days === 100 && prestige > 1 ? `🏅 100-day streak ×${prestige}` : `🏅 ${days}-day streak`;
 }
 
+// "Dec 2" for the redemption history — the year is noise in a list that only
+// holds the last few.
+function redeemedOn(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 // Tells everyone that chores aren't expected right now, so a quiet board reads
 // as a holiday rather than as a broken streak.
 function PauseBanner({ state, start, end }) {
@@ -165,9 +177,11 @@ function PauseBanner({ state, start, end }) {
 }
 
 // Shared frame for the celebration cards: the dimmed backdrop, the dialog with
-// its confetti, focus moved in on open and handed back on close, and the
-// twelve-second auto-dismiss. Each card only supplies its content and accent.
+// its confetti, focus moved in on open and handed back on close, Tab trapped
+// inside the card so it can't reach the board behind, and the twelve-second
+// auto-dismiss. Each card only supplies its content and accent.
 function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelledBy, describedBy, onDismiss, children }) {
+  const cardRef = useRef(null);
   const dismissRef = useRef(null);
   const returnFocusRef = useRef(null);
   const [particles] = useState(() => (
@@ -177,9 +191,39 @@ function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelle
   useEffect(() => {
     returnFocusRef.current = document.activeElement;
     dismissRef.current?.focus();
+    const card = cardRef.current;
+    const focusable = () => [...(card ? card.querySelectorAll(FOCUSABLE_SELECTOR) : [])];
+    // Tab cycles inside the card: past the last control it wraps to the first,
+    // and if focus is somehow outside it comes straight back in.
+    const trapTab = e => {
+      if (e.key !== 'Tab') return;
+      const items = focusable();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!card.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    // Used when a screen reader or a stray click moves focus outside the card.
+    const pullBack = e => {
+      if (!card || card.contains(e.target) || e.target === document.body) return;
+      dismissRef.current?.focus();
+    };
+    document.addEventListener('keydown', trapTab);
+    document.addEventListener('focusin', pullBack);
     const id = setTimeout(onDismiss, 12000);
     return () => {
       clearTimeout(id);
+      document.removeEventListener('keydown', trapTab);
+      document.removeEventListener('focusin', pullBack);
       if (returnFocusRef.current && returnFocusRef.current.focus) returnFocusRef.current.focus();
     };
   }, [onDismiss]);
@@ -195,7 +239,9 @@ function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelle
       }}
     >
       <div
+        ref={cardRef}
         role="dialog"
+        aria-modal="true"
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         className="all-done-card"
@@ -296,6 +342,34 @@ function HouseCelebration({ names, onDismiss }) {
   );
 }
 
+// Rewards aren't once a day like the chore cards: this one fires whenever a
+// kid spends stars, so it says what they picked, what it cost, and what's left.
+function RewardCelebration({ reward, onDismiss }) {
+  const isDark = useIsDarkTheme();
+  const nameColor = accentText(reward.color, isDark, 4.5, 0.08);
+  return (
+    <CelebrationShell
+      accentColor={reward.color}
+      buttonTextColor={onAccent(reward.color)}
+      particleCount={44}
+      labelledBy="reward-done-title"
+      describedBy="reward-done-desc"
+      onDismiss={onDismiss}
+    >
+      <Avatar person={reward} size={76} />
+      <div id="reward-done-title" style={{ ...s.celebrationTitle, color: nameColor }}>
+        {reward.name} redeemed {reward.emoji} {reward.rewardName}!
+      </div>
+      <div id="reward-done-desc" style={s.celebrationDesc}>
+        <div style={s.celebrationCheer}>Treat earned — enjoy it!</div>
+        <div style={s.celebrationMeta}>
+          Spent {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
+        </div>
+      </div>
+    </CelebrationShell>
+  );
+}
+
 export default function Chores({ compact = false }) {
   const [data, setData] = useState(null);
   const [personColors, setPersonColors] = useState({});
@@ -310,6 +384,9 @@ export default function Chores({ compact = false }) {
   // The whole-house card, shown once the last child's own card is dismissed.
   const [houseDone, setHouseDone] = useState(null);
   const dismissHouseDone = useCallback(() => setHouseDone(null), []);
+  // The reward card, the one celebration that can fire more than once a day.
+  const [rewardDone, setRewardDone] = useState(null);
+  const dismissRewardDone = useCallback(() => setRewardDone(null), []);
   // Compact (Home panel) cards only — which ones are collapsed, keyed by
   // personId or 'grabs'. Everything starts expanded.
   const [collapsedCards, setCollapsedCards] = useState(() => new Set());
@@ -418,9 +495,22 @@ export default function Chores({ compact = false }) {
     if (!res.ok) return;
     setData(prev => ({
       ...prev,
-      people: prev.people.map(p => p.id !== person.id ? p : { ...p, totalStars: res.remainingStars }),
+      people: prev.people.map(p => p.id !== person.id ? p : {
+        ...p,
+        totalStars: res.remainingStars,
+        rewardHistory: res.rewardHistory || p.rewardHistory,
+      }),
     }));
     triggerCelebration(reward.id);
+    setRewardDone({
+      name: person.name,
+      color: personColors[person.id] || person.color,
+      photoUrl: person.photoUrl,
+      emoji: reward.emoji || '🎁',
+      rewardName: reward.name,
+      stars: reward.starsRequired,
+      remainingStars: res.remainingStars,
+    });
   }
 
   // The board pans sideways once there are more columns than fit. A 4px
@@ -480,8 +570,9 @@ export default function Chores({ compact = false }) {
     return (
       <div style={s.compactWrap}>
         {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
-        {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
-        {!allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
+        {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} />}
+        {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
+        {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
         {visiblePeople.length === 0 && <div style={s.empty}>No one to show here yet.</div>}
         {visiblePeople.map(person => {
           const color = personColors[person.id] || person.color;
@@ -660,8 +751,9 @@ export default function Chores({ compact = false }) {
   return (
     <div style={boardStyle}>
       {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
-      {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
-      {!allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
+      {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} />}
+      {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
+      {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
       <div ref={boardRef} onFocus={revealFocusedColumn} style={wrapStyle}>
         {visiblePeople.map(person => {
           const occurrences = person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })));
@@ -776,6 +868,17 @@ export default function Chores({ compact = false }) {
                       })}
                       {(person.rewards || []).length === 0 && <div style={s.emptySmall}>No rewards yet</div>}
                     </div>
+                    {(person.rewardHistory || []).length > 0 && (
+                      <div style={s.rewardHistory}>
+                        <div style={s.rewardHistoryTitle}>Recently redeemed</div>
+                        {[...person.rewardHistory].slice(-3).reverse().map(entry => (
+                          <div key={entry.id} style={s.rewardHistoryRow}>
+                            <span>{entry.emoji} {entry.name}</span>
+                            <span style={s.rewardHistoryWhen}>{redeemedOn(entry.at)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1074,6 +1177,16 @@ const s = {
     fontSize: rem(13), fontWeight: 700, width: '100%',
   },
   rewardNeeded: { fontSize: rem(12), color: 'var(--text-3)', fontWeight: 600, textAlign: 'center' },
+  rewardHistory: { display: 'flex', flexDirection: 'column', gap: rem(4), marginTop: rem(10) },
+  rewardHistoryTitle: {
+    fontSize: rem(11), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
+    letterSpacing: '0.04em', fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+  },
+  rewardHistoryRow: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(8),
+    fontSize: rem(12), fontWeight: 600, color: 'var(--text-2)',
+  },
+  rewardHistoryWhen: { color: 'var(--text-3)', flexShrink: 0 },
 
   grabsCard: {
     background: 'var(--bg)', borderRadius: 12, padding: rem(10),

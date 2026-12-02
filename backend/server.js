@@ -1248,6 +1248,10 @@ function isChildPerson(personId) {
 // not so many that chores.json grows forever.
 const CELEBRATION_HISTORY_DAYS = 60;
 
+// How many redemptions to keep per person. This is a record of where the stars
+// went, not a lifetime ledger, so it only holds the last handful.
+const REWARD_HISTORY_LIMIT = 20;
+
 // A pause is one inclusive run of household-local dates — a holiday, say. No
 // celebration cards fire on those days, and they don't break a streak.
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -1466,6 +1470,7 @@ function migrateChoreRewards() {
     if (person.totalStars === undefined) { person.totalStars = 0; changed = true; }
     if (!person.rewardGoal) { person.rewardGoal = { name: 'Ice cream trip', stars: 20 }; changed = true; }
     if (!person.rewards) { person.rewards = []; changed = true; }
+    if (!Array.isArray(person.rewardHistory)) { person.rewardHistory = []; changed = true; }
     for (const chore of person.chores) {
       if (chore.stars === undefined) { chore.stars = 1; changed = true; }
       if (!Array.isArray(chore.periods) || chore.periods.length === 0) { chore.periods = ['morning']; changed = true; }
@@ -2629,8 +2634,19 @@ app.post('/api/chores/redeem', (req, res) => {
   }
 
   person.totalStars = totalStars - reward.starsRequired;
+  // The stars used to just disappear. Keep a short record of what was redeemed
+  // and when, with the name and emoji copied in so deleting the reward later
+  // can't erase where the stars went.
+  const redeemed = {
+    id: `rh${Date.now()}`,
+    name: reward.name,
+    emoji: reward.emoji || '🎁',
+    stars: reward.starsRequired,
+    at: new Date().toISOString(),
+  };
+  person.rewardHistory = [...(person.rewardHistory || []), redeemed].slice(-REWARD_HISTORY_LIMIT);
   writeJSON(FILES.chores, data);
-  res.json({ ok: true, remainingStars: person.totalStars });
+  res.json({ ok: true, remainingStars: person.totalStars, redeemed, rewardHistory: person.rewardHistory });
 });
 
 app.post('/api/chores/rewards/add', (req, res) => {
@@ -2734,7 +2750,7 @@ app.post('/api/people/add', (req, res) => {
   // on the Chores page and can receive chores/stars like existing members.
   const choresData = readJSON(FILES.chores, { people: [], upForGrabs: [] });
   choresData.people = choresData.people || [];
-  choresData.people.push({ id, name: cleanName, color: person.color, totalStars: 0, rewardGoal: { name: 'Choose a reward', stars: 20 }, rewards: [], chores: [] });
+  choresData.people.push({ id, name: cleanName, color: person.color, totalStars: 0, rewardGoal: { name: 'Choose a reward', stars: 20 }, rewards: [], rewardHistory: [], chores: [] });
   writeJSON(FILES.chores, choresData);
 
   res.json({ ok: true, person: { ...person, photoUrl: null } });
