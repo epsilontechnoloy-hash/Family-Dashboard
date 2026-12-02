@@ -2357,29 +2357,35 @@ function CountdownsEditor({ isMobile }) {
       <div style={s.list}>
         {countdowns.map(cd => (
           editingId === cd.id ? (
-            <div key={cd.id} style={s.countdownEditBlock}>
+            // A countdown's edit row repeats the same controls as every other
+            // countdown, so it is a group named after the countdown.
+            <div key={cd.id} style={s.countdownEditBlock} role="group" aria-label={`Editing ${cd.name || 'countdown'}`}>
               <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
                 <input
                   style={{ ...s.emojiInput, ...(isMobile ? s.fullWidthInput : {}) }}
                   type="text"
+                  aria-label="Emoji"
                   value={editDraft.emoji}
                   onChange={e => setEditDraft(prev => ({ ...prev, emoji: e.target.value }))}
                 />
                 <input
                   style={s.nameInput}
                   type="text"
+                  aria-label="Event name"
                   value={editDraft.name}
                   onChange={e => setEditDraft(prev => ({ ...prev, name: e.target.value }))}
                 />
                 <input
                   style={{ ...s.dateInput, ...(isMobile ? s.fullWidthInput : {}) }}
                   type="date"
+                  aria-label="Date"
                   value={editDraft.date}
                   onChange={e => setEditDraft(prev => ({ ...prev, date: e.target.value }))}
                 />
                 <input
                   style={s.colorInput}
                   type="color"
+                  aria-label="Colour"
                   value={editDraft.color}
                   onChange={e => setEditDraft(prev => ({ ...prev, color: e.target.value }))}
                 />
@@ -2393,13 +2399,13 @@ function CountdownsEditor({ isMobile }) {
               </div>
             </div>
           ) : (
-            <div key={cd.id} style={s.row}>
+            <div key={cd.id} style={s.row} role="group" aria-label={cd.name || 'Countdown'}>
               <span style={s.rowEmoji}>{cd.emoji}</span>
               <span style={s.rowName}>{cd.name}</span>
               <span style={s.rowReset}>{cd.date}</span>
               <div style={{ ...s.colorSwatchSmall, background: cd.color }} />
-              <button style={s.trashBtn} onClick={() => startEdit(cd)} title="Edit countdown"><Icon name="pencil" size={16} /></button>
-              <button style={s.trashBtn} onClick={() => removeCountdown(cd.id)} title="Delete countdown"><Icon name="trash" size={16} /></button>
+              <button style={s.trashBtn} onClick={() => startEdit(cd)} title={`Edit ${cd.name}`} aria-label={`Edit ${cd.name || 'this countdown'}`}><Icon name="pencil" size={16} /></button>
+              <button style={s.trashBtn} onClick={() => removeCountdown(cd.id)} title={`Delete ${cd.name}`} aria-label={`Delete ${cd.name || 'this countdown'}`}><Icon name="trash" size={16} /></button>
             </div>
           )
         ))}
@@ -2412,6 +2418,7 @@ function CountdownsEditor({ isMobile }) {
           <input
             style={{ ...s.emojiInput, ...(isMobile ? s.fullWidthInput : {}) }}
             type="text"
+            aria-label="Emoji"
             placeholder="🎢"
             value={draft.emoji}
             onChange={e => setDraft(prev => ({ ...prev, emoji: e.target.value }))}
@@ -2419,6 +2426,7 @@ function CountdownsEditor({ isMobile }) {
           <input
             style={s.nameInput}
             type="text"
+            aria-label="Event name"
             placeholder="Event name"
             value={draft.name}
             onChange={e => setDraft(prev => ({ ...prev, name: e.target.value }))}
@@ -2427,16 +2435,18 @@ function CountdownsEditor({ isMobile }) {
           <input
             style={{ ...s.dateInput, ...(isMobile ? s.fullWidthInput : {}) }}
             type="date"
+            aria-label="Date"
             value={draft.date}
             onChange={e => setDraft(prev => ({ ...prev, date: e.target.value }))}
           />
           <input
             style={s.colorInput}
             type="color"
+            aria-label="Colour"
             value={draft.color}
             onChange={e => setDraft(prev => ({ ...prev, color: e.target.value }))}
           />
-          <button style={s.addBtn} onClick={addCountdown}>Add</button>
+          <button style={s.addBtn} onClick={addCountdown} aria-label="Add countdown">Add</button>
         </div>
 
         {(draft.name || draft.date) && (
@@ -2524,16 +2534,20 @@ function RemindersEditor({ isMobile }) {
       <div style={s.list}>
         {reminders.map(reminder => (
           editingId === reminder.id ? (
-            <div key={reminder.id} style={s.countdownEditBlock}>
+            // A reminder's edit row repeats the same controls as every other
+            // reminder, so it is a group named after the reminder.
+            <div key={reminder.id} style={s.countdownEditBlock} role="group" aria-label={`Editing ${reminder.message || 'reminder'}`}>
               <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}) }}>
                 <input
                   style={s.nameInput}
                   type="text"
+                  aria-label="Reminder message"
                   value={editDraft.message}
                   onChange={e => setEditDraft(prev => ({ ...prev, message: e.target.value }))}
                 />
                 <select
                   style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }}
+                  aria-label="Day of week"
                   value={editDraft.dayOfWeek}
                   onChange={e => setEditDraft(prev => ({ ...prev, dayOfWeek: Number(e.target.value) }))}
                 >
@@ -2541,6 +2555,7 @@ function RemindersEditor({ isMobile }) {
                 </select>
                 <select
                   style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }}
+                  aria-label="Repeats"
                   value={editDraft.recurrence}
                   onChange={e => setEditDraft(prev => ({ ...prev, recurrence: e.target.value }))}
                 >
@@ -2552,6 +2567,7 @@ function RemindersEditor({ isMobile }) {
                   <input
                     style={{ ...s.dateInput, ...(isMobile ? s.fullWidthInput : {}) }}
                     type="date"
+                    aria-label="Start date"
                     value={editDraft.startDate}
                     onChange={e => setEditDraft(prev => ({ ...prev, startDate: e.target.value }))}
                   />
@@ -2563,18 +2579,19 @@ function RemindersEditor({ isMobile }) {
                   value={editDraft.displayHours}
                   onChange={e => setEditDraft(prev => ({ ...prev, displayHours: e.target.value }))}
                   title="Display duration (hours)"
+                  aria-label="Display duration (hours)"
                 />
                 <button style={s.addBtn} onClick={saveEdit}>Save</button>
                 <button style={s.cancelBtn} onClick={() => setEditingId(null)}>Cancel</button>
               </div>
             </div>
           ) : (
-            <div key={reminder.id} style={s.row}>
+            <div key={reminder.id} style={s.row} role="group" aria-label={reminder.message || 'Reminder'}>
               <span style={s.rowName}>{reminder.message}</span>
               <span style={s.rowReset}>{DOW_LONG[reminder.dayOfWeek]}</span>
               <span style={s.rowReset}>{reminder.recurrence}</span>
-              <button style={s.trashBtn} onClick={() => startEdit(reminder)} title="Edit reminder"><Icon name="pencil" size={16} /></button>
-              <button style={s.trashBtn} onClick={() => removeReminder(reminder.id)} title="Delete reminder"><Icon name="trash" size={16} /></button>
+              <button style={s.trashBtn} onClick={() => startEdit(reminder)} title={`Edit ${reminder.message}`} aria-label={`Edit ${reminder.message || 'this reminder'}`}><Icon name="pencil" size={16} /></button>
+              <button style={s.trashBtn} onClick={() => removeReminder(reminder.id)} title={`Delete ${reminder.message}`} aria-label={`Delete ${reminder.message || 'this reminder'}`}><Icon name="trash" size={16} /></button>
             </div>
           )
         ))}
@@ -2587,6 +2604,7 @@ function RemindersEditor({ isMobile }) {
           <input
             style={s.nameInput}
             type="text"
+            aria-label="Reminder message"
             placeholder="Reminder message"
             value={draft.message}
             onChange={e => setDraft(prev => ({ ...prev, message: e.target.value }))}
@@ -2594,6 +2612,7 @@ function RemindersEditor({ isMobile }) {
           />
           <select
             style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }}
+            aria-label="Day of week"
             value={draft.dayOfWeek}
             onChange={e => setDraft(prev => ({ ...prev, dayOfWeek: Number(e.target.value) }))}
           >
@@ -2601,6 +2620,7 @@ function RemindersEditor({ isMobile }) {
           </select>
           <select
             style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }}
+            aria-label="Repeats"
             value={draft.recurrence}
             onChange={e => setDraft(prev => ({ ...prev, recurrence: e.target.value }))}
           >
@@ -2612,6 +2632,7 @@ function RemindersEditor({ isMobile }) {
             <input
               style={{ ...s.dateInput, ...(isMobile ? s.fullWidthInput : {}) }}
               type="date"
+              aria-label="Start date"
               value={draft.startDate}
               onChange={e => setDraft(prev => ({ ...prev, startDate: e.target.value }))}
             />
@@ -2623,8 +2644,9 @@ function RemindersEditor({ isMobile }) {
             value={draft.displayHours}
             onChange={e => setDraft(prev => ({ ...prev, displayHours: e.target.value }))}
             title="Display duration (hours)"
+            aria-label="Display duration (hours)"
           />
-          <button style={s.addBtn} onClick={addReminder}>Add</button>
+          <button style={s.addBtn} onClick={addReminder} aria-label="Add reminder">Add</button>
         </div>
       </div>
     </div>
@@ -3816,6 +3838,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
           <input
             style={s.nameInput}
             type="text"
+            aria-label="Photo URL"
             placeholder="https://example.com/photo.jpg"
             value={urlDraft}
             onChange={e => setUrlDraft(e.target.value)}
@@ -3828,9 +3851,9 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
 
         <div style={s.photoGrid}>
           {photos.map(photo => (
-            <div key={photo.filename} style={s.photoThumbWrap}>
+            <div key={photo.filename} style={s.photoThumbWrap} role="group" aria-label={photo.filename}>
               <img src={photo.url} alt="" style={s.photoThumb} />
-              <button style={s.photoDeleteBtn} onClick={() => deletePhoto(photo.filename)} title="Delete photo" aria-label="Delete photo">
+              <button style={s.photoDeleteBtn} onClick={() => deletePhoto(photo.filename)} title={`Delete ${photo.filename}`} aria-label={`Delete photo ${photo.filename}`}>
                 <Icon name="trash" size={15} />
               </button>
             </div>
@@ -3846,6 +3869,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
           <div style={s.settingLabel}>Inactivity timeout: {settings.inactivityMinutes} min</div>
           <input
             type="range" min={1} max={30} step={1}
+            aria-label="Inactivity timeout (minutes)"
             value={settings.inactivityMinutes}
             onChange={e => setSettings(prev => ({ ...prev, inactivityMinutes: Number(e.target.value) }))}
             style={s.slider}
@@ -3856,6 +3880,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
           <div style={s.settingLabel}>Transition speed: {settings.transitionSeconds}s</div>
           <input
             type="range" min={3} max={15} step={1}
+            aria-label="Transition speed (seconds)"
             value={settings.transitionSeconds}
             onChange={e => setSettings(prev => ({ ...prev, transitionSeconds: Number(e.target.value) }))}
             style={s.slider}
@@ -3866,6 +3891,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
           <div style={s.settingLabel}>Brightness: {settings.brightness}%</div>
           <input
             type="range" min={20} max={100} step={5}
+            aria-label="Brightness (percent)"
             value={settings.brightness}
             onChange={e => setSettings(prev => ({ ...prev, brightness: Number(e.target.value) }))}
             style={s.slider}
