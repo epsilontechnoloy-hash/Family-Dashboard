@@ -2396,24 +2396,25 @@ app.post('/api/chores/toggle', (req, res) => {
     // Every threshold the streak has passed is owed, not just the lowest one:
     // a child who first earns a badge at 30 days has 7 in the bag too. The card
     // announces the highest of them.
-    const badges = Array.isArray(person.choreBadges) ? person.choreBadges : [];
+    const badges = Array.isArray(person.choreBadges) ? [...person.choreBadges] : [];
     const earned = CHORE_BADGE_DAYS.filter(days => streak >= days && !badges.includes(days));
     if (earned.length) {
-      person.choreBadges = [...badges, ...earned].sort((a, b) => a - b);
+      badges.push(...earned);
       newBadge = Math.max(...earned);
     }
-    // Prestige counts completed 100-day runs: awarded when the streak crosses
-    // 100, not on every day past it, so a break costs the run but not the star.
-    let prestige = Number.isFinite(person.chorePrestige)
+    // Prestige counts completed 100-day runs. It's awarded when the streak
+    // crosses 100, not on every day past it, so a break costs the run but not
+    // the star. The 100 badge doubles as the record of a counted run: data from
+    // before this field existed starts at one instead of zero.
+    let prestige = Number.isInteger(person.chorePrestige) && person.chorePrestige >= 0
       ? person.chorePrestige
       : (badges.includes(CHORE_PRESTIGE_DAYS) ? 1 : 0);
     if (streak >= CHORE_PRESTIGE_DAYS && previousStreak < CHORE_PRESTIGE_DAYS) {
       prestige += 1;
       newBadge = CHORE_PRESTIGE_DAYS;
-      if (!badges.includes(CHORE_PRESTIGE_DAYS)) {
-        person.choreBadges = [...(person.choreBadges || []), CHORE_PRESTIGE_DAYS].sort((a, b) => a - b);
-      }
+      if (!badges.includes(CHORE_PRESTIGE_DAYS)) badges.push(CHORE_PRESTIGE_DAYS);
     }
+    person.choreBadges = badges.sort((a, b) => a - b);
     person.chorePrestige = prestige;
   }
 

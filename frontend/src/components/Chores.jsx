@@ -641,13 +641,19 @@ export default function Chores({ compact = false }) {
   // shrinks the column count and lets the remaining columns stretch to fill
   // the freed-up width, instead of leaving a gap.
   const columnCount = visiblePeople.length + 1;
+  // A phone stacks the cards and scrolls the board; a wide screen puts one
+  // column per person side by side and pans sideways once they stop fitting.
+  const boardStyle = isMobile ? { ...s.board, ...s.boardMobile } : s.board;
+  const wrapStyle = isMobile
+    ? { ...s.wrap, ...s.wrapMobile }
+    : { ...s.wrap, gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))` };
 
   return (
-    <div style={{ ...s.board, ...(isMobile ? s.boardMobile : {}) }}>
+    <div style={boardStyle}>
       {pausedToday && <PauseBanner end={pauseEnd} />}
       {allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
-      <div ref={boardRef} onFocus={revealFocusedColumn} style={{ ...s.wrap, ...(isMobile ? s.wrapMobile : { gridTemplateColumns: `repeat(${columnCount}, minmax(${rem(240)}, 1fr))`, flex: 1, minHeight: 0, height: 'auto' }) }}>
+      <div ref={boardRef} onFocus={revealFocusedColumn} style={wrapStyle}>
         {visiblePeople.map(person => {
           const occurrences = person.chores.flatMap(chore => chorePeriods(chore).map(period => ({ chore, period })));
           const done = occurrences.filter(({ chore, period }) => periodDone(chore, period)).length;
@@ -880,10 +886,12 @@ const s = {
   // Wrapper for the scrolling board, so the edge fade sits on top of the
   // columns pinned to the pane's right edge instead of scrolling with them.
   // A flex column: the pause banner (when there is one) keeps its own row and
-  // the board below it takes the rest, so the two can never overlap. On a phone
-  // the stacked cards scroll this box, with the banner pinned to its top.
+  // the board below it takes the rest, so the two can never overlap.
   board: { position: 'relative', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', gap: rem(10) },
+  // On a phone the board itself scrolls the stacked cards.
   boardMobile: { overflowY: 'auto', overflowX: 'hidden' },
+  // Sticky so it stays on screen while the phone board scrolls; on a wide
+  // screen the board doesn't scroll, so it just sits at the top.
   pauseBanner: {
     display: 'flex', alignItems: 'center', gap: rem(8), flexShrink: 0,
     position: 'sticky', top: 0, zIndex: 2,
@@ -899,11 +907,10 @@ const s = {
   },
   edgeFadeLeft: { left: 0, background: 'linear-gradient(to left, transparent, var(--surface))' },
   edgeFadeRight: { right: 0, background: 'linear-gradient(to right, transparent, var(--surface))' },
-  // Single column of stacked cards at their natural height; the board around it
-  // is what scrolls. Sizing this to the leftover space squashed every row to
-  // nothing, and with no scrolling the people at the bottom were unreachable.
+  // One column of stacked cards at their natural height, with flex none so the
+  // grid doesn't try to squeeze them into the height the board gives it.
   wrapMobile: {
-    gridTemplateColumns: '1fr', height: 'auto', flex: '0 0 auto', gap: rem(10),
+    gridTemplateColumns: '1fr', flex: '0 0 auto', gap: rem(10),
   },
   empty: { padding: rem(20), color: 'var(--text-3)' },
   emptySmall: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0') },
