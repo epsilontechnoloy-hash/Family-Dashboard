@@ -405,6 +405,10 @@ export default function Chores({ compact = false }) {
   const [rewardDone, setRewardDone] = useState(null);
   const dismissRewardDone = useCallback(() => setRewardDone(null), []);
   const [undoing, setUndoing] = useState(false);
+  // The Redeem buttons, keyed by person and reward. Spending the last
+  // affordable stars removes the button the card would have returned focus
+  // to, so an undo has to find the button that comes back after the refund.
+  const redeemBtnRefs = useRef({});
   // Compact (Home panel) cards only — which ones are collapsed, keyed by
   // personId or 'grabs'. Everything starts expanded.
   const [collapsedCards, setCollapsedCards] = useState(() => new Set());
@@ -522,6 +526,7 @@ export default function Chores({ compact = false }) {
     triggerCelebration(reward.id);
     setRewardDone({
       personId: person.id,
+      rewardId: reward.id,
       redemptionId: res.redeemed ? res.redeemed.id : null,
       name: person.name,
       color: personColors[person.id] || person.color,
@@ -552,6 +557,10 @@ export default function Chores({ compact = false }) {
         }),
       }));
       setRewardDone(null);
+      // The refund re-renders the Redeem button, so put focus back on it once
+      // it exists instead of leaving it on the page behind the closed card.
+      const key = `${rewardDone.personId}:${rewardDone.rewardId}`;
+      requestAnimationFrame(() => redeemBtnRefs.current[key]?.focus());
     } finally {
       setUndoing(false);
     }
@@ -936,7 +945,11 @@ export default function Chores({ compact = false }) {
                               />
                             </div>
                             {canAfford ? (
-                              <button style={{ ...s.redeemBtn, background: color }} onClick={() => redeem(person, reward)}>
+                              <button
+                                ref={el => { redeemBtnRefs.current[`${person.id}:${reward.id}`] = el; }}
+                                style={{ ...s.redeemBtn, background: color }}
+                                onClick={() => redeem(person, reward)}
+                              >
                                 Redeem ⭐
                               </button>
                             ) : (
