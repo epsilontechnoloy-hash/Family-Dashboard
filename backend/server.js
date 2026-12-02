@@ -1244,6 +1244,24 @@ function isChildPerson(personId) {
   return type === 'child';
 }
 
+// How many celebrated days to remember per person — enough for a long streak,
+// not so many that chores.json grows forever.
+const CELEBRATION_HISTORY_DAYS = 60;
+
+// Consecutive days ending on `todayKey`, counting today. Dates are stored as
+// household-local YYYY-MM-DD keys, so step back on a UTC noon anchor: noon
+// never crosses a DST boundary in either direction.
+function celebrationStreak(dates, todayKey) {
+  const seen = new Set(dates);
+  let streak = 0;
+  let cursor = new Date(`${todayKey}T12:00:00Z`);
+  while (seen.has(cursor.toISOString().slice(0, 10))) {
+    streak++;
+    cursor = new Date(cursor.getTime() - 24 * 60 * 60 * 1000);
+  }
+  return streak;
+}
+
 // The same chore can legitimately run at more than one time of day, so a shared
 // name only means "same chore" when the two occurrences share a period. "Wipe
 // table" in the morning and again at night are separate jobs.
@@ -2273,11 +2291,19 @@ app.post('/api/chores/toggle', (req, res) => {
   // Manage → General can switch the card off; while it's off the day isn't
   // marked as celebrated, so switching it back on mid-day still works.
   const celebrateEnabled = readJSON(FILES.generalSettings, DEFAULT_GENERAL_SETTINGS).showChoreCelebration !== false;
+  // Builds before the streak existed only kept the last celebrated day, so fold
+  // that single date into the history rather than dropping it.
+  const celebrated = Array.isArray(person.celebrationDates)
+    ? person.celebrationDates
+    : (person.celebrationOn ? [person.celebrationOn] : []);
   let celebrate = false;
+  let streak = 0;
   if (!wasDone && chore.reset === 'daily' && allDailyDone && celebrateEnabled
-    && person.celebrationOn !== today && isChildPerson(personId)) {
-    person.celebrationOn = today;
+    && !celebrated.includes(today) && isChildPerson(personId)) {
+    person.celebrationDates = [...celebrated, today].slice(-CELEBRATION_HISTORY_DAYS);
+    delete person.celebrationOn;
     celebrate = true;
+    streak = celebrationStreak(person.celebrationDates, today);
   }
 
   const stars = chore.stars || 1;
@@ -2287,7 +2313,7 @@ app.post('/api/chores/toggle', (req, res) => {
     : person.totalStars + stars;
 
   writeJSON(FILES.chores, data);
-  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate });
+  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate, streak });
 });
 
 app.post('/api/chores/set-person-hidden', (req, res) => {

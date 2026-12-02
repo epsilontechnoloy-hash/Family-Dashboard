@@ -262,6 +262,8 @@ nav[aria-label="Primary"] :focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .all-done-card { animation: none; }
   .all-done-particle { display: none; }
+  /* The goal bar is the one bit of movement left in the card. */
+  .all-done-bar { transition: none !important; }
 }
 
 @keyframes timer-flash-bg {

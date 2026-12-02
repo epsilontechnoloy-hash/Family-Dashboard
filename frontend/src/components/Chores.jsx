@@ -9,6 +9,28 @@ import Icon from './Icon';
 
 const CONFETTI_EMOJI = ['🎉', '✨', '⭐', '🎊'];
 const CELEBRATION_CONFETTI = ['🎉', '✨', '⭐', '🎊', '🌟'];
+const CELEBRATION_CHEERS = [
+  'The whole house is spotless.',
+  'Not a single chore left.',
+  "That's the whole list done.",
+  'Chore champion of the day.',
+  'The mess never stood a chance.',
+  'Everything done and dusted.',
+  'The house says thank you.',
+  'Mission complete — go play.',
+  'Squeaky clean, top to bottom.',
+  'You beat the list.',
+];
+
+// One cheer per household day, picked from the calendar rather than shuffled on
+// each render — so a reload (or the second display) says the same thing.
+function cheerForToday() {
+  const now = new Date();
+  const startOfYear = new Date(now.getFullYear(), 0, 0);
+  const dayOfYear = Math.floor((now - startOfYear) / (24 * 60 * 60 * 1000));
+  return CELEBRATION_CHEERS[dayOfYear % CELEBRATION_CHEERS.length];
+}
+
 const GRABS_COLOR = '#1e2533';
 const CHORE_PERIODS = [
   { id: 'morning', label: 'Morning', emoji: '☀️' },
@@ -138,6 +160,8 @@ function AllDoneCelebration({ celebration, onDismiss }) {
   }, [onDismiss]);
 
   const nameColor = accentText(celebration.color, isDark, 4.5, 0.08);
+  const { goal, streak } = celebration;
+  const goalPct = goal ? Math.min(100, Math.round((celebration.stars / goal.stars) * 100)) : 0;
 
   return (
     <div
@@ -171,7 +195,25 @@ function AllDoneCelebration({ celebration, onDismiss }) {
           {celebration.name} finished every chore!
         </div>
         <div id="all-done-desc" style={s.celebrationDesc}>
-          All {celebration.choreCount} of today's chores done · ⭐ {celebration.stars} saved up
+          <div style={s.celebrationCheer}>{cheerForToday()}</div>
+          <div style={s.celebrationMeta}>
+            All {celebration.choreCount} done{streak > 1 ? ` · 🔥 ${streak} days in a row` : ''}
+          </div>
+          {goal ? (
+            <div style={s.celebrationGoal}>
+              <div style={s.goalTrack} aria-hidden="true">
+                <div
+                  className="all-done-bar"
+                  style={{ ...s.goalFill, width: `${goalPct}%`, background: celebration.color }}
+                />
+              </div>
+              <div style={s.goalText}>
+                ⭐ {Math.min(celebration.stars, goal.stars)} of {goal.stars} toward {goal.name}
+              </div>
+            </div>
+          ) : (
+            <div style={s.goalText}>⭐ {celebration.stars} saved up</div>
+          )}
         </div>
         <button
           ref={dismissRef}
@@ -260,6 +302,10 @@ export default function Chores({ compact = false }) {
         photoUrl: person.photoUrl,
         stars: res.totalStars,
         choreCount: person.chores.filter(c => c.reset === 'daily').length,
+        streak: res.streak || 0,
+        goal: person.rewardGoal && person.rewardGoal.stars > 0
+          ? { name: person.rewardGoal.name || 'a reward', stars: person.rewardGoal.stars }
+          : null,
       });
     }
   }
@@ -935,7 +981,16 @@ const s = {
     fontSize: rem(22), fontWeight: 800, textAlign: 'center',
     fontFamily: 'var(--font-heading)',
   },
-  celebrationDesc: { fontSize: rem(14), fontWeight: 600, color: 'var(--text-2)', textAlign: 'center' },
+  celebrationDesc: {
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: rem(6),
+    color: 'var(--text-2)', textAlign: 'center', maxWidth: 320,
+  },
+  celebrationCheer: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)' },
+  celebrationMeta: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-2)' },
+  celebrationGoal: { display: 'flex', flexDirection: 'column', gap: rem(6), width: '100%', marginTop: rem(2) },
+  goalTrack: { height: 8, background: 'var(--border)', borderRadius: 99, overflow: 'hidden' },
+  goalFill: { height: '100%', borderRadius: 99, transition: 'width 0.4s ease' },
+  goalText: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-2)' },
   celebrationBtn: {
     marginTop: rem(4), padding: rem('9px 22px'), borderRadius: 10,
     fontSize: rem(15), fontWeight: 700, border: 'none', cursor: 'pointer',
