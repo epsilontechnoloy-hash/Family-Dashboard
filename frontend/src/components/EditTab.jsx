@@ -43,9 +43,10 @@ function getStoredSubTab() {
   return VALID_SUB_TAB_IDS.includes(stored) ? stored : 'general';
 }
 
-// Chores and reward settings sit behind the grown-up PIN once one is set, so a
-// kid can't unflag a reward, change its cost, or reset the gate from Manage.
-// The unlock lives on this visit only; a reload asks again.
+// Manage settings sit behind the grown-up PIN once one is set, so a kid can't
+// change people, chores, rewards or general settings. The unlock lives on this
+// visit only: a reload asks again, and the server checks the token it hands
+// out on every settings save.
 function GrownUpGate({ unlocked, onUnlock, children }) {
   const [isSet, setIsSet] = useState(null);
   const [pin, setPin] = useState('');
@@ -179,7 +180,7 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
         <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
           It replaces the old code and is the only way back in if the PIN is forgotten again.
         </div>
-        <button type="button" style={s.addBtn} onClick={onUnlock}>Open chores settings</button>
+        <button type="button" style={s.addBtn} onClick={onUnlock}>Open Manage</button>
       </div>
     );
   }
@@ -187,7 +188,7 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
     <div style={s.card}>
       <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>🔒 Grown-up settings</div>
       <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
-        Enter the grown-up PIN to change chores, rewards or the PIN itself.
+        Enter the grown-up PIN to change people, chores or settings.
         Changing the PIN also prints a fresh recovery code.
       </div>
       <div style={{ display: 'flex', gap: rem(8), alignItems: 'center', flexWrap: 'wrap' }}>
@@ -263,8 +264,8 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
 
 export default function EditTab({ onPreviewScreensaver, onScreensaverSettingsSaved, onGeneralSettingsSaved }) {
   const [subTab, setSubTab] = useState(getStoredSubTab);
-  // One unlock per Manage visit, shared by the Chores tab and the Chores card
-  // in General.
+  // One unlock per Manage visit; every settings save takes the token it hands
+  // out.
   const [grownUpUnlocked, setGrownUpUnlocked] = useState(false);
   const { isMobile } = useScreenSize();
 
@@ -276,33 +277,29 @@ export default function EditTab({ onPreviewScreensaver, onScreensaverSettingsSav
     <div style={s.wrap}>
       <SubNav subTab={subTab} setSubTab={setSubTab} isMobile={isMobile} />
       <div style={{ ...s.body, ...(isMobile ? s.bodyMobile : {}) }}>
-        {subTab === 'general' && (
-          <GeneralEditor
-            isMobile={isMobile}
-            grownUpUnlocked={grownUpUnlocked}
-            onGrownUpUnlock={() => setGrownUpUnlocked(true)}
-            onGeneralSettingsSaved={onGeneralSettingsSaved}
-          />
-        )}
-        {subTab === 'chores' && (
-          <GrownUpGate unlocked={grownUpUnlocked} onUnlock={() => setGrownUpUnlocked(true)}>
-            <ChoresEditor isMobile={isMobile} />
-          </GrownUpGate>
-        )}
-        {subTab === 'routines' && <RoutinesEditor isMobile={isMobile} />}
-        {subTab === 'meals' && <MealsEditor isMobile={isMobile} onGeneralSettingsSaved={onGeneralSettingsSaved} />}
-        {subTab === 'workouts' && <WorkoutsEditor />}
-        {subTab === 'people' && <PeopleEditor isMobile={isMobile} />}
-        {subTab === 'countdowns' && <CountdownsEditor isMobile={isMobile} />}
-        {subTab === 'reminders' && <RemindersEditor isMobile={isMobile} />}
-        {subTab === 'accounts' && <ConnectedAccountsEditor isMobile={isMobile} onGeneralSettingsSaved={onGeneralSettingsSaved} />}
-        {subTab === 'screensaver' && (
-          <ScreensaverEditor
-            isMobile={isMobile}
-            onPreviewScreensaver={onPreviewScreensaver}
-            onScreensaverSettingsSaved={onScreensaverSettingsSaved}
-          />
-        )}
+        <GrownUpGate unlocked={grownUpUnlocked} onUnlock={() => setGrownUpUnlocked(true)}>
+          {subTab === 'general' && (
+            <GeneralEditor
+              isMobile={isMobile}
+              onGeneralSettingsSaved={onGeneralSettingsSaved}
+            />
+          )}
+          {subTab === 'chores' && <ChoresEditor isMobile={isMobile} />}
+          {subTab === 'routines' && <RoutinesEditor isMobile={isMobile} />}
+          {subTab === 'meals' && <MealsEditor isMobile={isMobile} onGeneralSettingsSaved={onGeneralSettingsSaved} />}
+          {subTab === 'workouts' && <WorkoutsEditor />}
+          {subTab === 'people' && <PeopleEditor isMobile={isMobile} />}
+          {subTab === 'countdowns' && <CountdownsEditor isMobile={isMobile} />}
+          {subTab === 'reminders' && <RemindersEditor isMobile={isMobile} />}
+          {subTab === 'accounts' && <ConnectedAccountsEditor isMobile={isMobile} onGeneralSettingsSaved={onGeneralSettingsSaved} />}
+          {subTab === 'screensaver' && (
+            <ScreensaverEditor
+              isMobile={isMobile}
+              onPreviewScreensaver={onPreviewScreensaver}
+              onScreensaverSettingsSaved={onScreensaverSettingsSaved}
+            />
+          )}
+        </GrownUpGate>
       </div>
     </div>
   );
@@ -387,7 +384,7 @@ const THEME_OPTIONS = [
   { id: 'dark',  label: 'Always Dark' },
 ];
 
-function GeneralEditor({ isMobile, grownUpUnlocked, onGrownUpUnlock, onGeneralSettingsSaved }) {
+function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
   const [hidden, setHidden] = useState(null);
   const [savingId, setSavingId] = useState(null);
   const [hiddenHomePanels, setHiddenHomePanels] = useState(null);
@@ -703,7 +700,6 @@ function GeneralEditor({ isMobile, grownUpUnlocked, onGrownUpUnlock, onGeneralSe
         </div>
       </div>
 
-      <GrownUpGate unlocked={grownUpUnlocked} onUnlock={onGrownUpUnlock}>
       <div style={s.card}>
         <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>
           <Icon name="check-square" size={18} /> Chores
@@ -834,7 +830,6 @@ function GeneralEditor({ isMobile, grownUpUnlocked, onGrownUpUnlock, onGeneralSe
           </div>
         </div>
       </div>
-      </GrownUpGate>
 
       <div style={s.card}>
         <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="moon" size={17} /> Display</div>

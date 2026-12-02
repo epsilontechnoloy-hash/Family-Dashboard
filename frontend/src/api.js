@@ -1,5 +1,18 @@
 const BASE = '/api';
 
+// The unlock token from a correct grown-up PIN. It lives in this page only — a
+// reload asks for the PIN again — and a PIN change drops it.
+let grownUpToken = null;
+
+function grownUpHeaders(headers = {}) {
+  return grownUpToken ? { ...headers, 'X-Grown-Up-Token': grownUpToken } : headers;
+}
+
+function rememberGrownUpUnlock(res) {
+  grownUpToken = res && res.token ? res.token : null;
+  return res;
+}
+
 async function get(path) {
   const r = await fetch(BASE + path);
   if (!r.ok) {
@@ -12,7 +25,7 @@ async function get(path) {
 async function post(path, body) {
   const r = await fetch(BASE + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: grownUpHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body),
   });
   if (!r.ok) {
@@ -23,7 +36,7 @@ async function post(path, body) {
 }
 
 async function del(path) {
-  const r = await fetch(BASE + path, { method: 'DELETE' });
+  const r = await fetch(BASE + path, { method: 'DELETE', headers: grownUpHeaders() });
   if (!r.ok) throw new Error(`DELETE ${path} failed: ${r.status}`);
   return r.json();
 }
@@ -61,10 +74,10 @@ export const api = {
   denyRedemption: (personId, requestId, pin) => post('/chores/redeem/deny', { personId, requestId, pin }),
   cancelRedemption: (personId, requestId) => post('/chores/redeem/cancel', { personId, requestId }),
   getGrownUpPin: () => get('/settings/grown-up-pin'),
-  setGrownUpPin: (pin, currentPin) => post('/settings/grown-up-pin', { pin, currentPin }),
-  verifyGrownUpPin: (pin) => post('/settings/grown-up-pin/verify', { pin }),
+  setGrownUpPin: (pin, currentPin) => post('/settings/grown-up-pin', { pin, currentPin }).then(rememberGrownUpUnlock),
+  verifyGrownUpPin: (pin) => post('/settings/grown-up-pin/verify', { pin }).then(rememberGrownUpUnlock),
   saveGrownUpRecovery: (pin, code) => post('/settings/grown-up-pin/recovery', { pin, code }),
-  recoverGrownUpPin: (code, pin) => post('/settings/grown-up-pin/recover', { code, pin }),
+  recoverGrownUpPin: (code, pin) => post('/settings/grown-up-pin/recover', { code, pin }).then(rememberGrownUpUnlock),
   addReward: (personId, name, starsRequired, emoji, needsApproval) => post('/chores/rewards/add', { personId, name, starsRequired, emoji, needsApproval }),
   setRewardNeedsApproval: (personId, rewardId, needsApproval) => post('/chores/rewards/needs-approval', { personId, rewardId, needsApproval }),
   updateRewardEmoji: (personId, rewardId, emoji) => post('/chores/rewards/emoji', { personId, rewardId, emoji }),
@@ -111,7 +124,7 @@ export const api = {
   uploadPersonPhoto: async (id, blob) => {
     const formData = new FormData();
     formData.append('photo', blob, 'avatar.png');
-    const r = await fetch(`${BASE}/people/${id}/photo`, { method: 'POST', body: formData });
+    const r = await fetch(`${BASE}/people/${id}/photo`, { method: 'POST', headers: grownUpHeaders(), body: formData });
     if (!r.ok) {
       const body = await r.json().catch(() => ({}));
       throw new Error(body.error || `POST /people/${id}/photo failed: ${r.status}`);

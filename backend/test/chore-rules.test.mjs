@@ -123,14 +123,24 @@ async function get(pathname) {
   return res.json();
 }
 
-async function post(pathname, body) {
+async function post(pathname, body, token) {
   const res = await fetch(base + pathname, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'X-Grown-Up-Token': token } : {}),
+    },
     body: JSON.stringify(body),
   });
   const parsed = await res.json().catch(() => ({}));
   return { status: res.status, body: parsed };
+}
+
+// The token a correct PIN hands out for the Manage settings routes.
+async function unlockPin(pin = PIN) {
+  const res = await post('/api/settings/grown-up-pin/verify', { pin });
+  assert.equal(res.status, 200, 'the PIN should unlock');
+  return res.body.token;
 }
 
 const kidFromApi = async () => (await get('/api/chores')).people.find(person => person.id === 'kid1');
@@ -427,6 +437,38 @@ try {
     assert.equal((await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status, 200);
   });
 
+  await test("Manage settings take the unlock token, while a kid's own routes stay open", async () => {
+    writeSeed({ stars: 20 });
+
+    // Without an unlock these change nothing.
+    const intruder = await post('/api/people/add', { name: 'Intruder', type: 'child', color: '#000000' });
+    assert.equal(intruder.status, 401);
+    assert.ok(!(await get('/api/people')).people.some(p => p.name === 'Intruder'));
+    const settings = await get('/api/settings/general');
+    assert.equal((await post('/api/settings/general', { countdownHideAfterDays: 9 })).status, 401);
+    assert.equal((await get('/api/settings/general')).countdownHideAfterDays, settings.countdownHideAfterDays);
+    assert.equal((await post('/api/chores/add', {
+      personId: 'kid1', name: 'Secret', emoji: '🕵️', reset: 'daily', periods: ['morning'],
+    })).status, 401);
+
+    // A kid's own actions need no unlock.
+    assert.equal((await toggle()).status, 200);
+
+    // The token a correct PIN hands out opens all of them.
+    const token = await unlockPin();
+    assert.equal((await post('/api/settings/general', { countdownHideAfterDays: 9 }, token)).status, 200);
+    assert.equal((await get('/api/settings/general')).countdownHideAfterDays, 9);
+    assert.equal((await post('/api/chores/add', {
+      personId: 'kid1', name: 'Secret', emoji: '🕵️', reset: 'daily', periods: ['morning'],
+    }, token)).status, 200);
+    assert.equal((await post('/api/people/add', { name: 'Guest', type: 'child', color: '#123456' }, token)).status, 200);
+
+    // Changing the PIN drops the old unlock.
+    assert.equal((await post('/api/settings/grown-up-pin', { pin: '9753', currentPin: PIN })).status, 200);
+    assert.equal((await post('/api/settings/general', { countdownHideAfterDays: 3 }, token)).status, 401);
+    assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN, currentPin: '9753' })).status, 200);
+  });
+
   await test('a reward that needs a grown-up holds the stars and waits', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const res = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
@@ -540,16 +582,17 @@ try {
 
   await test('the grown-up flag can be set on a reward and cleared again', async () => {
     writeSeed({ stars: 0 });
+    const token = await unlockPin();
     const on = await post('/api/chores/rewards/needs-approval', {
       personId: 'kid1', rewardId: 'r1', needsApproval: true,
-    });
+    }, token);
     assert.equal(on.status, 200);
     assert.equal(on.body.reward.needsApproval, true);
     assert.equal((await kidFromApi()).rewards[0].needsApproval, true);
 
     const off = await post('/api/chores/rewards/needs-approval', {
       personId: 'kid1', rewardId: 'r1', needsApproval: false,
-    });
+    }, token);
     assert.equal(off.body.reward.needsApproval, undefined);
   });
 

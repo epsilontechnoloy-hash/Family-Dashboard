@@ -47,6 +47,59 @@ const FILES = {
   weatherLocation: path.join(DATA_DIR, 'weather-location.json'),
 };
 
+// ── Grown-up gate for the Manage settings routes ─────────────────────────────
+// A kid must not change people, chores, rewards or general settings, so those
+// routes take the token a correct PIN unlock hands out. The routes the kid
+// pages use — finishing a chore, redeeming, claiming — stay open, and with no
+// PIN set the gate is off, exactly like the UI. Tokens live in memory only,
+// so a restart or a PIN change drops them.
+const GROWN_UP_TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
+const GROWN_UP_ROUTES = [
+  ['POST', /^\/api\/settings\/general$/],
+  ['POST', /^\/api\/people\/(add|update)$/],
+  ['POST', /^\/api\/people\/[^/]+\/photo$/],
+  ['DELETE', /^\/api\/people\/[^/]+\/photo$/],
+  ['POST', /^\/api\/chores\/(add|edit|reorder|set-person-hidden|set-stars|set-reward|randomize|adjust-stars)$/],
+  ['POST', /^\/api\/chores\/rewards\/(add|emoji|needs-approval)$/],
+  ['DELETE', /^\/api\/chores\/rewards\/[^/]+\/[^/]+$/],
+  ['POST', /^\/api\/chores\/up-for-grabs\/(add|edit|reorder|reset|set-stars)$/],
+  ['DELETE', /^\/api\/chores\/up-for-grabs\/[^/]+$/],
+  ['DELETE', /^\/api\/chores\/[^/]+\/[^/]+$/],
+];
+const grownUpTokens = new Map(); // token -> expiry
+
+function clearGrownUpTokens() {
+  grownUpTokens.clear();
+}
+
+function issueGrownUpToken() {
+  const now = Date.now();
+  for (const [token, expires] of grownUpTokens) {
+    if (expires <= now) grownUpTokens.delete(token);
+  }
+  const token = randomBytes(24).toString('hex');
+  grownUpTokens.set(token, now + GROWN_UP_TOKEN_TTL_MS);
+  return token;
+}
+
+function hasGrownUpPin() {
+  const record = readJSON(FILES.grownUpPin, null);
+  return !!(record && record.hash);
+}
+
+app.use((req, res, next) => {
+  if (!hasGrownUpPin()) return next();
+  const isManageRoute = GROWN_UP_ROUTES.some(
+    ([method, pattern]) => req.method === method && pattern.test(req.path),
+  );
+  if (!isManageRoute) return next();
+  const token = req.get('x-grown-up-token');
+  const expires = token ? grownUpTokens.get(token) : undefined;
+  if (!expires || expires <= Date.now()) {
+    return res.status(401).json({ error: 'Unlock the grown-up settings again.' });
+  }
+  next();
+});
 // ── Homeschool defaults ───────────────────────────────────────────────────────
 const HOMESCHOOL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const DEFAULT_DAY_THEMES = {
@@ -4091,6 +4144,7 @@ app.post('/api/settings/grown-up-pin', (req, res) => {
 
   const next = String(pin ?? '');
   if (next === '') {
+    clearGrownUpTokens();
     writeJSON(FILES.grownUpPin, null);
     return res.json({ ok: true, isSet: false });
   }
@@ -4105,7 +4159,8 @@ app.post('/api/settings/grown-up-pin', (req, res) => {
     ...hashSecret(next),
     recovery: hashSecret(normalizeRecoveryCode(recoveryCode)),
   });
-  res.json({ ok: true, isSet: true, recoveryCode });
+  clearGrownUpTokens();
+  res.json({ ok: true, isSet: true, recoveryCode, token: issueGrownUpToken() });
 });
 
 // A forgotten PIN is recovered with that code and replaced in one step. A wrong
@@ -4134,7 +4189,8 @@ app.post('/api/settings/grown-up-pin/recover', (req, res) => {
     ...hashSecret(next),
     recovery: hashSecret(normalizeRecoveryCode(recoveryCode)),
   });
-  res.json({ ok: true, isSet: true, recoveryCode });
+  clearGrownUpTokens();
+  res.json({ ok: true, isSet: true, recoveryCode, token: issueGrownUpToken() });
 });
 
 // A PIN set before recovery codes existed has none to unlock with, so every
@@ -4144,11 +4200,12 @@ app.post('/api/settings/grown-up-pin/recover', (req, res) => {
 app.post('/api/settings/grown-up-pin/verify', (req, res) => {
   const status = checkGrownUpPin(req.body.pin);
   if (status !== 'ok') return sendPinRefusal(res, status);
+  const token = issueGrownUpToken();
   const record = readJSON(FILES.grownUpPin, null);
   if (record && !record.recovery) {
-    return res.json({ ok: true, recoveryCode: formatRecoveryCode(makeRecoveryCode()) });
+    return res.json({ ok: true, token, recoveryCode: formatRecoveryCode(makeRecoveryCode()) });
   }
-  res.json({ ok: true });
+  res.json({ ok: true, token });
 });
 
 // Saving takes the PIN again, so a kid who somehow saw a code can't make it
