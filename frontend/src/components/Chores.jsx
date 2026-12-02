@@ -344,6 +344,43 @@ function HouseCelebration({ names, onDismiss }) {
   );
 }
 
+// Requests from rewards a grown-up has to approve. The queue stays at the top
+// of the board and Home so an adult sees it without opening anything, and the
+// stars stay held until they answer.
+function PendingApprovals({ items, onApprove, onDeny }) {
+  return (
+    <section aria-label="Waiting for a grown-up" style={s.pendingStrip}>
+      <div style={s.pendingHead}>
+        🙋 Waiting for a grown-up
+        <span style={s.pendingCount}>{items.length}</span>
+      </div>
+      {items.map(({ person, request }) => (
+        <div key={request.id} style={s.pendingRow}>
+          <Avatar person={person} size={26} />
+          <div style={s.pendingText}>
+            <div style={s.pendingTitle}>{person.name} · {request.emoji} {request.name}</div>
+            <div style={s.pendingMeta}>{request.stars} ⭐ held</div>
+          </div>
+          <button
+            style={s.pendingBtn}
+            onClick={() => onApprove(person.id, request.id)}
+            aria-label={`Approve ${request.name} for ${person.name}`}
+          >
+            Approve
+          </button>
+          <button
+            style={{ ...s.pendingBtn, ...s.pendingDeny }}
+            onClick={() => onDeny(person.id, request.id)}
+            aria-label={`Deny ${request.name} for ${person.name}`}
+          >
+            Deny
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 // Rewards aren't once a day like the chore cards: this one fires whenever a
 // kid spends stars, so it says what they picked, what it cost, and what's left.
 function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
@@ -373,7 +410,9 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
     >
       <Avatar person={reward} size={76} />
       <div id="reward-done-title" style={{ ...s.celebrationTitle, color: nameColor }}>
-        {reward.name} redeemed {reward.emoji} {reward.rewardName}!
+        {reward.pending
+          ? `${reward.name} asked for ${reward.emoji} ${reward.rewardName}`
+          : `${reward.name} redeemed ${reward.emoji} ${reward.rewardName}!`}
       </div>
       <div id="reward-done-desc" style={s.celebrationDesc}>
         {reward.replayedOn ? (
@@ -381,10 +420,22 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
             ↺ Replayed · redeemed <span style={{ whiteSpace: 'nowrap' }}>{reward.replayedOn}</span>
           </div>
         ) : null}
-        <div style={s.celebrationCheer}>Treat earned — enjoy it!</div>
-        <div style={s.celebrationMeta}>
-          Spent {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
-        </div>
+        {reward.pending ? (
+          <>
+            <div style={s.celebrationBadge}>⏳ Waiting for a grown-up</div>
+            <div style={s.celebrationCheer}>It's up to a grown-up now.</div>
+            <div style={s.celebrationMeta}>
+              Holding {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={s.celebrationCheer}>Treat earned — enjoy it!</div>
+            <div style={s.celebrationMeta}>
+              Spent {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
+            </div>
+          </>
+        )}
       </div>
     </CelebrationShell>
   );
@@ -518,6 +569,32 @@ export default function Chores({ compact = false }) {
   async function redeem(person, reward) {
     const res = await api.redeemReward(person.id, reward.id);
     if (!res.ok) return;
+    const card = {
+      personId: person.id,
+      rewardId: reward.id,
+      name: person.name,
+      color: personColors[person.id] || person.color,
+      photoUrl: person.photoUrl,
+      emoji: reward.emoji || '🎁',
+      rewardName: reward.name,
+      stars: reward.starsRequired,
+      remainingStars: res.remainingStars,
+    };
+    // A reward that needs a grown-up doesn't land yet: the stars are held and
+    // the request joins the queue at the top of the board. No confetti for a
+    // treat that hasn't been said yes to.
+    if (res.pending) {
+      setData(prev => ({
+        ...prev,
+        people: prev.people.map(p => p.id !== person.id ? p : {
+          ...p,
+          totalStars: res.remainingStars,
+          pendingRedemptions: [...(p.pendingRedemptions || []), res.pending],
+        }),
+      }));
+      setRewardDone({ ...card, pending: true });
+      return;
+    }
     setData(prev => ({
       ...prev,
       people: prev.people.map(p => p.id !== person.id ? p : {
@@ -527,18 +604,36 @@ export default function Chores({ compact = false }) {
       }),
     }));
     triggerCelebration(reward.id);
-    setRewardDone({
-      personId: person.id,
-      rewardId: reward.id,
-      redemptionId: res.redeemed ? res.redeemed.id : null,
-      name: person.name,
-      color: personColors[person.id] || person.color,
-      photoUrl: person.photoUrl,
-      emoji: reward.emoji || '🎁',
-      rewardName: reward.name,
-      stars: reward.starsRequired,
-      remainingStars: res.remainingStars,
-    });
+    setRewardDone({ ...card, redemptionId: res.redeemed ? res.redeemed.id : null });
+  }
+
+  // Answering a request: approving records the treat (the stars were already
+  // taken when it was asked for), denying puts them back.
+  async function approveRequest(personId, requestId) {
+    const res = await api.approveRedemption(personId, requestId);
+    if (!res.ok) return;
+    setData(prev => ({
+      ...prev,
+      people: prev.people.map(p => p.id !== personId ? p : {
+        ...p,
+        totalStars: res.totalStars,
+        rewardHistory: res.rewardHistory,
+        pendingRedemptions: res.pendingRedemptions,
+      }),
+    }));
+  }
+
+  async function denyRequest(personId, requestId) {
+    const res = await api.denyRedemption(personId, requestId);
+    if (!res.ok) return;
+    setData(prev => ({
+      ...prev,
+      people: prev.people.map(p => p.id !== personId ? p : {
+        ...p,
+        totalStars: res.totalStars,
+        pendingRedemptions: res.pendingRedemptions,
+      }),
+    }));
   }
 
   // A mis-tap on Redeem is the one mistake that costs stars, so the card that
@@ -629,6 +724,8 @@ export default function Chores({ compact = false }) {
   // even if that person is later hidden from the page.
   const personById = Object.fromEntries(data.people.map(p => [p.id, p]));
   const visiblePeople = data.people.filter(p => !p.hidden);
+  const pendingApprovals = data.people.flatMap(person =>
+    (person.pendingRedemptions || []).map(request => ({ person, request })));
 
   const pauseEnd = pause && (pause.end || pause.start);
   const todayKey = localDayKey(new Date());
@@ -642,6 +739,7 @@ export default function Chores({ compact = false }) {
     return (
       <div style={s.compactWrap}>
         {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
+        {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} onApprove={approveRequest} onDeny={denyRequest} />}
         {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
         {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -842,6 +940,7 @@ export default function Chores({ compact = false }) {
   return (
     <div style={boardStyle}>
       {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
+      {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} onApprove={approveRequest} onDeny={denyRequest} />}
       {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
       {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -914,6 +1013,7 @@ export default function Chores({ compact = false }) {
                         const canAfford = totalStars >= reward.starsRequired;
                         const needed = Math.max(0, reward.starsRequired - totalStars);
                         const rewardPct = reward.starsRequired ? Math.min(100, (totalStars / reward.starsRequired) * 100) : 0;
+                        const waiting = (person.pendingRedemptions || []).some(r => r.rewardId === reward.id);
                         return (
                           <div
                             key={reward.id}
@@ -947,7 +1047,9 @@ export default function Chores({ compact = false }) {
                                 }}
                               />
                             </div>
-                            {canAfford ? (
+                            {waiting ? (
+                              <div style={s.rewardNeeded}>⏳ Waiting for a grown-up</div>
+                            ) : canAfford ? (
                               <button
                                 ref={el => { redeemBtnRefs.current[`${person.id}:${reward.id}`] = el; }}
                                 style={{ ...s.redeemBtn, background: color }}
@@ -1280,6 +1382,33 @@ const s = {
     fontSize: rem(13), fontWeight: 700, width: '100%',
   },
   rewardNeeded: { fontSize: rem(12), color: 'var(--text-3)', fontWeight: 600, textAlign: 'center' },
+
+  pendingStrip: {
+    display: 'flex', flexDirection: 'column', gap: rem(8),
+    background: 'var(--surface)', border: '1px solid var(--border)',
+    borderRadius: 14, padding: rem('12px 14px'), marginBottom: rem(12),
+  },
+  pendingHead: {
+    display: 'flex', alignItems: 'center', gap: rem(8),
+    fontSize: rem(13), fontWeight: 800, color: 'var(--text-1)',
+    fontFamily: 'var(--font-heading)',
+  },
+  pendingCount: {
+    background: 'var(--blue-fill)', color: 'var(--on-blue)',
+    borderRadius: 99, padding: rem('1px 7px'), fontSize: rem(11), fontWeight: 700,
+  },
+  pendingRow: { display: 'flex', alignItems: 'center', gap: rem(8), flexWrap: 'wrap' },
+  pendingText: { flex: 1, minWidth: rem(120) },
+  pendingTitle: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-1)' },
+  pendingMeta: { fontSize: rem(11), color: 'var(--text-3)', fontWeight: 600 },
+  pendingBtn: {
+    minHeight: 44, padding: rem('0 14px'), borderRadius: 10,
+    background: 'var(--blue-fill)', color: 'var(--on-blue)',
+    fontSize: rem(13), fontWeight: 700, flexShrink: 0,
+  },
+  pendingDeny: {
+    background: 'var(--surface2)', color: 'var(--text-2)', border: '1px solid var(--border)',
+  },
   rewardHistory: { display: 'flex', flexDirection: 'column', gap: rem(4), marginTop: rem(10) },
   rewardHistoryTitle: {
     fontSize: rem(11), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',

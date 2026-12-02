@@ -793,7 +793,7 @@ function ChoresEditor({ isMobile }) {
   }
 
   function getRewardItemDraft(personId) {
-    return rewardItemDrafts[personId] || { name: '', emoji: '', starsRequired: 5 };
+    return rewardItemDrafts[personId] || { name: '', emoji: '', starsRequired: 5, needsApproval: false };
   }
 
   function setRewardItemDraft(personId, patch) {
@@ -834,12 +834,12 @@ function ChoresEditor({ isMobile }) {
   async function addRewardItem(personId) {
     const draft = getRewardItemDraft(personId);
     if (!draft.name.trim()) return;
-    const res = await api.addReward(personId, draft.name.trim(), draft.starsRequired, draft.emoji.trim());
+    const res = await api.addReward(personId, draft.name.trim(), draft.starsRequired, draft.emoji.trim(), !!draft.needsApproval);
     setData(prev => ({
       ...prev,
       people: prev.people.map(p => p.id !== personId ? p : { ...p, rewards: [...(p.rewards || []), res.reward] })
     }));
-    setRewardItemDrafts(prev => ({ ...prev, [personId]: { name: '', emoji: '', starsRequired: 5 } }));
+    setRewardItemDrafts(prev => ({ ...prev, [personId]: { name: '', emoji: '', starsRequired: 5, needsApproval: false } }));
   }
 
   async function saveRewardEmoji(personId, rewardId, emoji) {
@@ -849,6 +849,17 @@ function ChoresEditor({ isMobile }) {
       people: prev.people.map(p => p.id !== personId ? p : {
         ...p,
         rewards: (p.rewards || []).map(r => r.id !== rewardId ? r : { ...r, emoji })
+      })
+    }));
+  }
+
+  async function saveRewardNeedsApproval(personId, rewardId, needsApproval) {
+    const res = await api.setRewardNeedsApproval(personId, rewardId, needsApproval);
+    setData(prev => ({
+      ...prev,
+      people: prev.people.map(p => p.id !== personId ? p : {
+        ...p,
+        rewards: (p.rewards || []).map(r => r.id !== rewardId ? r : res.reward)
       })
     }));
   }
@@ -1293,6 +1304,15 @@ function ChoresEditor({ isMobile }) {
                       </div>
                       <span style={s.rowName}>{reward.name}</span>
                       <span style={s.rowReset}>{reward.starsRequired} ⭐</span>
+                      <label style={s.rewardFlag}>
+                        <input
+                          type="checkbox"
+                          checked={!!reward.needsApproval}
+                          onChange={e => saveRewardNeedsApproval(person.id, reward.id, e.target.checked)}
+                          aria-label={`Needs a grown-up for ${reward.name || 'this reward'}`}
+                        />
+                        Needs a grown-up
+                      </label>
                       <button style={s.trashBtn} onClick={() => deleteRewardItem(person.id, reward.id)} title="Delete reward" aria-label={`Delete reward ${reward.name || ''}`.trim()}>
                         🗑️
                       </button>
@@ -1335,6 +1355,15 @@ function ChoresEditor({ isMobile }) {
                   >
                     Add
                   </button>
+                  <label style={s.rewardFlag}>
+                    <input
+                      type="checkbox"
+                      checked={!!getRewardItemDraft(person.id).needsApproval}
+                      onChange={e => setRewardItemDraft(person.id, { needsApproval: e.target.checked })}
+                      aria-label="New reward needs a grown-up"
+                    />
+                    Needs a grown-up
+                  </label>
                 </div>
               </div>
             )}
@@ -4214,6 +4243,11 @@ const s = {
     width: 48, padding: rem('5px 6px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(14), textAlign: 'center', background: 'transparent', flexShrink: 0,
   },
+  rewardFlag: {
+    display: 'flex', alignItems: 'center', gap: rem(4), flexShrink: 0,
+    fontSize: rem(12), color: 'var(--text-2)', fontWeight: 500, whiteSpace: 'nowrap',
+  },
+
   trashBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)',
     padding: rem(4), lineHeight: 1, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',

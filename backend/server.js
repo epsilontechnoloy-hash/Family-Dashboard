@@ -1471,6 +1471,7 @@ function migrateChoreRewards() {
     if (!person.rewardGoal) { person.rewardGoal = { name: 'Ice cream trip', stars: 20 }; changed = true; }
     if (!person.rewards) { person.rewards = []; changed = true; }
     if (!Array.isArray(person.rewardHistory)) { person.rewardHistory = []; changed = true; }
+    if (!Array.isArray(person.pendingRedemptions)) { person.pendingRedemptions = []; changed = true; }
     for (const chore of person.chores) {
       if (chore.stars === undefined) { chore.stars = 1; changed = true; }
       if (!Array.isArray(chore.periods) || chore.periods.length === 0) { chore.periods = ['morning']; changed = true; }
@@ -2634,6 +2635,24 @@ app.post('/api/chores/redeem', (req, res) => {
   }
 
   person.totalStars = totalStars - reward.starsRequired;
+
+  // A reward a grown-up has to approve holds its stars in a request instead of
+  // becoming a redemption: the treat only lands (and only enters the history)
+  // once someone approves, and a denial puts the stars back.
+  if (reward.needsApproval === true) {
+    const request = {
+      id: `rq${randomUUID()}`,
+      rewardId: reward.id,
+      name: reward.name,
+      emoji: reward.emoji || '🎁',
+      stars: reward.starsRequired,
+      at: new Date().toISOString(),
+    };
+    person.pendingRedemptions = [...(person.pendingRedemptions || []), request];
+    writeJSON(FILES.chores, data);
+    return res.json({ ok: true, pending: request, remainingStars: person.totalStars });
+  }
+
   // The stars used to just disappear. Keep a short record of what was redeemed
   // and when, with the name and emoji copied in so deleting the reward later
   // can't erase where the stars went.
@@ -2668,13 +2687,65 @@ app.post('/api/chores/redeem/undo', (req, res) => {
   res.json({ ok: true, totalStars: person.totalStars, rewardHistory: person.rewardHistory });
 });
 
+app.post('/api/chores/redeem/approve', (req, res) => {
+  const { personId, requestId } = req.body;
+  const data = readJSON(FILES.chores, { people: [] });
+  const person = data.people.find(p => p.id === personId);
+  if (!person) return res.status(404).json({ error: 'Person not found' });
+  const pending = Array.isArray(person.pendingRedemptions) ? person.pendingRedemptions : [];
+  const request = pending.find(r => r.id === requestId);
+  if (!request) return res.status(409).json({ error: 'That request is no longer waiting' });
+
+  person.pendingRedemptions = pending.filter(r => r.id !== requestId);
+  // The stars were taken when the request was made, so approving only records
+  // the treat — it must not charge a second time.
+  const redeemed = {
+    id: `rh${randomUUID()}`,
+    name: request.name,
+    emoji: request.emoji || '🎁',
+    stars: request.stars,
+    at: new Date().toISOString(),
+  };
+  person.rewardHistory = [...(person.rewardHistory || []), redeemed].slice(-REWARD_HISTORY_LIMIT);
+  writeJSON(FILES.chores, data);
+  res.json({
+    ok: true,
+    totalStars: person.totalStars || 0,
+    redeemed,
+    rewardHistory: person.rewardHistory,
+    pendingRedemptions: person.pendingRedemptions,
+  });
+});
+
+app.post('/api/chores/redeem/deny', (req, res) => {
+  const { personId, requestId } = req.body;
+  const data = readJSON(FILES.chores, { people: [] });
+  const person = data.people.find(p => p.id === personId);
+  if (!person) return res.status(404).json({ error: 'Person not found' });
+  const pending = Array.isArray(person.pendingRedemptions) ? person.pendingRedemptions : [];
+  const request = pending.find(r => r.id === requestId);
+  if (!request) return res.status(409).json({ error: 'That request is no longer waiting' });
+
+  person.pendingRedemptions = pending.filter(r => r.id !== requestId);
+  person.totalStars = (person.totalStars || 0) + (request.stars || 0);
+  writeJSON(FILES.chores, data);
+  res.json({
+    ok: true,
+    totalStars: person.totalStars,
+    pendingRedemptions: person.pendingRedemptions,
+  });
+});
+
 app.post('/api/chores/rewards/add', (req, res) => {
-  const { personId, name, starsRequired, emoji } = req.body;
+  const { personId, name, starsRequired, emoji, needsApproval } = req.body;
   const data = readJSON(FILES.chores, { people: [] });
   const person = data.people.find(p => p.id === personId);
   if (!person) return res.status(404).json({ error: 'Person not found' });
   if (!person.rewards) person.rewards = [];
-  const reward = { id: `r${Date.now()}`, name, starsRequired: Number(starsRequired) || 0, emoji: emoji || '🎁' };
+  const reward = {
+    id: `r${Date.now()}`, name, starsRequired: Number(starsRequired) || 0, emoji: emoji || '🎁',
+    ...(needsApproval === true ? { needsApproval: true } : {}),
+  };
   person.rewards.push(reward);
   writeJSON(FILES.chores, data);
   res.json({ ok: true, reward });
@@ -2688,6 +2759,19 @@ app.post('/api/chores/rewards/emoji', (req, res) => {
   const reward = (person.rewards || []).find(r => r.id === rewardId);
   if (!reward) return res.status(404).json({ error: 'Reward not found' });
   reward.emoji = emoji || '🎁';
+  writeJSON(FILES.chores, data);
+  res.json({ ok: true, reward });
+});
+
+app.post('/api/chores/rewards/needs-approval', (req, res) => {
+  const { personId, rewardId, needsApproval } = req.body;
+  const data = readJSON(FILES.chores, { people: [] });
+  const person = data.people.find(p => p.id === personId);
+  if (!person) return res.status(404).json({ error: 'Person not found' });
+  const reward = (person.rewards || []).find(r => r.id === rewardId);
+  if (!reward) return res.status(404).json({ error: 'Reward not found' });
+  if (needsApproval === true) reward.needsApproval = true;
+  else delete reward.needsApproval;
   writeJSON(FILES.chores, data);
   res.json({ ok: true, reward });
 });

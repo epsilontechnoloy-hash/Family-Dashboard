@@ -26,6 +26,8 @@ const lastDays = count => Array.from({ length: count }, (_, i) => dayKey(i - cou
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'family-chore-rules-'));
 
+const ADULT_REWARD = { id: 'r1', name: 'Ice cream trip', starsRequired: 15, emoji: '🍦', needsApproval: true };
+
 function writeSeed({
   dates = [],
   streak = null,
@@ -33,7 +35,9 @@ function writeSeed({
   prestige = undefined,
   pause = null,
   stars = 0,
+  rewards = [{ id: 'r1', name: 'Extra screen time', starsRequired: 5, emoji: '📱' }],
   history = [],
+  pending = [],
   showCelebration = true,
 } = {}) {
   const kid = {
@@ -42,8 +46,9 @@ function writeSeed({
     color: '#db2777',
     totalStars: stars,
     rewardGoal: { name: 'Ice cream trip', stars: 20 },
-    rewards: [{ id: 'r1', name: 'Extra screen time', starsRequired: 5, emoji: '📱' }],
+    rewards,
     rewardHistory: history,
+    pendingRedemptions: pending,
     chores: [{
       id: 'c1', name: 'Make bed', emoji: '🛏️', reset: 'daily',
       done: false, doneAt: null, stars: 1, periods: ['morning'],
@@ -279,6 +284,91 @@ try {
     });
     assert.equal(undid.status, 200);
     assert.equal(undid.body.totalStars, 10);
+  });
+
+  await test('a reward that needs a grown-up holds the stars and waits', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const res = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    assert.equal(res.status, 200);
+    assert.ok(res.body.pending, 'expected a pending request instead of a redemption');
+    assert.equal(res.body.pending.stars, 15);
+    assert.equal(res.body.remainingStars, 5);
+
+    const kid = await kidFromApi();
+    assert.equal(kid.totalStars, 5, 'the stars should be held');
+    assert.deepEqual(kid.rewardHistory, [], 'nothing is redeemed until a grown-up says yes');
+    assert.equal(kid.pendingRedemptions.length, 1);
+    assert.equal(kid.pendingRedemptions[0].name, 'Ice cream trip');
+  });
+
+  await test('a reward without the flag still redeems straight away', async () => {
+    writeSeed({ stars: 10 });
+    const res = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    assert.equal(res.body.pending, undefined);
+    assert.equal(res.body.remainingStars, 5);
+    assert.equal((await kidFromApi()).rewardHistory.length, 1);
+  });
+
+  await test('approving a request records the treat without charging again', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+
+    const approved = await post('/api/chores/redeem/approve', {
+      personId: 'kid1',
+      requestId: asked.body.pending.id,
+    });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.body.totalStars, 5, 'approval must not charge a second time');
+    assert.equal(approved.body.rewardHistory.length, 1);
+    assert.equal(approved.body.rewardHistory[0].name, 'Ice cream trip');
+    assert.deepEqual(approved.body.pendingRedemptions, []);
+
+    const kid = await kidFromApi();
+    assert.equal(kid.totalStars, 5);
+    assert.deepEqual(kid.pendingRedemptions, []);
+  });
+
+  await test('denying a request puts the held stars back', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+
+    const denied = await post('/api/chores/redeem/deny', {
+      personId: 'kid1',
+      requestId: asked.body.pending.id,
+    });
+    assert.equal(denied.status, 200);
+    assert.equal(denied.body.totalStars, 20);
+    assert.deepEqual(denied.body.pendingRedemptions, []);
+
+    const kid = await kidFromApi();
+    assert.equal(kid.totalStars, 20);
+    assert.deepEqual(kid.rewardHistory, []);
+  });
+
+  await test('a request can only be answered once', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    const requestId = asked.body.pending.id;
+
+    assert.equal((await post('/api/chores/redeem/approve', { personId: 'kid1', requestId })).status, 200);
+    assert.equal((await post('/api/chores/redeem/approve', { personId: 'kid1', requestId })).status, 409);
+    assert.equal((await post('/api/chores/redeem/deny', { personId: 'kid1', requestId })).status, 409);
+    assert.equal((await kidFromApi()).totalStars, 5, 'a stale approve must not charge again');
+  });
+
+  await test('the grown-up flag can be set on a reward and cleared again', async () => {
+    writeSeed({ stars: 0 });
+    const on = await post('/api/chores/rewards/needs-approval', {
+      personId: 'kid1', rewardId: 'r1', needsApproval: true,
+    });
+    assert.equal(on.status, 200);
+    assert.equal(on.body.reward.needsApproval, true);
+    assert.equal((await kidFromApi()).rewards[0].needsApproval, true);
+
+    const off = await post('/api/chores/rewards/needs-approval', {
+      personId: 'kid1', rewardId: 'r1', needsApproval: false,
+    });
+    assert.equal(off.body.reward.needsApproval, undefined);
   });
 
   await test('redemption dates show the year only outside the current year', async () => {
