@@ -151,11 +151,15 @@ function badgeLabel(days, prestige) {
   return days === 100 && prestige > 1 ? `🏅 100-day streak ×${prestige}` : `🏅 ${days}-day streak`;
 }
 
-// "Dec 2" for the redemption history — the year is noise in a list that only
-// holds the last few.
+// "Dec 2" for the redemption history — the year is noise for this year's
+// treats, but a record from an earlier year needs it to make sense.
 function redeemedOn(iso) {
   if (!iso) return '';
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const date = new Date(iso);
+  const thisYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(undefined, thisYear
+    ? { month: 'short', day: 'numeric' }
+    : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 // Tells everyone that chores aren't expected right now, so a quiet board reads
@@ -344,7 +348,7 @@ function HouseCelebration({ names, onDismiss }) {
 
 // Rewards aren't once a day like the chore cards: this one fires whenever a
 // kid spends stars, so it says what they picked, what it cost, and what's left.
-function RewardCelebration({ reward, onDismiss }) {
+function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
   const isDark = useIsDarkTheme();
   const nameColor = accentText(reward.color, isDark, 4.5, 0.08);
   return (
@@ -369,6 +373,16 @@ function RewardCelebration({ reward, onDismiss }) {
           Spent {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
         </div>
       </div>
+      {reward.redemptionId ? (
+        <button
+          style={s.undoBtn}
+          onClick={onUndo}
+          disabled={undoing}
+          aria-label="Undo this redemption"
+        >
+          {undoing ? 'Undoing…' : '↩ Undo'}
+        </button>
+      ) : null}
     </CelebrationShell>
   );
 }
@@ -390,6 +404,7 @@ export default function Chores({ compact = false }) {
   // The reward card, the one celebration that can fire more than once a day.
   const [rewardDone, setRewardDone] = useState(null);
   const dismissRewardDone = useCallback(() => setRewardDone(null), []);
+  const [undoing, setUndoing] = useState(false);
   // Compact (Home panel) cards only — which ones are collapsed, keyed by
   // personId or 'grabs'. Everything starts expanded.
   const [collapsedCards, setCollapsedCards] = useState(() => new Set());
@@ -506,6 +521,8 @@ export default function Chores({ compact = false }) {
     }));
     triggerCelebration(reward.id);
     setRewardDone({
+      personId: person.id,
+      redemptionId: res.redeemed ? res.redeemed.id : null,
       name: person.name,
       color: personColors[person.id] || person.color,
       photoUrl: person.photoUrl,
@@ -514,6 +531,30 @@ export default function Chores({ compact = false }) {
       stars: reward.starsRequired,
       remainingStars: res.remainingStars,
     });
+  }
+
+  // A mis-tap on Redeem is the one mistake that costs stars, so the card that
+  // just appeared can put them back. Only the live card offers this, and the
+  // server accepts only the newest redemption, so an old card can't claw back a
+  // past treat.
+  async function undoRedemption() {
+    if (!rewardDone || !rewardDone.redemptionId || undoing) return;
+    setUndoing(true);
+    try {
+      const res = await api.undoRedeemReward(rewardDone.personId, rewardDone.redemptionId);
+      if (!res.ok) return;
+      setData(prev => ({
+        ...prev,
+        people: prev.people.map(p => p.id !== rewardDone.personId ? p : {
+          ...p,
+          totalStars: res.totalStars,
+          rewardHistory: res.rewardHistory,
+        }),
+      }));
+      setRewardDone(null);
+    } finally {
+      setUndoing(false);
+    }
   }
 
   // A history row replays that redemption's card. It spends and records
@@ -589,7 +630,7 @@ export default function Chores({ compact = false }) {
     return (
       <div style={s.compactWrap}>
         {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
-        {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} />}
+        {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
         {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
         {visiblePeople.length === 0 && <div style={s.empty}>No one to show here yet.</div>}
@@ -789,7 +830,7 @@ export default function Chores({ compact = false }) {
   return (
     <div style={boardStyle}>
       {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
-      {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} />}
+      {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
       {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
       <div ref={boardRef} onFocus={revealFocusedColumn} style={wrapStyle}>
@@ -1300,5 +1341,11 @@ const s = {
   celebrationBtn: {
     marginTop: rem(4), padding: rem('9px 22px'), borderRadius: 10,
     fontSize: rem(15), fontWeight: 700, border: 'none', cursor: 'pointer',
+  },
+  undoBtn: {
+    padding: rem('7px 16px'), borderRadius: 10,
+    fontSize: rem(13), fontWeight: 700, cursor: 'pointer',
+    background: 'var(--surface2)', color: 'var(--text-2)',
+    border: '0.5px solid var(--border)',
   },
 };

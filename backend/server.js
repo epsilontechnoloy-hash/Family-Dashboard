@@ -2649,6 +2649,25 @@ app.post('/api/chores/redeem', (req, res) => {
   res.json({ ok: true, remainingStars: person.totalStars, redeemed, rewardHistory: person.rewardHistory });
 });
 
+// A mis-tap on Redeem is the one mistake that costs stars, so it can be taken
+// back. Only the newest redemption can be undone: an old card replaying a
+// treat that already happened must not claw those stars back.
+app.post('/api/chores/redeem/undo', (req, res) => {
+  const { personId, redemptionId } = req.body;
+  const data = readJSON(FILES.chores, { people: [] });
+  const person = data.people.find(p => p.id === personId);
+  if (!person) return res.status(404).json({ error: 'Person not found' });
+  const history = Array.isArray(person.rewardHistory) ? person.rewardHistory : [];
+  const last = history[history.length - 1];
+  if (!last || last.id !== redemptionId) {
+    return res.status(409).json({ error: 'Only the newest redemption can be undone' });
+  }
+  person.rewardHistory = history.slice(0, -1);
+  person.totalStars = (person.totalStars || 0) + (last.stars || 0);
+  writeJSON(FILES.chores, data);
+  res.json({ ok: true, totalStars: person.totalStars, rewardHistory: person.rewardHistory });
+});
+
 app.post('/api/chores/rewards/add', (req, res) => {
   const { personId, name, starsRequired, emoji } = req.body;
   const data = readJSON(FILES.chores, { people: [] });

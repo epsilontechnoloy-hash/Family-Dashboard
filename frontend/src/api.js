@@ -56,6 +56,7 @@ export const api = {
   deleteUpForGrabsChore: (choreId) => del(`/chores/up-for-grabs/${choreId}`),
   setUpForGrabsStars: (choreId, stars) => post('/chores/up-for-grabs/set-stars', { choreId, stars }),
   redeemReward: (personId, rewardId) => post('/chores/redeem', { personId, rewardId }),
+  undoRedeemReward: (personId, redemptionId) => post('/chores/redeem/undo', { personId, redemptionId }),
   addReward: (personId, name, starsRequired, emoji) => post('/chores/rewards/add', { personId, name, starsRequired, emoji }),
   updateRewardEmoji: (personId, rewardId, emoji) => post('/chores/rewards/emoji', { personId, rewardId, emoji }),
   deleteReward: (personId, rewardId) => del(`/chores/rewards/${personId}/${rewardId}`),
