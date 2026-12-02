@@ -329,7 +329,7 @@ const HOME_PANEL_IDS = ['chores', 'routines', 'tasks'];
 // flag an incomplete routine as overdue and to auto-collapse a completed one.
 const DEFAULT_ROUTINE_TIME_CUTOFFS = { morning: '11:00', afternoon: '17:00', evening: '21:00', bedtime: '23:59' };
 const VALID_CALENDAR_VIEWS = ['day', 'week', '2week', 'month'];
-const DEFAULT_GENERAL_SETTINGS = { hiddenNavItems: [], hiddenHomePanels: [], navLabels: {}, countdownHideAfterDays: 1, routineTimeCutoffs: DEFAULT_ROUTINE_TIME_CUTOFFS, homeCalendarView: 'month', hideRecipeSourceLinks: false, showMealsOnHome: false };
+const DEFAULT_GENERAL_SETTINGS = { hiddenNavItems: [], hiddenHomePanels: [], navLabels: {}, countdownHideAfterDays: 1, routineTimeCutoffs: DEFAULT_ROUTINE_TIME_CUTOFFS, homeCalendarView: 'month', hideRecipeSourceLinks: false, showMealsOnHome: false, showChoreCelebration: true };
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 // Keeps only entries whose key is a real nav item and whose value is a
@@ -2270,8 +2270,11 @@ app.post('/api/chores/toggle', (req, res) => {
   const today = localDateKey(new Date());
   const allDailyDone = dailyChores.length > 0
     && dailyChores.every(c => chorePeriods(c).every(p => !!c.periodDone[p]));
+  // Manage → General can switch the card off; while it's off the day isn't
+  // marked as celebrated, so switching it back on mid-day still works.
+  const celebrateEnabled = readJSON(FILES.generalSettings, DEFAULT_GENERAL_SETTINGS).showChoreCelebration !== false;
   let celebrate = false;
-  if (!wasDone && chore.reset === 'daily' && allDailyDone
+  if (!wasDone && chore.reset === 'daily' && allDailyDone && celebrateEnabled
     && person.celebrationOn !== today && isChildPerson(personId)) {
     person.celebrationOn = today;
     celebrate = true;
@@ -3701,7 +3704,7 @@ app.get('/api/settings/general', (req, res) => {
 
 app.post('/api/settings/general', (req, res) => {
   const current = readJSON(FILES.generalSettings, DEFAULT_GENERAL_SETTINGS);
-  const { hiddenNavItems, hiddenHomePanels, navLabels, countdownHideAfterDays, routineTimeCutoffs, homeCalendarView, hideRecipeSourceLinks, showMealsOnHome } = req.body;
+  const { hiddenNavItems, hiddenHomePanels, navLabels, countdownHideAfterDays, routineTimeCutoffs, homeCalendarView, hideRecipeSourceLinks, showMealsOnHome, showChoreCelebration } = req.body;
   const parsedHideAfterDays = Number(countdownHideAfterDays);
   const settings = {
     hiddenNavItems: Array.isArray(hiddenNavItems)
@@ -3726,6 +3729,9 @@ app.post('/api/settings/general', (req, res) => {
     showMealsOnHome: showMealsOnHome !== undefined
       ? !!showMealsOnHome
       : (current.showMealsOnHome || false),
+    showChoreCelebration: showChoreCelebration !== undefined
+      ? !!showChoreCelebration
+      : (current.showChoreCelebration !== false),
   };
   writeJSON(FILES.generalSettings, settings);
   res.json({ ok: true, settings });

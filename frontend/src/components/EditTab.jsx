@@ -172,6 +172,8 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
   const [labelDraft, setLabelDraft] = useState('');
   const [countdownHideAfterDays, setCountdownHideAfterDays] = useState(null);
   const [savingCountdownDays, setSavingCountdownDays] = useState(false);
+  const [showChoreCelebration, setShowChoreCelebration] = useState(true);
+  const [savingCelebration, setSavingCelebration] = useState(false);
 
   useEffect(() => {
     api.getGeneralSettings().then(res => {
@@ -179,6 +181,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
       setHiddenHomePanels(res.hiddenHomePanels || []);
       setNavLabels(res.navLabels || {});
       setCountdownHideAfterDays(res.countdownHideAfterDays ?? 1);
+      setShowChoreCelebration(res.showChoreCelebration !== false);
     }).catch(console.error);
   }, []);
 
@@ -278,6 +281,18 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
     setThemeOverride(value);
   }
 
+  async function toggleChoreCelebration() {
+    const next = !showChoreCelebration;
+    setShowChoreCelebration(next);
+    setSavingCelebration(true);
+    try {
+      const res = await api.saveGeneralSettings({ showChoreCelebration: next });
+      onGeneralSettingsSaved?.(res.settings);
+    } finally {
+      setSavingCelebration(false);
+    }
+  }
+
   async function saveCountdownHideAfterDays() {
     const n = Number(countdownHideAfterDays);
     if (!Number.isFinite(n) || n < 0) return;
@@ -357,6 +372,25 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
               checked={!hiddenHomePanels.includes('routines')}
               onChange={() => toggleHomePanel('routines')}
               disabled={savingHomePanel}
+              style={s.toggleCheckbox}
+            />
+          </label>
+        </div>
+      </div>
+
+      <div style={s.card}>
+        <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>
+          <Icon name="check-square" size={18} /> Chores
+        </div>
+        <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>Kids get a card with confetti when they finish every daily chore they have for the day.</div>
+        <div style={s.list}>
+          <label style={{ ...s.row, cursor: 'pointer', opacity: savingCelebration ? 0.6 : 1 }}>
+            <span style={s.rowName}>All-chores-done celebration</span>
+            <input
+              type="checkbox"
+              checked={showChoreCelebration}
+              onChange={toggleChoreCelebration}
+              disabled={savingCelebration}
               style={s.toggleCheckbox}
             />
           </label>
