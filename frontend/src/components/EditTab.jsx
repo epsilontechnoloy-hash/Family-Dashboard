@@ -1416,6 +1416,7 @@ function RoutinesEditor({ isMobile }) {
           />
           <select
             style={{ ...s.select, ...(isMobile ? s.fullWidthInput : {}) }}
+            aria-label="Time of day"
             value={newDraft.timeOfDay}
             onChange={e => setNewDraft(prev => ({ ...prev, timeOfDay: e.target.value }))}
           >
@@ -1457,12 +1458,14 @@ function RoutinesEditor({ isMobile }) {
           <div key={tod} style={s.card}>
             <div style={s.personName}>{capitalize(tod)}</div>
             {items.map(routine => (
-              <div key={routine.id} style={s.countdownEditBlock}>
+              // A routine card repeats the same controls as every other routine,
+              // so it is a group named after the routine.
+              <div key={routine.id} style={s.countdownEditBlock} role="group" aria-label={routine.title || 'Routine'}>
                 <div style={s.routineCardHead}>
                   <div style={s.rowName}>{routine.title}</div>
                   <span style={s.rowReset}>{routine.steps.length} step{routine.steps.length === 1 ? '' : 's'}</span>
-                  <button style={s.trashBtn} onClick={() => startEdit(routine)} title="Edit routine"><Icon name="pencil" size={16} /></button>
-                  <button style={s.trashBtn} onClick={() => deleteRoutine(routine.id)} title="Delete routine"><Icon name="trash" size={16} /></button>
+                  <button style={s.trashBtn} onClick={() => startEdit(routine)} title="Edit routine" aria-label={`Edit ${routine.title || 'this routine'}`}><Icon name="pencil" size={16} /></button>
+                  <button style={s.trashBtn} onClick={() => deleteRoutine(routine.id)} title="Delete routine" aria-label={`Delete ${routine.title || 'this routine'}`}><Icon name="trash" size={16} /></button>
                 </div>
                 <div style={s.peopleBadgesRow}>{renderPeopleBadges(routine.people)}</div>
 
@@ -1495,7 +1498,7 @@ function RoutinesEditor({ isMobile }) {
                   {routine.steps.map(step => (
                     <div key={step.id} style={s.row}>
                       <span style={s.rowName}>{step.name}</span>
-                      <button style={s.trashBtn} onClick={() => removeStep(routine.id, step.id)} title="Delete step"><Icon name="trash" size={16} /></button>
+                      <button style={s.trashBtn} onClick={() => removeStep(routine.id, step.id)} title="Delete step" aria-label={`Delete step ${step.name} from ${routine.title || 'this routine'}`}><Icon name="trash" size={16} /></button>
                     </div>
                   ))}
                   {routine.steps.length === 0 && <div style={s.emptySmall}>No steps yet</div>}
@@ -1506,11 +1509,12 @@ function RoutinesEditor({ isMobile }) {
                     style={s.nameInput}
                     type="text"
                     placeholder="New step name"
+                    aria-label={`New step for ${routine.title || 'this routine'}`}
                     value={getStepDraft(routine.id)}
                     onChange={e => setStepDraft(routine.id, e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') addStep(routine.id); }}
                   />
-                  <button style={s.addBtn} onClick={() => addStep(routine.id)}>+ Step</button>
+                  <button style={s.addBtn} onClick={() => addStep(routine.id)} aria-label={`Add step to ${routine.title || 'this routine'}`}>+ Step</button>
                 </div>
               </div>
             ))}
