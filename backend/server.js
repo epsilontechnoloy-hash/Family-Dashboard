@@ -65,6 +65,20 @@ const GROWN_UP_ROUTES = [
   ['POST', /^\/api\/chores\/up-for-grabs\/(add|edit|reorder|reset|set-stars)$/],
   ['DELETE', /^\/api\/chores\/up-for-grabs\/[^/]+$/],
   ['DELETE', /^\/api\/chores\/[^/]+\/[^/]+$/],
+  ['POST', /^\/api\/settings\/weather-location$/],
+  ['POST', /^\/api\/photos\/settings$/],
+  ['POST', /^\/api\/google-oauth-config$/],
+  ['DELETE', /^\/api\/auth\/google\/accounts\/[^/]+$/],
+  ['POST', /^\/api\/google-events\/calendars$/],
+  ['POST', /^\/api\/calendars$/],
+  // "refresh" is a read, not an :id save — the handlers rely on that too.
+  ['POST', /^\/api\/calendars\/(?!refresh$)[^/]+$/],
+  ['DELETE', /^\/api\/calendars\/[^/]+$/],
+  ['POST', /^\/api\/ics-feeds$/],
+  ['POST', /^\/api\/ics-feeds\/(?!refresh$)[^/]+$/],
+  ['DELETE', /^\/api\/ics-feeds\/[^/]+$/],
+  ['POST', /^\/api\/mealie\/settings$/],
+  ['POST', /^\/api\/spoonacular\/settings$/],
 ];
 const grownUpTokens = new Map(); // token -> expiry
 

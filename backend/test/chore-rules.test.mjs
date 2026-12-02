@@ -469,6 +469,33 @@ try {
     assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN, currentPin: '9753' })).status, 200);
   });
 
+  await test('weather, screensaver, calendar and recipe saves take the unlock too', async () => {
+    const weather = { lat: 40.7, lon: -74, label: 'New York' };
+    const calendar = { name: 'School', url: 'https://example.com/a.ics' };
+    const spoonacular = { apiKey: 'abc' };
+    const mealie = { url: 'https://mealie.example', apiToken: 'xyz' };
+
+    assert.equal((await post('/api/settings/weather-location', weather)).status, 401);
+    assert.equal((await post('/api/photos/settings', { inactivityMinutes: 5 })).status, 401);
+    assert.equal((await post('/api/calendars', calendar)).status, 401);
+    assert.equal((await post('/api/ics-feeds', { name: 'Team', url: 'https://example.com/b.ics' })).status, 401);
+    assert.equal((await post('/api/google-oauth-config', { clientId: 'a', clientSecret: 'b', redirectUri: 'https://x' })).status, 401);
+    assert.equal((await post('/api/google-events/calendars', { accountId: 'a', calendars: [] })).status, 401);
+    assert.equal((await post('/api/spoonacular/settings', spoonacular)).status, 401);
+    assert.equal((await post('/api/mealie/settings', mealie)).status, 401);
+
+    // Refreshing is a read, not a save, so it stays open.
+    assert.equal((await post('/api/calendars/refresh', {})).status, 200);
+    assert.equal((await post('/api/ics-feeds/refresh', {})).status, 200);
+
+    const token = await unlockPin();
+    assert.equal((await post('/api/settings/weather-location', weather, token)).status, 200);
+    assert.equal((await post('/api/photos/settings', { inactivityMinutes: 5 }, token)).status, 200);
+    assert.equal((await post('/api/calendars', calendar, token)).status, 200);
+    assert.equal((await post('/api/spoonacular/settings', spoonacular, token)).status, 200);
+    assert.equal((await post('/api/mealie/settings', mealie, token)).status, 200);
+  });
+
   await test('a reward that needs a grown-up holds the stars and waits', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const res = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });

@@ -47,7 +47,7 @@ function getStoredSubTab() {
 // change people, chores, rewards or general settings. The unlock lives on this
 // visit only: a reload asks again, and the server checks the token it hands
 // out on every settings save.
-function GrownUpGate({ unlocked, onUnlock, children }) {
+function GrownUpGate({ unlocked, onUnlock, children, notice }) {
   const [isSet, setIsSet] = useState(null);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -191,6 +191,7 @@ function GrownUpGate({ unlocked, onUnlock, children }) {
         Enter the grown-up PIN to change people, chores or settings.
         Changing the PIN also prints a fresh recovery code.
       </div>
+      {notice && <div role="alert" style={s.errorText}>{notice}</div>}
       <div style={{ display: 'flex', gap: rem(8), alignItems: 'center', flexWrap: 'wrap' }}>
         <input
           ref={pinRef}
@@ -267,17 +268,32 @@ export default function EditTab({ onPreviewScreensaver, onScreensaverSettingsSav
   // One unlock per Manage visit; every settings save takes the token it hands
   // out.
   const [grownUpUnlocked, setGrownUpUnlocked] = useState(false);
+  const [grownUpNotice, setGrownUpNotice] = useState('');
   const { isMobile } = useScreenSize();
 
   useEffect(() => {
     localStorage.setItem('manageSubTab', subTab);
   }, [subTab]);
 
+  // A save refused with 401 means the unlock ran out, so the PIN prompt comes
+  // back instead of leaving only the failed save's error on screen.
+  useEffect(() => {
+    api.onGrownUpExpired(() => {
+      setGrownUpUnlocked(false);
+      setGrownUpNotice('Your unlock ran out. Enter the grown-up PIN to keep saving.');
+    });
+    return () => api.onGrownUpExpired(null);
+  }, []);
+
   return (
     <div style={s.wrap}>
       <SubNav subTab={subTab} setSubTab={setSubTab} isMobile={isMobile} />
       <div style={{ ...s.body, ...(isMobile ? s.bodyMobile : {}) }}>
-        <GrownUpGate unlocked={grownUpUnlocked} onUnlock={() => setGrownUpUnlocked(true)}>
+        <GrownUpGate
+          unlocked={grownUpUnlocked}
+          onUnlock={() => { setGrownUpUnlocked(true); setGrownUpNotice(''); }}
+          notice={grownUpNotice}
+        >
           {subTab === 'general' && (
             <GeneralEditor
               isMobile={isMobile}

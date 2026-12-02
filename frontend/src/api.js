@@ -13,6 +13,16 @@ function rememberGrownUpUnlock(res) {
   return res;
 }
 
+let grownUpExpiredHandler = null;
+
+// A save refused because the unlock ran out must bring the PIN prompt back,
+// not just leave its error behind.
+function noteGrownUpResult(res) {
+  if (res.status !== 401) return;
+  grownUpToken = null;
+  if (grownUpExpiredHandler) grownUpExpiredHandler();
+}
+
 async function get(path) {
   const r = await fetch(BASE + path);
   if (!r.ok) {
@@ -28,6 +38,7 @@ async function post(path, body) {
     headers: grownUpHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body),
   });
+  noteGrownUpResult(r);
   if (!r.ok) {
     const errBody = await r.json().catch(() => ({}));
     throw new Error(errBody.error || `POST ${path} failed: ${r.status}`);
@@ -37,6 +48,7 @@ async function post(path, body) {
 
 async function del(path) {
   const r = await fetch(BASE + path, { method: 'DELETE', headers: grownUpHeaders() });
+  noteGrownUpResult(r);
   if (!r.ok) throw new Error(`DELETE ${path} failed: ${r.status}`);
   return r.json();
 }
@@ -73,6 +85,7 @@ export const api = {
   approveRedemption: (personId, requestId, pin) => post('/chores/redeem/approve', { personId, requestId, pin }),
   denyRedemption: (personId, requestId, pin) => post('/chores/redeem/deny', { personId, requestId, pin }),
   cancelRedemption: (personId, requestId) => post('/chores/redeem/cancel', { personId, requestId }),
+  onGrownUpExpired: (handler) => { grownUpExpiredHandler = handler; },
   getGrownUpPin: () => get('/settings/grown-up-pin'),
   setGrownUpPin: (pin, currentPin) => post('/settings/grown-up-pin', { pin, currentPin }).then(rememberGrownUpUnlock),
   verifyGrownUpPin: (pin) => post('/settings/grown-up-pin/verify', { pin }).then(rememberGrownUpUnlock),
@@ -125,6 +138,7 @@ export const api = {
     const formData = new FormData();
     formData.append('photo', blob, 'avatar.png');
     const r = await fetch(`${BASE}/people/${id}/photo`, { method: 'POST', headers: grownUpHeaders(), body: formData });
+    noteGrownUpResult(r);
     if (!r.ok) {
       const body = await r.json().catch(() => ({}));
       throw new Error(body.error || `POST /people/${id}/photo failed: ${r.status}`);
