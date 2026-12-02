@@ -96,7 +96,7 @@ const port = await freePort();
 const base = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, ['server.js'], {
   cwd: BACKEND_DIR,
-  env: { ...process.env, TZ: 'UTC', DATA_DIR: dataDir, PORT: String(port) },
+  env: { ...process.env, TZ: 'UTC', DATA_DIR: dataDir, PORT: String(port), GROWN_UP_PIN_LOCK_MS: '250' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let serverLog = '';
@@ -298,6 +298,49 @@ try {
     const stored = JSON.parse(fs.readFileSync(path.join(dataDir, 'grown-up-pin.json'), 'utf8'));
     assert.ok(stored.salt && stored.hash);
     assert.ok(!JSON.stringify(stored).includes(PIN), 'the PIN itself must not be stored or returned');
+  });
+
+  await test('changing or clearing the PIN takes the current one', async () => {
+    const noCurrent = await post('/api/settings/grown-up-pin', { pin: '1357' });
+    assert.equal(noCurrent.status, 403);
+    const wrongCurrent = await post('/api/settings/grown-up-pin', { pin: '1357', currentPin: '0000' });
+    assert.equal(wrongCurrent.status, 403);
+    assert.equal(
+      (await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status,
+      200,
+      'a failed change must leave the old PIN working',
+    );
+
+    const changed = await post('/api/settings/grown-up-pin', { pin: '1357', currentPin: PIN });
+    assert.equal(changed.status, 200);
+    assert.equal((await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status, 403);
+    assert.equal((await post('/api/settings/grown-up-pin/verify', { pin: '1357' })).status, 200);
+
+    assert.equal((await post('/api/settings/grown-up-pin', { pin: '' })).status, 403);
+    const cleared = await post('/api/settings/grown-up-pin', { pin: '', currentPin: '1357' });
+    assert.equal(cleared.status, 200);
+    assert.equal((await get('/api/settings/grown-up-pin')).isSet, false);
+
+    // Put it back for the rest of the suite.
+    assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN })).status, 200);
+  });
+
+  await test('five wrong tries lock the PIN until the lock runs out', async () => {
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      const res = await post('/api/chores/redeem/approve', {
+        personId: 'kid1', requestId: 'nope', pin: '0000',
+      });
+      assert.equal(res.status, attempt < 5 ? 403 : 429, `attempt ${attempt}`);
+    }
+    assert.equal(
+      (await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status,
+      429,
+      'even the right PIN is refused while locked',
+    );
+
+    // The lock is 250ms in this run instead of the five minutes in production.
+    await new Promise(resolve => setTimeout(resolve, 350));
+    assert.equal((await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status, 200);
   });
 
   await test('a reward that needs a grown-up holds the stars and waits', async () => {

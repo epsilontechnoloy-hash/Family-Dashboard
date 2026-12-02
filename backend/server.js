@@ -2624,12 +2624,53 @@ app.post('/api/chores/up-for-grabs/set-stars', (req, res) => {
 // Answering a "needs a grown-up" request takes the household PIN, so a kid
 // can't approve their own treat. Only a salted hash is stored, and it is never
 // sent back to a client.
+const PIN_MAX_ATTEMPTS = 5;
+// A 4-digit code is only 10,000 guesses, so wrong tries are counted and five
+// in a row lock the PIN for a few minutes. The lock is shortened for tests.
+const PIN_LOCK_MS = Number(process.env.GROWN_UP_PIN_LOCK_MS) > 0
+  ? Number(process.env.GROWN_UP_PIN_LOCK_MS)
+  : 5 * 60 * 1000;
+
+// Returns 'ok', 'wrong', 'locked' or 'unset', and keeps the attempt count in
+// the PIN file. A correct PIN clears it.
 function checkGrownUpPin(pin) {
   const record = readJSON(FILES.grownUpPin, null);
-  if (!record || !record.hash || !record.salt || typeof pin !== 'string') return false;
-  const attempt = scryptSync(pin, record.salt, 32);
-  const stored = Buffer.from(record.hash, 'hex');
-  return stored.length === attempt.length && timingSafeEqual(stored, attempt);
+  if (!record || !record.hash || !record.salt) return 'unset';
+  if (record.lockedUntil && Date.now() < record.lockedUntil) return 'locked';
+
+  const ok = typeof pin === 'string' && (() => {
+    const attempt = scryptSync(pin, record.salt, 32);
+    const stored = Buffer.from(record.hash, 'hex');
+    return stored.length === attempt.length && timingSafeEqual(stored, attempt);
+  })();
+
+  if (ok) {
+    if (record.failed || record.lockedUntil) {
+      writeJSON(FILES.grownUpPin, { salt: record.salt, hash: record.hash });
+    }
+    return 'ok';
+  }
+
+  const failed = (record.failed || 0) + 1;
+  if (failed >= PIN_MAX_ATTEMPTS) {
+    writeJSON(FILES.grownUpPin, {
+      salt: record.salt,
+      hash: record.hash,
+      failed: 0,
+      lockedUntil: Date.now() + PIN_LOCK_MS,
+    });
+    return 'locked';
+  }
+  writeJSON(FILES.grownUpPin, { salt: record.salt, hash: record.hash, failed });
+  return 'wrong';
+}
+
+function sendPinRefusal(res, status) {
+  if (status === 'unset') return res.status(409).json({ error: 'No grown-up PIN is set yet.' });
+  if (status === 'locked') {
+    return res.status(429).json({ error: 'Too many wrong tries. Wait a few minutes, then try again.' });
+  }
+  return res.status(403).json({ error: 'That PIN is not right.' });
 }
 
 // Reward redemption
@@ -2701,9 +2742,8 @@ app.post('/api/chores/redeem/undo', (req, res) => {
 
 app.post('/api/chores/redeem/approve', (req, res) => {
   const { personId, requestId, pin } = req.body;
-  if (!checkGrownUpPin(pin)) {
-    return res.status(403).json({ error: 'A grown-up PIN is needed to answer this request.' });
-  }
+  const pinStatus = checkGrownUpPin(pin);
+  if (pinStatus !== 'ok') return sendPinRefusal(res, pinStatus);
   const data = readJSON(FILES.chores, { people: [] });
   const person = data.people.find(p => p.id === personId);
   if (!person) return res.status(404).json({ error: 'Person not found' });
@@ -2734,9 +2774,8 @@ app.post('/api/chores/redeem/approve', (req, res) => {
 
 app.post('/api/chores/redeem/deny', (req, res) => {
   const { personId, requestId, pin } = req.body;
-  if (!checkGrownUpPin(pin)) {
-    return res.status(403).json({ error: 'A grown-up PIN is needed to answer this request.' });
-  }
+  const pinStatus = checkGrownUpPin(pin);
+  if (pinStatus !== 'ok') return sendPinRefusal(res, pinStatus);
   const data = readJSON(FILES.chores, { people: [] });
   const person = data.people.find(p => p.id === personId);
   if (!person) return res.status(404).json({ error: 'Person not found' });
@@ -3992,14 +4031,33 @@ app.get('/api/settings/grown-up-pin', (req, res) => {
   res.json({ isSet: !!(record && record.hash) });
 });
 
+// Setting the first PIN is open; changing or clearing it takes the current
+// PIN, so a kid can't simply reset the gate from Manage.
 app.post('/api/settings/grown-up-pin', (req, res) => {
-  const pin = String(req.body.pin || '');
-  if (!/^\d{4,8}$/.test(pin)) {
+  const { pin, currentPin } = req.body;
+  const record = readJSON(FILES.grownUpPin, null);
+  if (record && record.hash) {
+    const status = checkGrownUpPin(currentPin);
+    if (status !== 'ok') return sendPinRefusal(res, status);
+  }
+
+  const next = String(pin ?? '');
+  if (next === '') {
+    writeJSON(FILES.grownUpPin, null);
+    return res.json({ ok: true, isSet: false });
+  }
+  if (!/^\d{4,8}$/.test(next)) {
     return res.status(400).json({ error: 'Use 4 to 8 digits.' });
   }
   const salt = randomBytes(16).toString('hex');
-  writeJSON(FILES.grownUpPin, { salt, hash: scryptSync(pin, salt, 32).toString('hex') });
+  writeJSON(FILES.grownUpPin, { salt, hash: scryptSync(next, salt, 32).toString('hex') });
   res.json({ ok: true, isSet: true });
+});
+
+app.post('/api/settings/grown-up-pin/verify', (req, res) => {
+  const status = checkGrownUpPin(req.body.pin);
+  if (status !== 'ok') return sendPinRefusal(res, status);
+  res.json({ ok: true });
 });
 
 app.get('/api/settings/general', (req, res) => {

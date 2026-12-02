@@ -43,8 +43,78 @@ function getStoredSubTab() {
   return VALID_SUB_TAB_IDS.includes(stored) ? stored : 'general';
 }
 
+// Chores and reward settings sit behind the grown-up PIN once one is set, so a
+// kid can't unflag a reward, change its cost, or reset the gate from Manage.
+// The unlock lives on this visit only; a reload asks again.
+function GrownUpGate({ unlocked, onUnlock, children }) {
+  const [isSet, setIsSet] = useState(null);
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pinRef = useRef(null);
+
+  useEffect(() => {
+    api.getGrownUpPin().then(res => setIsSet(!!res.isSet)).catch(() => setIsSet(false));
+  }, []);
+
+  useEffect(() => {
+    if (isSet && !unlocked) pinRef.current?.focus();
+  }, [isSet, unlocked]);
+
+  async function unlock() {
+    if (!/^\d{4,8}$/.test(pin)) {
+      setError('Enter the grown-up PIN.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await api.verifyGrownUpPin(pin);
+      setPin('');
+      onUnlock();
+    } catch (err) {
+      setError(err.message || 'That PIN is not right.');
+      setPin('');
+      pinRef.current?.focus();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (isSet === null) return null;
+  if (!isSet || unlocked) return children;
+  return (
+    <div style={s.card}>
+      <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>🔒 Grown-up settings</div>
+      <div style={{ ...s.emptySmall, marginBottom: rem(10) }}>
+        Enter the grown-up PIN to change chores, rewards or the PIN itself.
+      </div>
+      <div style={{ display: 'flex', gap: rem(8), alignItems: 'center', flexWrap: 'wrap' }}>
+        <input
+          ref={pinRef}
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={8}
+          aria-label="Grown-up PIN to unlock Manage"
+          placeholder="PIN"
+          style={{ ...s.select, flex: '1 1 130px', minWidth: 0 }}
+          value={pin}
+          onChange={e => { setPin(e.target.value.replace(/\D/g, '')); setError(''); }}
+          onKeyDown={e => { if (e.key === 'Enter') unlock(); }}
+        />
+        <button type="button" style={s.addBtn} onClick={unlock} disabled={busy}>Unlock</button>
+      </div>
+      {error && <span role="alert" style={s.errorText}>{error}</span>}
+    </div>
+  );
+}
+
 export default function EditTab({ onPreviewScreensaver, onScreensaverSettingsSaved, onGeneralSettingsSaved }) {
   const [subTab, setSubTab] = useState(getStoredSubTab);
+  // One unlock per Manage visit, shared by the Chores tab and the Chores card
+  // in General.
+  const [grownUpUnlocked, setGrownUpUnlocked] = useState(false);
   const { isMobile } = useScreenSize();
 
   useEffect(() => {
@@ -55,8 +125,19 @@ export default function EditTab({ onPreviewScreensaver, onScreensaverSettingsSav
     <div style={s.wrap}>
       <SubNav subTab={subTab} setSubTab={setSubTab} isMobile={isMobile} />
       <div style={{ ...s.body, ...(isMobile ? s.bodyMobile : {}) }}>
-        {subTab === 'general' && <GeneralEditor isMobile={isMobile} onGeneralSettingsSaved={onGeneralSettingsSaved} />}
-        {subTab === 'chores' && <ChoresEditor isMobile={isMobile} />}
+        {subTab === 'general' && (
+          <GeneralEditor
+            isMobile={isMobile}
+            grownUpUnlocked={grownUpUnlocked}
+            onGrownUpUnlock={() => setGrownUpUnlocked(true)}
+            onGeneralSettingsSaved={onGeneralSettingsSaved}
+          />
+        )}
+        {subTab === 'chores' && (
+          <GrownUpGate unlocked={grownUpUnlocked} onUnlock={() => setGrownUpUnlocked(true)}>
+            <ChoresEditor isMobile={isMobile} />
+          </GrownUpGate>
+        )}
         {subTab === 'routines' && <RoutinesEditor isMobile={isMobile} />}
         {subTab === 'meals' && <MealsEditor isMobile={isMobile} onGeneralSettingsSaved={onGeneralSettingsSaved} />}
         {subTab === 'workouts' && <WorkoutsEditor />}
@@ -155,7 +236,7 @@ const THEME_OPTIONS = [
   { id: 'dark',  label: 'Always Dark' },
 ];
 
-function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
+function GeneralEditor({ isMobile, grownUpUnlocked, onGrownUpUnlock, onGeneralSettingsSaved }) {
   const [hidden, setHidden] = useState(null);
   const [savingId, setSavingId] = useState(null);
   const [hiddenHomePanels, setHiddenHomePanels] = useState(null);
@@ -181,9 +262,10 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
   const [pauseError, setPauseError] = useState('');
   const [pinSet, setPinSet] = useState(false);
   const [pinDraft, setPinDraft] = useState('');
+  const [currentPinDraft, setCurrentPinDraft] = useState('');
   const [savingPin, setSavingPin] = useState(false);
   const [pinError, setPinError] = useState('');
-  const [pinSaved, setPinSaved] = useState(false);
+  const [pinNotice, setPinNotice] = useState('');
 
   useEffect(() => {
     api.getGeneralSettings().then(res => {
@@ -330,16 +412,38 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
 
   async function saveGrownUpPin() {
     if (!/^\d{4,8}$/.test(pinDraft)) { setPinError('Use 4 to 8 digits.'); return; }
+    if (pinSet && !/^\d{4,8}$/.test(currentPinDraft)) { setPinError('Enter the current PIN.'); return; }
     setSavingPin(true);
     setPinError('');
-    setPinSaved(false);
+    setPinNotice('');
     try {
-      await api.setGrownUpPin(pinDraft);
+      await api.setGrownUpPin(pinDraft, pinSet ? currentPinDraft : undefined);
       setPinSet(true);
       setPinDraft('');
-      setPinSaved(true);
+      setCurrentPinDraft('');
+      setPinNotice('PIN saved.');
     } catch (err) {
       setPinError(err.message || 'Could not save that PIN.');
+      setCurrentPinDraft('');
+    } finally {
+      setSavingPin(false);
+    }
+  }
+
+  async function clearGrownUpPin() {
+    if (!/^\d{4,8}$/.test(currentPinDraft)) { setPinError('Enter the current PIN to clear it.'); return; }
+    setSavingPin(true);
+    setPinError('');
+    setPinNotice('');
+    try {
+      await api.setGrownUpPin('', currentPinDraft);
+      setPinSet(false);
+      setPinDraft('');
+      setCurrentPinDraft('');
+      setPinNotice('PIN cleared.');
+    } catch (err) {
+      setPinError(err.message || 'Could not clear that PIN.');
+      setCurrentPinDraft('');
     } finally {
       setSavingPin(false);
     }
@@ -444,6 +548,7 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
         </div>
       </div>
 
+      <GrownUpGate unlocked={grownUpUnlocked} onUnlock={onGrownUpUnlock}>
       <div style={s.card}>
         <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}>
           <Icon name="check-square" size={18} /> Chores
@@ -504,35 +609,69 @@ function GeneralEditor({ isMobile, onGeneralSettingsSaved }) {
           <div style={{ ...s.row, flexDirection: 'column', alignItems: 'stretch', gap: rem(8) }}>
             <span style={{ ...s.rowName, flex: 'none' }}>Grown-up PIN</span>
             <span style={s.emptySmall}>
-              Needed to answer rewards that need a grown-up. {pinSet ? 'A PIN is set.' : 'No PIN set yet.'}
+              Needed to answer rewards that need a grown-up, and to open the chores settings.{' '}
+              {pinSet ? 'A PIN is set.' : 'No PIN set yet.'}
             </span>
             <div style={{ display: 'flex', gap: rem(8), alignItems: 'center', flexWrap: 'wrap' }}>
+              {pinSet && (
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={8}
+                  aria-label="Current grown-up PIN"
+                  placeholder="Current PIN"
+                  style={{ ...s.select, flex: '1 1 120px', minWidth: 0 }}
+                  value={currentPinDraft}
+                  onChange={e => { setCurrentPinDraft(e.target.value.replace(/\D/g, '')); setPinError(''); setPinNotice(''); }}
+                  onKeyDown={e => { if (e.key === 'Enter') saveGrownUpPin(); }}
+                />
+              )}
               <input
                 type="password"
                 inputMode="numeric"
                 autoComplete="off"
                 maxLength={8}
                 aria-label="New grown-up PIN"
-                placeholder="4–8 digits"
-                style={{ ...s.select, flex: '1 1 130px', minWidth: 0 }}
+                placeholder={pinSet ? 'New PIN' : '4–8 digits'}
+                style={{ ...s.select, flex: '1 1 120px', minWidth: 0 }}
                 value={pinDraft}
-                onChange={e => { setPinDraft(e.target.value.replace(/\D/g, '')); setPinError(''); setPinSaved(false); }}
+                onChange={e => { setPinDraft(e.target.value.replace(/\D/g, '')); setPinError(''); setPinNotice(''); }}
                 onKeyDown={e => { if (e.key === 'Enter') saveGrownUpPin(); }}
               />
               <button
                 type="button"
-                style={{ ...s.addBtn, opacity: savingPin || !/^\d{4,8}$/.test(pinDraft) ? 0.6 : 1 }}
+                style={{
+                  ...s.addBtn,
+                  opacity: savingPin || !/^\d{4,8}$/.test(pinDraft) || (pinSet && !/^\d{4,8}$/.test(currentPinDraft)) ? 0.6 : 1,
+                }}
                 onClick={saveGrownUpPin}
-                disabled={savingPin || !/^\d{4,8}$/.test(pinDraft)}
+                disabled={savingPin || !/^\d{4,8}$/.test(pinDraft) || (pinSet && !/^\d{4,8}$/.test(currentPinDraft))}
               >
                 {pinSet ? 'Change PIN' : 'Set PIN'}
               </button>
+              {pinSet && (
+                <button
+                  type="button"
+                  style={{
+                    ...s.addBtn,
+                    background: 'var(--surface2)',
+                    color: 'var(--text-1)',
+                    opacity: savingPin || !/^\d{4,8}$/.test(currentPinDraft) ? 0.6 : 1,
+                  }}
+                  onClick={clearGrownUpPin}
+                  disabled={savingPin || !/^\d{4,8}$/.test(currentPinDraft)}
+                >
+                  Clear PIN
+                </button>
+              )}
             </div>
             {pinError && <span role="alert" style={s.errorText}>{pinError}</span>}
-            {pinSaved && <span style={s.emptySmall}>PIN saved.</span>}
+            {pinNotice && <span style={s.emptySmall}>{pinNotice}</span>}
           </div>
         </div>
       </div>
+      </GrownUpGate>
 
       <div style={s.card}>
         <div style={{ ...s.personName, display: 'flex', alignItems: 'center', gap: rem(8) }}><Icon name="moon" size={17} /> Display</div>
