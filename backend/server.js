@@ -1262,6 +1262,30 @@ function celebrationStreak(dates, todayKey) {
   return streak;
 }
 
+// Streak badges, in days. Awarded once and kept, so they outlive the rolling
+// history window above.
+const CHORE_BADGE_DAYS = [7, 30, 100];
+
+// The children a whole-house moment has to wait for: anyone with at least one
+// daily chore. Hidden people still count — they're only hidden from the board.
+function dailyChoreChildren(choresData, peopleData) {
+  const meta = new Map((peopleData.people || []).map(p => [p.id, p]));
+  return (choresData.people || [])
+    .filter(p => {
+      const personMeta = meta.get(p.id) || {};
+      const type = personMeta.type || (p.id.startsWith('kid') ? 'child' : 'adult');
+      return type === 'child' && (p.chores || []).some(c => c.reset === 'daily');
+    })
+    .map(p => {
+      const personMeta = meta.get(p.id) || {};
+      const daily = (p.chores || []).filter(c => c.reset === 'daily');
+      return {
+        name: personMeta.name || p.name || 'Someone',
+        done: daily.every(c => chorePeriods(c).every(period => !!c.periodDone[period])),
+      };
+    });
+}
+
 // The same chore can legitimately run at more than one time of day, so a shared
 // name only means "same chore" when the two occurrences share a period. "Wipe
 // table" in the morning and again at night are separate jobs.
@@ -2298,12 +2322,33 @@ app.post('/api/chores/toggle', (req, res) => {
     : (person.celebrationOn ? [person.celebrationOn] : []);
   let celebrate = false;
   let streak = 0;
+  let newBadge = null;
   if (!wasDone && chore.reset === 'daily' && allDailyDone && celebrateEnabled
     && !celebrated.includes(today) && isChildPerson(personId)) {
     person.celebrationDates = [...celebrated, today].slice(-CELEBRATION_HISTORY_DAYS);
     delete person.celebrationOn;
     celebrate = true;
     streak = celebrationStreak(person.celebrationDates, today);
+    const badges = Array.isArray(person.choreBadges) ? person.choreBadges : [];
+    const earned = CHORE_BADGE_DAYS.find(days => streak >= days && !badges.includes(days));
+    if (earned) {
+      person.choreBadges = [...badges, earned].sort((a, b) => a - b);
+      newBadge = earned;
+    }
+  }
+
+  // Whole house: the last child with daily chores just finished. Decided here
+  // rather than in the client so both displays agree, and kept separate from the
+  // per-child card so each child still gets their own moment first.
+  let houseCelebrate = false;
+  let houseNames = [];
+  if (celebrateEnabled && data.houseCelebrationOn !== today) {
+    const children = dailyChoreChildren(data, readJSON(FILES.people, { people: [] }));
+    if (children.length > 1 && children.every(c => c.done)) {
+      data.houseCelebrationOn = today;
+      houseCelebrate = true;
+      houseNames = children.map(c => c.name);
+    }
   }
 
   const stars = chore.stars || 1;
@@ -2313,7 +2358,7 @@ app.post('/api/chores/toggle', (req, res) => {
     : person.totalStars + stars;
 
   writeJSON(FILES.chores, data);
-  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate, streak });
+  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate, streak, newBadge, houseCelebrate, houseNames });
 });
 
 app.post('/api/chores/set-person-hidden', (req, res) => {
