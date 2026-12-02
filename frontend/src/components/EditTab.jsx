@@ -872,7 +872,7 @@ function ChoresEditor({ isMobile }) {
 
   return (
     <>
-      <div style={s.card}>
+      <div style={s.card} role="group" aria-label="Up for Grabs">
         <div style={s.personName}>🙌 Up for Grabs</div>
         <div style={s.list}>
           {upForGrabs.map((chore, i) => {
@@ -1004,6 +1004,7 @@ function ChoresEditor({ isMobile }) {
               <button
                 style={s.visibilityBtn}
                 onClick={() => togglePersonHidden(person.id, !person.hidden)}
+                aria-label={person.hidden ? `Hidden, ${person.name}` : `Visible, ${person.name}`}
                 title={person.hidden ? 'Hidden from Chores page — click to show' : 'Visible on Chores page — click to hide'}
               >
                 <Icon name={person.hidden ? 'eye-off' : 'eye'} size={18} />
@@ -1090,7 +1091,13 @@ function ChoresEditor({ isMobile }) {
                       {CHORE_PERIOD_OPTIONS.map(period => {
                         const selected = (Array.isArray(chore.periods) && chore.periods.length ? chore.periods : ['morning']).includes(period.id);
                         return <label key={period.id} style={s.periodLabel}>
-                          <input style={s.checkbox} type="checkbox" checked={selected} onChange={() => toggleChorePeriod(person.id, chore, period.id)} />{period.label}
+                          <input
+                            style={s.checkbox}
+                            type="checkbox"
+                            checked={selected}
+                            aria-label={`${period.label} for ${chore.name || 'this chore'}`}
+                            onChange={() => toggleChorePeriod(person.id, chore, period.id)}
+                          />{period.label}
                         </label>;
                       })}
                       {isChildPerson(person) && (
@@ -1147,7 +1154,13 @@ function ChoresEditor({ isMobile }) {
               </select>
               <div style={{ display: 'flex', gap: rem(8), flexWrap: 'wrap', alignItems: 'center' }}>
                 {CHORE_PERIOD_OPTIONS.map(period => <label key={period.id} style={s.periodLabel}>
-                  <input style={s.checkbox} type="checkbox" checked={draft.periods.includes(period.id)} onChange={() => toggleDraftPeriod(person.id, period.id)} />{period.label}
+                  <input
+                    style={s.checkbox}
+                    type="checkbox"
+                    checked={draft.periods.includes(period.id)}
+                    aria-label={`${period.label} for the new chore`}
+                    onChange={() => toggleDraftPeriod(person.id, period.id)}
+                  />{period.label}
                 </label>)}
               </div>
               <button style={{ ...s.addBtn, ...s.addBtnChore, background: person.color }} onClick={() => addChore(person.id)}>
