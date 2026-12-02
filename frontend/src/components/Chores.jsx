@@ -1325,13 +1325,17 @@ const s = {
     border: '0.5px solid var(--border)', flexShrink: 0,
   },
 
+  // A short screen can be shorter than the card. Centering with overflow
+  // would push the top out of reach, so the overlay scrolls and the card's auto
+  // margins center it only while there's room; overscroll stays in the dialog.
   celebrationOverlay: {
     position: 'fixed', inset: 0, zIndex: 1000,
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
     background: 'rgba(7, 12, 20, 0.55)', padding: rem(20),
+    overflowY: 'auto', overscrollBehavior: 'contain',
   },
   celebrationCard: {
-    position: 'relative', overflow: 'visible',
+    position: 'relative', overflow: 'visible', margin: 'auto',
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: rem(10),
     padding: rem('28px 32px'), borderRadius: 22, maxWidth: 460,
     background: 'var(--surface)', border: '2px solid var(--border)',
