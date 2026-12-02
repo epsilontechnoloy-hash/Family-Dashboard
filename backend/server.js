@@ -1262,6 +1262,21 @@ function celebrationStreak(dates, todayKey) {
   return streak;
 }
 
+// The streak as a number kept on the person, so it keeps counting past the
+// history window above: the dates remember when, this remembers how many.
+// Without it a streak could never pass CELEBRATION_HISTORY_DAYS, and the
+// 100-day badge would be unreachable.
+function nextStreak(person, dates, todayKey) {
+  const previousDay = new Date(new Date(`${todayKey}T12:00:00Z`).getTime() - 24 * 60 * 60 * 1000)
+    .toISOString().slice(0, 10);
+  const stored = person.choreStreak;
+  if (stored && stored.last === previousDay) return stored.count + 1;
+  if (stored && stored.last === todayKey) return stored.count;
+  // No counter yet (first run after it was added) or a gap: work it out from
+  // whatever history is still there.
+  return celebrationStreak(dates, todayKey);
+}
+
 // Streak badges, in days. Awarded once and kept, so they outlive the rolling
 // history window above.
 const CHORE_BADGE_DAYS = [7, 30, 100];
@@ -2325,15 +2340,22 @@ app.post('/api/chores/toggle', (req, res) => {
   let newBadge = null;
   if (!wasDone && chore.reset === 'daily' && allDailyDone && celebrateEnabled
     && !celebrated.includes(today) && isChildPerson(personId)) {
-    person.celebrationDates = [...celebrated, today].slice(-CELEBRATION_HISTORY_DAYS);
-    delete person.celebrationOn;
+    // Count the streak before trimming the history: a streak longer than the
+    // window would otherwise be cut down to the window and never reach 100.
+    const datesWithToday = [...celebrated, today];
     celebrate = true;
-    streak = celebrationStreak(person.celebrationDates, today);
+    streak = nextStreak(person, datesWithToday, today);
+    person.choreStreak = { count: streak, last: today };
+    person.celebrationDates = datesWithToday.slice(-CELEBRATION_HISTORY_DAYS);
+    delete person.celebrationOn;
+    // Every threshold the streak has passed is owed, not just the lowest one:
+    // a child who first earns a badge at 30 days has 7 in the bag too. The card
+    // announces the highest of them.
     const badges = Array.isArray(person.choreBadges) ? person.choreBadges : [];
-    const earned = CHORE_BADGE_DAYS.find(days => streak >= days && !badges.includes(days));
-    if (earned) {
-      person.choreBadges = [...badges, earned].sort((a, b) => a - b);
-      newBadge = earned;
+    const earned = CHORE_BADGE_DAYS.filter(days => streak >= days && !badges.includes(days));
+    if (earned.length) {
+      person.choreBadges = [...badges, ...earned].sort((a, b) => a - b);
+      newBadge = Math.max(...earned);
     }
   }
 
