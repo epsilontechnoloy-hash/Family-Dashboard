@@ -357,7 +357,10 @@ function RewardNotices({ items, onDismiss }) {
           <Avatar person={person} size={26} />
           <div style={s.noticeText}>
             <div style={s.noticeTitle}>{person.name} · {notice.emoji || '🎁'} {notice.name}</div>
-            <div style={s.noticeMeta}>{rewardNoticeText(notice)}</div>
+            <div style={s.noticeMeta}>
+              {rewardNoticeText(notice)}
+              {notice.status === 'approved' && <span aria-hidden="true"> 🎉</span>}
+            </div>
           </div>
           <button
             type="button"

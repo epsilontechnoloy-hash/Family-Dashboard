@@ -23,8 +23,8 @@ test('a person with no answers adds nothing to the strip', () => {
   assert.deepEqual(rewardNoticeItems(), []);
 });
 
-test('an approved answer says the treat landed', () => {
-  assert.equal(rewardNoticeText({ status: 'approved', stars: 5 }), 'Approved — enjoy it! 🎉');
+test('an approved answer says the treat landed, without the decoration', () => {
+  assert.equal(rewardNoticeText({ status: 'approved', stars: 5 }), 'Approved — enjoy it!');
 });
 
 test('a denied or expired answer says how many stars came back', () => {
