@@ -620,8 +620,8 @@ export default function Chores({ compact = false, onPendingQueue }) {
   const [rewardDone, setRewardDone] = useState(null);
   const dismissRewardDone = useCallback(() => setRewardDone(null), []);
   const [undoing, setUndoing] = useState(false);
-  // A too-late answer whose refetch failed: the row is gone on the server,
-  // so it is dropped here and the board says it could not catch up.
+  // Set when a too-late answer's refetch failed: the row was dropped locally,
+  // and this line stays until a queue read works again.
   const [staleQueueError, setStaleQueueError] = useState('');
   // The Redeem buttons, keyed by person and reward. Spending the last
   // affordable stars removes the button the card would have returned focus
@@ -828,8 +828,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
   async function sendAnswer(send, asked) {
     try {
       const res = await send();
-      // A later answer that went through proves the queue is readable again,
-      // so the line about a refresh that failed has nothing left to warn about.
+      // A later answer proves the queue is readable again, so the line can go.
       setStaleQueueError('');
       return res;
     } catch (err) {
@@ -840,15 +839,13 @@ export default function Chores({ compact = false, onPendingQueue }) {
       } catch (e) {
         console.error(e);
         setStaleQueueError('That request already left the queue, but the board could not refresh. It will catch up on the next refresh.');
-        if (asked) {
-          setData(prev => ({
-            ...prev,
-            people: prev.people.map(p => p.id !== asked.personId ? p : {
-              ...p,
-              pendingRedemptions: (p.pendingRedemptions || []).filter(r => r.id !== asked.requestId),
-            }),
-          }));
-        }
+        setData(prev => ({
+          ...prev,
+          people: prev.people.map(p => p.id !== asked.personId ? p : {
+            ...p,
+            pendingRedemptions: (p.pendingRedemptions || []).filter(r => r.id !== asked.requestId),
+          }),
+        }));
       }
       return null;
     }
@@ -920,8 +917,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
   async function dismissNotice(personId, noticeId) {
     const res = await api.dismissRewardNotice(personId, noticeId);
     if (!res.ok) return;
-    // Dismissing reached the queue, so a line about a refresh that failed has
-    // nothing left to warn about.
+    // Dismiss also reached the queue, so the line can go.
     setStaleQueueError('');
     setData(prev => ({
       ...prev,
