@@ -827,7 +827,11 @@ export default function Chores({ compact = false, onPendingQueue }) {
   // not catch up, rather than leaving a row that no longer exists.
   async function sendAnswer(send, asked) {
     try {
-      return await send();
+      const res = await send();
+      // A later answer that went through proves the queue is readable again,
+      // so the line about a refresh that failed has nothing left to warn about.
+      setStaleQueueError('');
+      return res;
     } catch (err) {
       if (!answerCameTooLate(err)) throw err;
       try {
