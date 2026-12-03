@@ -871,7 +871,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
   // server accepts only the newest redemption, so an old card can't claw back a
   // past treat.
   async function undoRedemption() {
-    if (!rewardDone || !rewardDone.redemptionId || rewardDone.undoRefused || undoing) return;
+    if (!rewardDone || !rewardDone.redemptionId || undoing) return;
     setUndoing(true);
     try {
       const res = await api.undoRedeemReward(rewardDone.personId, rewardDone.redemptionId);

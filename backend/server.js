@@ -2944,17 +2944,14 @@ function withoutRedemptionNotice(notices, redemption) {
   const linked = notices.findIndex(notice => notice.redemptionId === redemption.id);
   if (linked !== -1) return notices.filter((_, i) => i !== linked);
   const redeemedAt = Date.parse(redemption.at);
-  let legacy = -1;
-  notices.forEach((notice, i) => {
-    if (notice.status !== 'approved' || notice.redemptionId) return;
-    if (notice.name !== redemption.name) return;
-    if ((notice.emoji || '🎁') !== (redemption.emoji || '🎁')) return;
-    if (notice.stars !== redemption.stars) return;
-    const noteAt = Date.parse(notice.at);
-    if (!Number.isFinite(noteAt) || !Number.isFinite(redeemedAt)) return;
-    if (noteAt < redeemedAt) return;
-    legacy = i;
-  });
+  if (!Number.isFinite(redeemedAt)) return notices;
+  const legacy = notices.findLastIndex(notice =>
+    notice.status === 'approved'
+    && !notice.redemptionId
+    && notice.name === redemption.name
+    && (notice.emoji || '🎁') === (redemption.emoji || '🎁')
+    && notice.stars === redemption.stars
+    && Date.parse(notice.at) >= redeemedAt);
   return legacy === -1 ? notices : notices.filter((_, i) => i !== legacy);
 }
 
