@@ -493,8 +493,10 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
   const isDark = useIsDarkTheme();
   const nameColor = accentText(reward.color, isDark, 4.5, 0.08);
   // Undo only ever accompanies the live card, so the shell can give the pair a
-  // row of its own; a replay passes nothing and keeps the single button.
-  const undoButton = reward.redemptionId ? (
+  // row of its own; a replay passes nothing and keeps the single button. Once
+  // the server has refused the undo, the card says why instead of offering it
+  // again.
+  const undoButton = reward.redemptionId && !reward.undoRefused ? (
     <button
       style={{ ...s.undoBtn, ...s.celebrationBtnPair }}
       onClick={onUndo}
@@ -540,6 +542,11 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
             <div style={s.celebrationMeta}>
               Spent {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
             </div>
+            {reward.undoRefused && (
+              <div role="alert" style={s.undoRefused}>
+                This treat can no longer be undone — a newer one has been redeemed.
+              </div>
+            )}
           </>
         )}
       </div>
@@ -825,7 +832,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
   // server accepts only the newest redemption, so an old card can't claw back a
   // past treat.
   async function undoRedemption() {
-    if (!rewardDone || !rewardDone.redemptionId || undoing) return;
+    if (!rewardDone || !rewardDone.redemptionId || rewardDone.undoRefused || undoing) return;
     setUndoing(true);
     try {
       const res = await api.undoRedeemReward(rewardDone.personId, rewardDone.redemptionId);
@@ -844,6 +851,12 @@ export default function Chores({ compact = false, onPendingQueue }) {
       // it exists instead of leaving it on the page behind the closed card.
       const key = `${rewardDone.personId}:${rewardDone.rewardId}`;
       requestAnimationFrame(() => redeemBtnRefs.current[key]?.focus());
+    } catch (err) {
+      // Only the newest redemption can be undone, so a refusal (409) means a
+      // newer treat settled this one. Say so on the card instead of leaving
+      // Undo looking broken.
+      if (err.status !== 409) throw err;
+      setRewardDone(prev => (prev ? { ...prev, undoRefused: true } : prev));
     } finally {
       setUndoing(false);
     }
@@ -1694,6 +1707,7 @@ const s = {
   },
   celebrationCheer: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)' },
   celebrationMeta: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-2)' },
+  undoRefused: { fontSize: rem(12), fontWeight: 600, color: '#dc2626' },
   celebrationGoal: { display: 'flex', flexDirection: 'column', gap: rem(6), width: '100%', marginTop: rem(2) },
   goalTrack: { height: 8, background: 'var(--border)', borderRadius: 99, overflow: 'hidden' },
   goalFill: { height: '100%', borderRadius: 99, transition: 'width 0.4s ease' },
