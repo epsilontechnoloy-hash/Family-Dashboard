@@ -803,6 +803,33 @@ try {
     );
   });
 
+  await test('undoing a plain redemption keeps an older approval note for the same treat', async () => {
+    writeSeed({
+      stars: 20,
+      rewards: [{ id: 'r1', name: 'Ice cream trip', starsRequired: 15, emoji: '🍦' }],
+      notices: [{
+        id: 'rn-old', name: 'Ice cream trip', emoji: '🍦', stars: 15,
+        status: 'approved', at: '2025-01-01T12:00:01.000Z',
+      }],
+    });
+
+    const redeemed = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    assert.equal(redeemed.status, 200);
+    assert.equal(redeemed.body.remainingStars, 5);
+
+    const undid = await post('/api/chores/redeem/undo', {
+      personId: 'kid1',
+      redemptionId: redeemed.body.redeemed.id,
+    });
+    assert.equal(undid.status, 200);
+    assert.equal(undid.body.totalStars, 20);
+    assert.deepEqual(
+      undid.body.rewardNotices.map(notice => notice.id),
+      ['rn-old'],
+      "an older note for the same treat is not this redemption's",
+    );
+  });
+
   await test('denying a request puts the held stars back', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });

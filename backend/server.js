@@ -2936,18 +2936,23 @@ function addRewardNotice(person, request, status, redemptionId) {
 
 // The notes an approval left, without the one for this redemption. New notes
 // carry the redemption they belong to, but one saved before that was recorded
-// is matched by what it copied — the treat, emoji and stars — and the newest
-// such note is the one to drop, because undo only reaches the newest
-// redemption, so its note is the latest match.
+// is matched by what it copied — the treat, emoji and stars — and only if it
+// was written at the approval that recorded the redemption, which leaves its
+// note at or after the redemption's own time. A plain redemption leaves no
+// note, so an older note for the same treat is a past trip's and stays.
 function withoutRedemptionNotice(notices, redemption) {
   const linked = notices.findIndex(notice => notice.redemptionId === redemption.id);
   if (linked !== -1) return notices.filter((_, i) => i !== linked);
+  const redeemedAt = Date.parse(redemption.at);
   let legacy = -1;
   notices.forEach((notice, i) => {
     if (notice.status !== 'approved' || notice.redemptionId) return;
     if (notice.name !== redemption.name) return;
     if ((notice.emoji || '🎁') !== (redemption.emoji || '🎁')) return;
     if (notice.stars !== redemption.stars) return;
+    const noteAt = Date.parse(notice.at);
+    if (!Number.isFinite(noteAt) || !Number.isFinite(redeemedAt)) return;
+    if (noteAt < redeemedAt) return;
     legacy = i;
   });
   return legacy === -1 ? notices : notices.filter((_, i) => i !== legacy);
