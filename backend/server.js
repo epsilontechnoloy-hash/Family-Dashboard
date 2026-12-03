@@ -2476,7 +2476,7 @@ app.get('/api/chores', (req, res) => {
   const data = readJSON(FILES.chores, { people: [] });
   // Expire old waiting requests while the board is read, so their stars come
   // back and the kid sees a note even if no grown-up ever answers.
-  if (expireRewardRequests(data)) writeJSON(FILES.chores, data);
+  if (expireRewardRequests(data).length) writeJSON(FILES.chores, data);
   const peopleData = readJSON(FILES.people, { people: [] });
   const metaById = {};
   (peopleData.people || []).forEach(p => { metaById[p.id] = { name: p.name, color: p.color, type: p.type || (p.id === 'family' ? 'group' : (p.id.startsWith('kid') ? 'child' : 'adult')), photoUrl: personPhotoUrl(p) }; });
@@ -2926,10 +2926,10 @@ function addRewardNotice(person, request, status) {
 }
 
 // Expires waiting requests and gives their held stars back, leaving the kid a
-// note saying so. Returns whether anything changed, so a plain read only
-// rewrites the file when it has to.
+// note saying so. Returns the ids it expired, so a plain read only rewrites the
+// file when it has to, and an answer can tell its request already aged out.
 function expireRewardRequests(data, now = Date.now()) {
-  let changed = false;
+  const expiredIds = [];
   (data.people || []).forEach(person => {
     const pending = Array.isArray(person.pendingRedemptions) ? person.pendingRedemptions : [];
     const kept = pending.filter(request => {
@@ -2937,12 +2937,12 @@ function expireRewardRequests(data, now = Date.now()) {
       if (!Number.isFinite(at) || now - at < REWARD_REQUEST_TTL_MS) return true;
       person.totalStars = (person.totalStars || 0) + (request.stars || 0);
       addRewardNotice(person, request, 'expired');
-      changed = true;
+      expiredIds.push(request.id);
       return false;
     });
     if (kept.length !== pending.length) person.pendingRedemptions = kept;
   });
-  return changed;
+  return expiredIds;
 }
 
 app.post('/api/chores/redeem/approve', (req, res) => {
@@ -2950,11 +2950,20 @@ app.post('/api/chores/redeem/approve', (req, res) => {
   const pinStatus = checkGrownUpPin(pin);
   if (pinStatus !== 'ok') return sendPinRefusal(res, pinStatus);
   const data = readJSON(FILES.chores, { people: [] });
+  // Age requests out before answering, so a yes can't land on a request whose
+  // stars already went back — even if nobody opened the board in between.
+  const agedOut = expireRewardRequests(data);
+  if (agedOut.length) writeJSON(FILES.chores, data);
   const person = data.people.find(p => p.id === personId);
   if (!person) return res.status(404).json({ error: 'Person not found' });
   const pending = Array.isArray(person.pendingRedemptions) ? person.pendingRedemptions : [];
   const request = pending.find(r => r.id === requestId);
-  if (!request) return res.status(409).json({ error: 'That request is no longer waiting' });
+  if (!request) {
+    return res.status(409).json({
+      error: 'That request is no longer waiting',
+      expired: agedOut.includes(requestId),
+    });
+  }
 
   person.pendingRedemptions = pending.filter(r => r.id !== requestId);
   // The stars were taken when the request was made, so approving only records
@@ -2984,11 +2993,20 @@ app.post('/api/chores/redeem/deny', (req, res) => {
   const pinStatus = checkGrownUpPin(pin);
   if (pinStatus !== 'ok') return sendPinRefusal(res, pinStatus);
   const data = readJSON(FILES.chores, { people: [] });
+  // Age requests out before answering, so a no doesn't refund the same stars a
+  // second time — even if nobody opened the board in between.
+  const agedOut = expireRewardRequests(data);
+  if (agedOut.length) writeJSON(FILES.chores, data);
   const person = data.people.find(p => p.id === personId);
   if (!person) return res.status(404).json({ error: 'Person not found' });
   const pending = Array.isArray(person.pendingRedemptions) ? person.pendingRedemptions : [];
   const request = pending.find(r => r.id === requestId);
-  if (!request) return res.status(409).json({ error: 'That request is no longer waiting' });
+  if (!request) {
+    return res.status(409).json({
+      error: 'That request is no longer waiting',
+      expired: agedOut.includes(requestId),
+    });
+  }
 
   person.pendingRedemptions = pending.filter(r => r.id !== requestId);
   person.totalStars = (person.totalStars || 0) + (request.stars || 0);

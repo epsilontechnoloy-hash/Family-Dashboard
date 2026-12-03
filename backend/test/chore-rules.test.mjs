@@ -130,6 +130,18 @@ function writeSeed({
   }, null, 2));
 }
 
+// Push a waiting request's clock back past the one-second TTL this run uses,
+// writing the file directly so no GET expires it first.
+function ageWaitingRequest(requestId) {
+  const choresFile = path.join(dataDir, 'chores.json');
+  const data = JSON.parse(fs.readFileSync(choresFile, 'utf8'));
+  const request = data.people
+    .flatMap(p => p.pendingRedemptions || [])
+    .find(r => r.id === requestId);
+  request.at = new Date(Date.now() - 5000).toISOString();
+  fs.writeFileSync(choresFile, JSON.stringify(data));
+}
+
 function freePort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -819,6 +831,44 @@ try {
     assert.equal(expired.totalStars, 20, 'the held stars came back');
     assert.equal(expired.rewardNotices[0].status, 'expired');
     assert.equal(expired.rewardNotices[0].name, 'Ice cream trip');
+  });
+
+  // A grown-up answering an aged request must not approve it: the held stars go
+  // back even when nobody opened the board after the deadline passed.
+  await test('approving an aged request refuses and hands the stars back', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    ageWaitingRequest(asked.body.pending.id);
+
+    const approved = await post('/api/chores/redeem/approve', {
+      personId: 'kid1', requestId: asked.body.pending.id, pin: PIN,
+    });
+    assert.equal(approved.status, 409, 'an aged request cannot be approved');
+    assert.equal(approved.body.expired, true);
+
+    const kid = await kidFromApi();
+    assert.deepEqual(kid.pendingRedemptions, []);
+    assert.equal(kid.totalStars, 20, 'the held stars came back once');
+    assert.deepEqual(kid.rewardHistory, [], 'an aged request is not a treat');
+    assert.equal(kid.rewardNotices[0].status, 'expired');
+  });
+
+  await test('denying an aged request refuses instead of refunding twice', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    ageWaitingRequest(asked.body.pending.id);
+
+    const denied = await post('/api/chores/redeem/deny', {
+      personId: 'kid1', requestId: asked.body.pending.id, pin: PIN,
+    });
+    assert.equal(denied.status, 409, 'an aged request cannot be denied');
+    assert.equal(denied.body.expired, true);
+
+    const kid = await kidFromApi();
+    assert.deepEqual(kid.pendingRedemptions, []);
+    assert.equal(kid.totalStars, 20, 'the stars came back once, not twice');
+    assert.equal(kid.rewardNotices.length, 1, 'one note for one expired request');
+    assert.equal(kid.rewardNotices[0].status, 'expired');
   });
 
   await test('a request can only be answered once', async () => {
