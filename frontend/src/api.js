@@ -1,3 +1,5 @@
+import { failureMessage } from './utils/failureMessage.mjs';
+
 const BASE = '/api';
 
 // The unlock token from a correct grown-up PIN. It lives in this page only — a
@@ -45,7 +47,12 @@ async function post(path, body) {
     // Answering a request can come back as a 409 when the request already left
     // the queue, which the board has to refetch instead of just showing the
     // message. Keep the status so the caller can tell that apart from a bad PIN.
-    const err = new Error(errBody.error || `POST ${path} failed: ${r.status}`);
+    // The board shows err.message, so a failure reads as a sentence even when
+    // the server sends no copy of its own; the request and status stay in the
+    // console for whoever is looking there. Keep the status so the caller can
+    // tell a request that left the queue (409) from a bad PIN.
+    console.error(`POST ${path} failed: ${r.status}`, errBody);
+    const err = new Error(errBody.error || failureMessage(r.status));
     err.status = r.status;
     throw err;
   }
