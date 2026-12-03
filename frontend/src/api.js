@@ -42,7 +42,12 @@ async function post(path, body) {
   noteGrownUpResult(r);
   if (!r.ok) {
     const errBody = await r.json().catch(() => ({}));
-    throw new Error(errBody.error || `POST ${path} failed: ${r.status}`);
+    // Answering a request can come back as a 409 when the request already left
+    // the queue, which the board has to refetch instead of just showing the
+    // message. Keep the status so the caller can tell that apart from a bad PIN.
+    const err = new Error(errBody.error || `POST ${path} failed: ${r.status}`);
+    err.status = r.status;
+    throw err;
   }
   return r.json();
 }

@@ -5,6 +5,7 @@ import { useScreenSize } from '../hooks/useScreenSize';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
 import { redeemedOn } from '../utils/rewardDate.mjs';
+import { answerCameTooLate } from '../utils/rewardAnswer.mjs';
 import Avatar from './Avatar';
 import Icon from './Icon';
 
@@ -728,11 +729,29 @@ export default function Chores({ compact = false, onPendingChange }) {
     setRewardDone({ ...card, redemptionId: res.redeemed ? res.redeemed.id : null });
   }
 
+  // A request answered after it left the queue (its week ran out, or another
+  // screen answered it first) has no row left to update. Refetch instead of
+  // keeping the stale row — and the badge with it — and the expired note the
+  // board gets back is what says the request is gone.
+  async function sendAnswer(send) {
+    try {
+      return await send();
+    } catch (err) {
+      if (!answerCameTooLate(err)) throw err;
+      try {
+        setData(await api.chores());
+      } catch (e) {
+        console.error(e);
+      }
+      return null;
+    }
+  }
+
   // Answering a request: approving records the treat (the stars were already
   // taken when it was asked for), denying puts them back.
   async function approveRequest(personId, requestId, pin) {
-    const res = await api.approveRedemption(personId, requestId, pin);
-    if (!res.ok) return;
+    const res = await sendAnswer(() => api.approveRedemption(personId, requestId, pin));
+    if (!res) return;
     setData(prev => ({
       ...prev,
       people: prev.people.map(p => p.id !== personId ? p : {
@@ -747,8 +766,8 @@ export default function Chores({ compact = false, onPendingChange }) {
 
   // Taking a request back only returns the held stars, so it needs no PIN.
   async function cancelRequest(personId, requestId) {
-    const res = await api.cancelRedemption(personId, requestId);
-    if (!res.ok) return;
+    const res = await sendAnswer(() => api.cancelRedemption(personId, requestId));
+    if (!res) return;
     setData(prev => ({
       ...prev,
       people: prev.people.map(p => p.id !== personId ? p : {
@@ -760,8 +779,8 @@ export default function Chores({ compact = false, onPendingChange }) {
   }
 
   async function denyRequest(personId, requestId, pin) {
-    const res = await api.denyRedemption(personId, requestId, pin);
-    if (!res.ok) return;
+    const res = await sendAnswer(() => api.denyRedemption(personId, requestId, pin));
+    if (!res) return;
     setData(prev => ({
       ...prev,
       people: prev.people.map(p => p.id !== personId ? p : {
