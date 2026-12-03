@@ -178,14 +178,20 @@ export default function App() {
   }, []);
   useEffect(() => {
     let alive = true;
+    let inFlight = false;
     const load = () => {
+      // Coming back to the tab fires focus and visibilitychange together, so
+      // one read covers both instead of two racing for the same count.
+      if (inFlight) return;
+      inFlight = true;
       const seq = ++pendingLoadRef.current;
       api.chores()
         .then(res => {
           if (!alive || seq !== pendingLoadRef.current) return;
           setPendingApprovals(countWaiting(res.people));
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { inFlight = false; });
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') load();

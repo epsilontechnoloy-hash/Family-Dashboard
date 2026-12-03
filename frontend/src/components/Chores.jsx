@@ -659,17 +659,14 @@ export default function Chores({ compact = false, onPendingQueue }) {
         inFlight = false;
       }
     }
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') refresh();
-    };
-    window.addEventListener('focus', onVisible);
-    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
     const id = setInterval(refresh, QUEUE_POLL_MS);
     return () => {
       alive = false;
       clearInterval(id);
-      window.removeEventListener('focus', onVisible);
-      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
   }, [setData]);
 
