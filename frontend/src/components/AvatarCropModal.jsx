@@ -104,8 +104,10 @@ export default function AvatarCropModal({ personName, color, onClose, onSave }) 
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       await onSave(blob);
     } catch (err) {
+      // The api layer says what went wrong when the server did not, so show
+      // that instead of a general line that hides which upload failed.
       console.error(err);
-      setError('Could not save that photo.');
+      setError(err.message || 'Could not save that photo.');
     } finally {
       setSaving(false);
     }

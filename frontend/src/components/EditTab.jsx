@@ -12,6 +12,7 @@ import RemoveButton from './RemoveButton';
 import Avatar from './Avatar';
 import AvatarCropModal from './AvatarCropModal';
 import { TABS as NAV_TABS, TOGGLEABLE_TAB_IDS } from './Sidebar';
+import { failureMessage } from '../utils/failureMessage.mjs';
 
 // Enter/Space on a focused element should do what a click does.
 function onActivateKey(e, activate) {
@@ -4285,12 +4286,19 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
           resolve(JSON.parse(xhr.responseText));
         } else {
           api.reportGrownUpStatus(xhr.status);
-          let message = `Upload failed (${xhr.status})`;
-          try { message = JSON.parse(xhr.responseText).error || message; } catch { /* non-JSON error body, e.g. nginx 413 page */ }
-          reject(new Error(message));
+          // The panel lists which files failed, so a missing server message
+          // reads as a sentence rather than "Upload failed (500)"; the status
+          // and body stay in the console.
+          let body = {};
+          try { body = JSON.parse(xhr.responseText); } catch { /* non-JSON error body, e.g. nginx 413 page */ }
+          console.error(`POST /photos/upload failed: ${xhr.status}`, body);
+          reject(new Error(body.error || failureMessage(xhr.status)));
         }
       };
-      xhr.onerror = () => reject(new Error('Upload failed — network error'));
+      xhr.onerror = () => {
+        console.error('POST /photos/upload failed', xhr.statusText);
+        reject(new Error(failureMessage(0)));
+      };
       xhr.send(formData);
     });
   }
