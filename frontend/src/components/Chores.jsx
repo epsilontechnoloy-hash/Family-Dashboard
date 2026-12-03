@@ -581,13 +581,9 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
             <div style={s.celebrationMeta}>
               Spent {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
             </div>
-            {reward.undoRefused ? (
-              <div role="alert" style={s.smallError}>
-                This treat can no longer be undone — a newer one has been redeemed.
-              </div>
-            ) : reward.undoError ? (
+            {reward.undoError && (
               <div role="alert" style={s.smallError}>{reward.undoError}</div>
-            ) : null}
+            )}
           </>
         )}
       </div>
@@ -899,7 +895,13 @@ export default function Chores({ compact = false, onPendingQueue }) {
       // and Dismiss do, instead of letting the error vanish in the handler.
       setRewardDone(prev => {
         if (!prev) return prev;
-        if (err.status === 409) return { ...prev, undoRefused: true, undoError: null };
+        if (err.status === 409) {
+          return {
+            ...prev,
+            undoRefused: true,
+            undoError: 'This treat can no longer be undone — a newer one has been redeemed.',
+          };
+        }
         return { ...prev, undoError: err.message || 'That treat could not be brought back.' };
       });
     } finally {
