@@ -2088,6 +2088,9 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
   const [nameInput, setNameInput] = useState('');
   const [urlInput, setUrlInput] = useState('');
   const [searchResults, setSearchResults] = useState(null);
+  // Why the search came back empty (a rejected Mealie token, say) — shown in
+  // place of "No recipes found.", which would blame the search instead.
+  const [searchNote, setSearchNote] = useState('');
   const [searching, setSearching] = useState(false);
   const [importing, setImporting] = useState(false);
   const [selectingId, setSelectingId] = useState(null);
@@ -2194,9 +2197,11 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
     setSearching(true);
     setError('');
     setSearchResults(null);
+    setSearchNote('');
     try {
-      const results = await api.searchRecipes(nameInput.trim());
-      setSearchResults(results);
+      const res = await api.searchRecipes(nameInput.trim());
+      setSearchResults(res.results || []);
+      setSearchNote(res.sourceError || '');
     } catch (err) {
       console.error(err);
       setError('Recipe search failed.');
@@ -2459,7 +2464,7 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
         {searchResults && (
           <div style={s.rewardEditor}>
             <div style={s.rewardLabel}>Search results</div>
-            {searchResults.length === 0 && <div style={s.emptySmall}>No recipes found.</div>}
+            {searchResults.length === 0 && <div style={s.emptySmall}>{searchNote || 'No recipes found.'}</div>}
             <div style={s.resultsList}>
               {searchResults.map(recipe => (
                 <RecipeResultCard

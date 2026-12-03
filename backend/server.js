@@ -536,7 +536,12 @@ async function mealieFetch(pathname, options = {}) {
     ...options,
     headers: { Authorization: `Bearer ${apiToken}`, ...(options.headers || {}) },
   });
-  if (!r.ok) throw new Error(`Mealie request failed: ${r.status}`);
+  if (!r.ok) {
+    // Mealie's own explanation is what separates "wrong URL" from "bad token"
+    // from "that route moved" — the status code alone can't tell them apart.
+    const detail = await r.text().catch(() => '');
+    throw new Error(`Mealie request failed: ${r.status}${detail ? ` — ${detail.slice(0, 200)}` : ''}`);
+  }
   return r.json();
 }
 
@@ -3394,45 +3399,60 @@ app.delete('/api/workouts/:date/:personId/:entryId', (req, res) => {
   res.json({ ok: true });
 });
 
-// Recipe search (Spoonacular)
+// Recipe search (Spoonacular when it has a key, then Mealie as the fallback)
 app.get('/api/recipes/search', async (req, res) => {
   try {
     const { q } = req.query;
     if (!q) return res.status(400).json({ error: 'Missing query parameter q' });
 
-    const url = `https://api.spoonacular.com/recipes/complexSearch?apiKey=${getSpoonacularApiKey()}&query=${encodeURIComponent(q)}&number=5&addRecipeInformation=true&fillIngredients=true&analyzedInstructions=true`;
-    const r = await fetch(url);
-    const data = await r.json();
+    // Spoonacular is optional: with no key there is nothing to ask, so skip a
+    // round trip whose only answer would be a 401 before falling back.
+    const spoonacularKey = getSpoonacularApiKey();
+    let results = [];
+    if (spoonacularKey) {
+      const url = `https://api.spoonacular.com/recipes/complexSearch?apiKey=${spoonacularKey}&query=${encodeURIComponent(q)}&number=5&addRecipeInformation=true&fillIngredients=true&analyzedInstructions=true`;
+      const r = await fetch(url);
+      const data = await r.json();
+      results = (data.results || []).map(recipe => {
+        let instructions = flattenAnalyzedInstructions(recipe.analyzedInstructions);
+        if (instructions.length === 0 && recipe.instructions) {
+          instructions = parseInstructionsFromText(recipe.instructions);
+        }
+        return {
+          id: recipe.id,
+          title: recipe.title,
+          image: recipe.image,
+          sourceUrl: recipe.sourceUrl,
+          sourceName: recipe.sourceName || recipe.creditsText || '',
+          ingredients: (recipe.extendedIngredients || recipe.missedIngredients || []).map(ing => ({
+            name: ing.nameClean || ing.name || ing.originalName,
+            amount: ing.amount,
+            unit: ing.unit,
+          })),
+          instructions,
+        };
+      });
+    }
 
-    const results = (data.results || []).map(recipe => {
-      let instructions = flattenAnalyzedInstructions(recipe.analyzedInstructions);
-      if (instructions.length === 0 && recipe.instructions) {
-        instructions = parseInstructionsFromText(recipe.instructions);
-      }
-      return {
-        id: recipe.id,
-        title: recipe.title,
-        image: recipe.image,
-        sourceUrl: recipe.sourceUrl,
-        sourceName: recipe.sourceName || recipe.creditsText || '',
-        ingredients: (recipe.extendedIngredients || recipe.missedIngredients || []).map(ing => ({
-          name: ing.nameClean || ing.name || ing.originalName,
-          amount: ing.amount,
-          unit: ing.unit,
-        })),
-        instructions,
-      };
-    });
-
-    if (results.length === 0 && mealieConfigured()) {
-      try {
-        results = await mealieSearch(q);
-      } catch (err) {
-        console.error('Mealie search fallback failed:', err.message);
+    // Mealie is only asked when Spoonacular found nothing. A failure there must
+    // not read as "no recipes match" — a rejected token or a wrong URL looks
+    // identical otherwise — so the reason rides back with the results and the
+    // search panel shows it instead.
+    let sourceError = null;
+    if (results.length === 0) {
+      if (mealieConfigured()) {
+        try {
+          results = await mealieSearch(q);
+        } catch (err) {
+          console.error('Mealie search fallback failed:', err.message);
+          sourceError = /^Mealie/.test(err.message) ? err.message : `Mealie search failed: ${err.message}`;
+        }
+      } else if (!spoonacularKey) {
+        sourceError = 'No recipe source is configured — add a Mealie URL and API token in Edit → Connected Accounts.';
       }
     }
 
-    res.json(results);
+    res.json({ results, sourceError });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
