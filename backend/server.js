@@ -2908,7 +2908,7 @@ app.post('/api/chores/redeem/undo', (req, res) => {
   person.totalStars = (person.totalStars || 0) + (last.stars || 0);
   // Undoing the redemption also takes back its "Approved" note, so the board
   // doesn't keep showing a treat that was just taken back.
-  person.rewardNotices = (person.rewardNotices || []).filter(n => n.redemptionId !== last.id);
+  person.rewardNotices = withoutRedemptionNotice(person.rewardNotices || [], last);
   writeJSON(FILES.chores, data);
   res.json({
     ok: true,
@@ -2932,6 +2932,25 @@ function addRewardNotice(person, request, status, redemptionId) {
   };
   person.rewardNotices = [...(person.rewardNotices || []), notice].slice(-REWARD_HISTORY_LIMIT);
   return person.rewardNotices;
+}
+
+// The notes an approval left, without the one for this redemption. New notes
+// carry the redemption they belong to, but one saved before that was recorded
+// is matched by what it copied — the treat, emoji and stars — and the newest
+// such note is the one to drop, because undo only reaches the newest
+// redemption, so its note is the latest match.
+function withoutRedemptionNotice(notices, redemption) {
+  const linked = notices.findIndex(notice => notice.redemptionId === redemption.id);
+  if (linked !== -1) return notices.filter((_, i) => i !== linked);
+  let legacy = -1;
+  notices.forEach((notice, i) => {
+    if (notice.status !== 'approved' || notice.redemptionId) return;
+    if (notice.name !== redemption.name) return;
+    if ((notice.emoji || '🎁') !== (redemption.emoji || '🎁')) return;
+    if (notice.stars !== redemption.stars) return;
+    legacy = i;
+  });
+  return legacy === -1 ? notices : notices.filter((_, i) => i !== legacy);
 }
 
 // Expires waiting requests and gives their held stars back, leaving the kid a

@@ -750,6 +750,8 @@ export default function Chores({ compact = false, onPendingQueue }) {
   async function approveRequest(personId, requestId, pin) {
     const res = await sendAnswer(() => api.approveRedemption(personId, requestId, pin));
     if (!res) return;
+    const person = (data?.people || []).find(p => p.id === personId);
+    const request = (person?.pendingRedemptions || []).find(r => r.id === requestId);
     setData(prev => ({
       ...prev,
       people: prev.people.map(p => p.id !== personId ? p : {
@@ -760,6 +762,22 @@ export default function Chores({ compact = false, onPendingQueue }) {
         pendingRedemptions: res.pendingRedemptions,
       }),
     }));
+    // A yes tapped by mistake can be taken back, so the card that records the
+    // treat offers the same undo a plain redemption gets.
+    if (person && request && res.redeemed) {
+      setRewardDone({
+        personId,
+        rewardId: request.rewardId,
+        name: person.name,
+        color: personColors[personId] || person.color,
+        photoUrl: person.photoUrl,
+        emoji: request.emoji || '🎁',
+        rewardName: request.name,
+        stars: request.stars,
+        remainingStars: res.totalStars,
+        redemptionId: res.redeemed.id,
+      });
+    }
   }
 
   // Taking a request back only returns the held stars, so it needs no PIN.

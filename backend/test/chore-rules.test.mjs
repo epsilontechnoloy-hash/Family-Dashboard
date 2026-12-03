@@ -88,6 +88,7 @@ function writeSeed({
   rewards = [{ id: 'r1', name: 'Extra screen time', starsRequired: 5, emoji: '📱' }],
   history = [],
   pending = [],
+  notices = [],
   showCelebration = true,
 } = {}) {
   const kid = {
@@ -99,6 +100,7 @@ function writeSeed({
     rewards,
     rewardHistory: history,
     pendingRedemptions: pending,
+    rewardNotices: notices,
     chores: [{
       id: 'c1', name: 'Make bed', emoji: '🛏️', reset: 'daily',
       done: false, doneAt: null, stars: 1, periods: ['morning'],
@@ -766,6 +768,39 @@ try {
     const kid = await kidFromApi();
     assert.deepEqual(kid.rewardHistory, []);
     assert.deepEqual(kid.rewardNotices, [], 'the board reads no approval after the undo');
+  });
+
+  await test('undoing an approval saved before notes carried a redemption clears its note', async () => {
+    writeSeed({
+      stars: 5,
+      rewards: [ADULT_REWARD, { id: 'r2', name: 'Extra screen time', starsRequired: 5, emoji: '📱' }],
+      history: [{
+        id: 'rh-old', name: 'Ice cream trip', emoji: '🍦', stars: 15,
+        at: '2025-01-01T12:00:00.000Z',
+      }],
+      notices: [
+        {
+          id: 'rn-screen', name: 'Extra screen time', emoji: '📱', stars: 5,
+          status: 'approved', at: '2025-01-02T12:00:00.000Z',
+        },
+        {
+          id: 'rn-old', name: 'Ice cream trip', emoji: '🍦', stars: 15,
+          status: 'approved', at: '2025-01-01T12:00:01.000Z',
+        },
+      ],
+    });
+
+    const undid = await post('/api/chores/redeem/undo', {
+      personId: 'kid1',
+      redemptionId: 'rh-old',
+    });
+    assert.equal(undid.status, 200);
+    assert.equal(undid.body.totalStars, 20, 'the stars come back');
+    assert.deepEqual(
+      undid.body.rewardNotices.map(notice => notice.id),
+      ['rn-screen'],
+      'only the undone treat loses its note',
+    );
   });
 
   await test('denying a request puts the held stars back', async () => {
