@@ -157,7 +157,6 @@ export const api = {
   toggleTask: (listId, taskId) => post('/tasks/toggle', { listId, taskId }),
   deleteTask: (listId, taskId) => post('/tasks/delete', { listId, taskId }),
   getPhotos: () => get('/photos'),
-  uploadPhoto: (formData) => request('POST', '/photos/upload', formData),
   deletePhoto: (filename) => del(`/photos/${encodeURIComponent(filename)}`),
   fetchPhotoFromUrl: (url) => get(`/photos/fetch-url?url=${encodeURIComponent(url)}`),
   getScreensaverSettings: () => get('/photos/settings'),

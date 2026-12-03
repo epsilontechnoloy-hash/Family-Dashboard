@@ -4296,7 +4296,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
         }
       };
       xhr.onerror = () => {
-        console.error('POST /photos/upload failed', xhr.statusText);
+        console.error('POST /photos/upload failed', xhr.status, xhr.statusText);
         reject(new Error(failureMessage(0)));
       };
       xhr.send(formData);
