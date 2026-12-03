@@ -534,8 +534,9 @@ function PendingApprovals({ items, pinSet, onApprove, onDeny, onCancel }) {
 function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
   const isDark = useIsDarkTheme();
   const nameColor = accentText(reward.color, isDark, 4.5, 0.08);
-  // Undo only ever accompanies the live card, so the shell can give the pair a
-  // row of its own; a replay passes nothing and keeps the single button. Once
+  // Undo accompanies the live card and the replay of the newest redemption —
+  // the only one the server undoes — so the shell can give the pair a row of
+  // its own; an older replay passes nothing and keeps the single button. Once
   // the server has refused the undo, the card says why instead of offering it
   // again.
   const undoButton = reward.redemptionId && !reward.undoRefused ? (
@@ -906,9 +907,9 @@ export default function Chores({ compact = false, onPendingQueue }) {
   }
 
   // A mis-tap on Redeem is the one mistake that costs stars, so the card that
-  // just appeared can put them back. Only the live card offers this, and the
-  // server accepts only the newest redemption, so an old card can't claw back a
-  // past treat.
+  // just appeared can put them back — and replaying the newest history row
+  // brings that card back after the 12-second one has gone. The server accepts
+  // only the newest redemption, so an older replay can't claw back a past treat.
   async function undoRedemption() {
     if (!rewardDone || !rewardDone.redemptionId || undoing) return;
     setUndoing(true);
@@ -926,9 +927,16 @@ export default function Chores({ compact = false, onPendingQueue }) {
       }));
       setRewardDone(null);
       // The refund re-renders the Redeem button, so put focus back on it once
-      // it exists instead of leaving it on the page behind the closed card.
-      const key = `${rewardDone.personId}:${rewardDone.rewardId}`;
-      requestAnimationFrame(() => redeemBtnRefs.current[key]?.focus());
+      // it exists instead of leaving it on the page behind the closed card. A
+      // replayed card's history row leaves with the redemption, so it falls
+      // back to that person's first Redeem button.
+      const prefix = `${rewardDone.personId}:`;
+      const refs = redeemBtnRefs.current;
+      const key = `${prefix}${rewardDone.rewardId}`;
+      requestAnimationFrame(() => {
+        const target = refs[key] || Object.entries(refs).find(([ref, el]) => el && ref.startsWith(prefix))?.[1];
+        target?.focus();
+      });
     } catch (err) {
       // Only the newest redemption can be undone, so a refusal (409) means a
       // newer treat settled this one and the card drops Undo. Any other
@@ -952,9 +960,16 @@ export default function Chores({ compact = false, onPendingQueue }) {
 
   // A history row replays that redemption's card. It spends and records
   // nothing — the stars are already gone — so there's no "left" to show and
-  // the card reads just as a memory of the moment.
+  // the card reads just as a memory of the moment. The server only undoes the
+  // newest redemption, so only that row's card keeps the Undo button: a
+  // mistaken treat can still be taken back once the 12-second card has gone.
   function replayRedemption(person, entry) {
+    const history = person.rewardHistory || [];
+    const newest = history[history.length - 1];
+    const undoable = Boolean(newest && newest.id === entry.id);
     setRewardDone({
+      personId: person.id,
+      redemptionId: undoable ? entry.id : null,
       name: person.name,
       color: personColors[person.id] || person.color,
       photoUrl: person.photoUrl,
