@@ -6,6 +6,7 @@ import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
 import { redeemedOn } from '../utils/rewardDate.mjs';
 import { answerCameTooLate } from '../utils/rewardAnswer.mjs';
+import { rewardNoticeItems, rewardNoticeText } from '../utils/rewardNotices.mjs';
 import Avatar from './Avatar';
 import Icon from './Icon';
 
@@ -356,11 +357,7 @@ function RewardNotices({ items, onDismiss }) {
           <Avatar person={person} size={26} />
           <div style={s.noticeText}>
             <div style={s.noticeTitle}>{person.name} · {notice.emoji || '🎁'} {notice.name}</div>
-            <div style={s.noticeMeta}>
-              {notice.status === 'approved' && <>Approved — enjoy it! <span aria-hidden="true">🎉</span></>}
-              {notice.status === 'denied' && <>Not approved — {notice.stars} ⭐ back in the jar.</>}
-              {notice.status === 'expired' && <>No answer — {notice.stars} ⭐ back in the jar.</>}
-            </div>
+            <div style={s.noticeMeta}>{rewardNoticeText(notice)}</div>
           </div>
           <button
             type="button"
@@ -547,7 +544,7 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
   );
 }
 
-export default function Chores({ compact = false, onPendingChange }) {
+export default function Chores({ compact = false, onPendingQueue }) {
   const [data, setData] = useState(null);
   const [personColors, setPersonColors] = useState({});
   const [floatingStars, setFloatingStars] = useState([]); // [{ popId, choreId }]
@@ -585,15 +582,13 @@ export default function Chores({ compact = false, onPendingChange }) {
 
   useEffect(() => { api.chores().then(setData).catch(console.error); }, []);
 
-  // Keeps the sidebar badge honest while this board is open, including right
-  // after a request is answered or cancelled.
-  const pendingCount = (data?.people || []).reduce(
-    (total, person) => total + (person.pendingRedemptions || []).length,
-    0,
-  );
+  // The badge count belongs to the app: hand over the queue this view just
+  // fetched, so a new or answered request updates it without a second look at
+  // the server. Nothing is handed over until the queue has loaded, and the
+  // callback is stable, so a slow first load can't blank a count the app has.
   useEffect(() => {
-    if (onPendingChange) onPendingChange(pendingCount);
-  }, [onPendingChange, pendingCount]);
+    if (data && onPendingQueue) onPendingQueue(data.people || []);
+  }, [data, onPendingQueue]);
   useEffect(() => {
     api.people().then(res => {
       const map = {};
@@ -894,9 +889,7 @@ export default function Chores({ compact = false, onPendingChange }) {
   const visiblePeople = data.people.filter(p => !p.hidden);
   const pendingApprovals = data.people.flatMap(person =>
     (person.pendingRedemptions || []).map(request => ({ person, request })));
-  const rewardNotices = data.people
-    .flatMap(person => (person.rewardNotices || []).map(notice => ({ person, notice })))
-    .sort((a, b) => String(b.notice.at).localeCompare(String(a.notice.at)));
+  const rewardNotices = rewardNoticeItems(data.people);
 
   const pauseEnd = pause && (pause.end || pause.start);
   const todayKey = localDayKey(new Date());

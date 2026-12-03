@@ -1,7 +1,7 @@
 import { rem } from './ui/scale';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { api } from './api';
-import { pendingBadgeTarget } from './pendingBadge.mjs';
+import { pendingBadgeTarget, countWaiting } from './pendingBadge.mjs';
 import WeatherBar from './components/WeatherBar';
 import Sidebar, { TABS as NAV_TABS } from './components/Sidebar';
 import HomeTab from './components/HomeTab';
@@ -164,18 +164,23 @@ export default function App() {
     api.getGeneralSettings().then(setGeneralSettings).catch(console.error);
   }, []);
 
-  // How many reward requests are waiting. The Chores board also reports this
-  // while it is open, so answering or cancelling a request updates the count
-  // right away. The badge itself goes wherever the queue can be seen.
+  // The waiting badge's count lives here and only here. Home's Chores panel
+  // and the board hand over the queue they already fetched, so answering or
+  // cancelling a request updates the count without waiting for a tab change,
+  // while this fetch keeps it current when neither of them is open. A handover
+  // bumps the load, so a slower fetch here can't put back a stale count.
+  const pendingLoadRef = useRef(0);
+  const takePendingQueue = useCallback((people) => {
+    pendingLoadRef.current += 1;
+    setPendingApprovals(countWaiting(people));
+  }, []);
   useEffect(() => {
     let alive = true;
+    const load = ++pendingLoadRef.current;
     api.chores()
       .then(res => {
-        if (!alive) return;
-        setPendingApprovals((res.people || []).reduce(
-          (total, person) => total + (person.pendingRedemptions || []).length,
-          0,
-        ));
+        if (!alive || load !== pendingLoadRef.current) return;
+        setPendingApprovals(countWaiting(res.people));
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -288,7 +293,7 @@ export default function App() {
               navLabels={generalSettings.navLabels}
               showMealsOnHome={generalSettings.showMealsOnHome}
               hideRecipeSourceLinks={generalSettings.hideRecipeSourceLinks}
-              onPendingCountChange={setPendingApprovals}
+              onPendingQueue={takePendingQueue}
             />
           )}
 
@@ -308,7 +313,7 @@ export default function App() {
           {tab === 'chores' && (
             <div style={paneOuterStyle}>
               <div style={paneLayoutStyle}>
-                <Chores onPendingChange={setPendingApprovals} />
+                <Chores onPendingQueue={takePendingQueue} />
               </div>
             </div>
           )}
