@@ -3340,6 +3340,14 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
       params.delete('googleAuthError');
       touched = true;
     }
+    // Google's consent screen shows the Calendar permission as its own
+    // checkbox, so a sign-in can succeed while granting only the email
+    // address. The backend refuses to save such a grant; say why here.
+    if (params.get('googleAuthError') === 'missing_calendar_scope') {
+      setAuthError("Google signed in without calendar access. Connect the account again and leave the Calendar permission ticked on Google's screen.");
+      params.delete('googleAuthError');
+      touched = true;
+    }
     if (touched) {
       const newSearch = params.toString();
       window.history.replaceState({}, '', window.location.pathname + (newSearch ? `?${newSearch}` : ''));
@@ -3384,6 +3392,17 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
                 </button>
                 <button style={s.trashBtn} onClick={() => disconnect(acc.id)} title="Disconnect account"><Icon name="trash" size={16} /></button>
               </div>
+              {/* Google stopped accepting this account's saved grant, so its
+                  calendars read as empty until somebody signs in again. The
+                  calendar page already says so, but this is where the fix
+                  lives — same OAuth flow as "+ Connect Google Account". */}
+              {acc.needsReconnect && (
+                <div style={s.accountWarning} role="status">
+                  <Icon name="alert-triangle" size={15} />
+                  <span>Calendar access lost — the sign-in expired, was revoked, or never granted calendar access. Reconnect to restore it.</span>
+                  <button style={s.accountWarningBtn} onClick={() => api.startGoogleAuth()}>Reconnect</button>
+                </div>
+              )}
               {expandedId === acc.id && <AccountCalendarsPicker accountId={acc.id} isMobile={isMobile} />}
             </div>
           ))}
@@ -4620,6 +4639,22 @@ const s = {
   trashBtn: {
     border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)',
     padding: rem(4), lineHeight: 1, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+  },
+  // Sits under a connected Google account whose saved grant Google no longer
+  // accepts — same red treatment as the calendar's "didn't load" bar, since
+  // it's the same failure. Wraps on a phone so the text and button survive.
+  accountWarning: {
+    display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: rem(8),
+    margin: rem('6px 0 2px'), padding: rem('7px 11px'), borderRadius: 10,
+    fontSize: rem(13), fontWeight: 600, color: 'var(--red-text)',
+    background: 'color-mix(in srgb, var(--red) 12%, var(--surface))',
+    border: '0.5px solid color-mix(in srgb, var(--red) 30%, transparent)',
+  },
+  accountWarningBtn: {
+    marginLeft: 'auto', padding: rem('4px 12px'), borderRadius: 999,
+    fontSize: rem(13), fontWeight: 700, font: 'inherit', cursor: 'pointer',
+    color: 'var(--red-text)', background: 'transparent',
+    border: '1px solid color-mix(in srgb, var(--red) 45%, transparent)',
   },
 
   rewardEditor: {

@@ -132,6 +132,10 @@ async function fetchTextWithTimeout(url, init) {
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
 const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI;
+// Google's consent screen shows the calendar permission as its own checkbox,
+// and a sign-in that leaves it unticked returns a valid token that can only
+// read the email address — so the grant is checked, not just requested.
+const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
 const GOOGLE_DASHBOARD_URL = process.env.DASHBOARD_URL || 'http://localhost:3000/';
 const GOOGLE_ACCOUNT_COLORS = ['#3b82f6', '#db2777', '#16a34a', '#d97706', '#8b5cf6', '#059669', '#0891b2'];
 
@@ -174,7 +178,13 @@ async function getFreshGoogleClient(account) {
 
   const isExpired = !account.expiryDate || account.expiryDate <= Date.now() + 60000;
   if (isExpired) {
-    const { credentials } = await oauth2Client.refreshAccessToken();
+    let credentials;
+    try {
+      ({ credentials } = await oauth2Client.refreshAccessToken());
+    } catch (err) {
+      if (isDeadGoogleToken(err)) setGoogleAccountNeedsReconnect(account.id, true);
+      throw err;
+    }
     account.accessToken = credentials.access_token;
     account.expiryDate = credentials.expiry_date;
     if (credentials.refresh_token) account.refreshToken = credentials.refresh_token;
@@ -190,6 +200,8 @@ async function getFreshGoogleClient(account) {
       stored.accessToken = account.accessToken;
       stored.refreshToken = account.refreshToken;
       stored.expiryDate = account.expiryDate;
+      // A refresh that just worked is proof the grant is good again.
+      stored.needsReconnect = false;
       writeJSON(FILES.googleTokens, tokensData);
     }
   }
@@ -214,11 +226,73 @@ function googleSourceId(account, cal) {
   return `google_${account.id}_${cal.id}`;
 }
 
+// A refresh token Google no longer accepts comes back as a 400 `invalid_grant`
+// ("Token has been expired or revoked"), and one that was never stored as
+// "No refresh token is set" — neither is a network problem, and both can only
+// be cured by granting access again. Shown raw on the calendar they read as a
+// mystery, so name the cure instead. The usual cause on a self-hosted install
+// is a Google Cloud OAuth consent screen still in "Testing" (its refresh
+// tokens expire after 7 days), or access being removed from the account.
+const GOOGLE_REAUTH_HINT = 'Google sign-in expired or was revoked — reconnect the account in Edit → Connected Accounts';
+const GOOGLE_DEAD_TOKEN_RE = /invalid_grant|expired or revoked|no refresh token/i;
+
+// Where Google's error body ends up depends on the failure: a JSON body lands
+// in response.data, a plain-text one only in message. Check both (and tolerate
+// response.data itself being a string).
+function googleErrorDetail(err) {
+  const body = err && err.response && err.response.data;
+  return [
+    body && typeof body === 'object' ? body.error_description : body,
+    body && typeof body === 'object' ? body.error : '',
+    err && err.message,
+  ].filter(Boolean).join(' ');
+}
+
+// True only when Google says the grant itself is gone (invalid_grant, expired
+// or revoked, or no refresh token was ever stored) — a timeout or an outage
+// is not the sign-in's fault and must not be reported as one.
+function isDeadGoogleToken(err) {
+  return GOOGLE_DEAD_TOKEN_RE.test(googleErrorDetail(err));
+}
+
+// A 403 whose message is "Insufficient Permission" (reason
+// `insufficientPermissions` in the JSON body) means the token's scopes don't
+// cover the call — the grant went through without the calendar permission —
+// not that this particular calendar is off limits. Raw, it reads like a
+// permissions bug in the app, so the message returned to the UI says the cure.
+const GOOGLE_SCOPE_HINT = "Google didn't give this account calendar access — reconnect and tick the Calendar permission";
+
+function isGoogleScopeError(err) {
+  const body = err && err.response && err.response.data;
+  const text = [
+    googleErrorDetail(err),
+    body && typeof body === 'object' ? JSON.stringify(body) : (body || ''),
+  ].join(' ');
+  // The space is optional so one pattern matches both the message
+  // "Insufficient Permission" and the JSON reason `insufficientPermissions`.
+  return /insufficient ?permission/i.test(text);
+}
+
 // googleapis/gaxios reports its own deadline as a generic network error; say
 // what actually happened so the log reads like the other providers' timeouts.
 function googleErrorText(err) {
   const timedOut = err && (err.code === 'ETIMEDOUT' || err.type === 'request-timeout' || /network timeout/i.test(err.message || ''));
-  return timedOut ? `Timed out after ${CALENDAR_FETCH_TIMEOUT_MS / 1000}s` : (err && err.message) || String(err);
+  if (timedOut) return `Timed out after ${CALENDAR_FETCH_TIMEOUT_MS / 1000}s`;
+  if (isDeadGoogleToken(err)) return GOOGLE_REAUTH_HINT;
+  if (isGoogleScopeError(err)) return GOOGLE_SCOPE_HINT;
+  return (err && err.message) || String(err);
+}
+
+// Records on the stored account that Google stopped accepting its grant, so
+// Connected Accounts can show the state (and the Reconnect button that fixes
+// it) without waiting for somebody to notice the calendar's warning bar. Runs
+// on every refresh attempt, so it only writes when the value actually changes.
+function setGoogleAccountNeedsReconnect(accountId, needsReconnect) {
+  const tokensData = readJSON(FILES.googleTokens, { accounts: [] });
+  const stored = tokensData.accounts.find(a => a.id === accountId);
+  if (!stored || !!stored.needsReconnect === needsReconnect) return;
+  stored.needsReconnect = needsReconnect;
+  writeJSON(FILES.googleTokens, tokensData);
 }
 
 async function fetchGoogleEvents(account, startDate, endDate) {
@@ -276,6 +350,9 @@ async function fetchGoogleEvents(account, startDate, endDate) {
     } catch (err) {
       const message = googleErrorText(err);
       console.error(`Google Calendar fetch failed for ${account.email} / ${cal.id}:`, message);
+      // A scope failure is account-wide (the token, not this one calendar), so
+      // it also lights up the Reconnect state in Connected Accounts.
+      if (isGoogleScopeError(err)) setGoogleAccountNeedsReconnect(account.id, true);
       googleCalendarStatus.set(googleSourceId(account, cal), { ok: false, error: message });
       return [];
     }
@@ -1768,10 +1845,7 @@ app.get('/api/auth/google/start', (req, res) => {
   const url = oauth2Client.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent',
-    scope: [
-      'https://www.googleapis.com/auth/calendar',
-      'https://www.googleapis.com/auth/userinfo.email',
-    ],
+    scope: [GOOGLE_CALENDAR_SCOPE, 'https://www.googleapis.com/auth/userinfo.email'],
   });
   res.redirect(url);
 });
@@ -1810,6 +1884,17 @@ app.get('/api/auth/google/callback', async (req, res) => {
 
     const oauth2Client = createGoogleOAuthClient();
     const { tokens } = await oauth2Client.getToken(code);
+
+    // Saving a grant without the calendar scope would report a success the
+    // calendar can never live up to ("connected", then every read 403s). Send
+    // the user back to the settings screen instead. Google returns exactly the
+    // scopes it granted; an absent list means the response didn't say, so it is
+    // left alone rather than blocking a sign-in that does work.
+    if (tokens.scope && !tokens.scope.split(/\s+/).includes(GOOGLE_CALENDAR_SCOPE)) {
+      console.error(`Google OAuth callback: calendar scope not granted (got: ${tokens.scope})`);
+      return res.redirect(`${GOOGLE_DASHBOARD_URL}?googleAuthError=missing_calendar_scope`);
+    }
+
     oauth2Client.setCredentials(tokens);
 
     const oauth2 = google.oauth2({ version: 'v2', auth: oauth2Client });
@@ -1822,6 +1907,8 @@ app.get('/api/auth/google/callback', async (req, res) => {
       account.accessToken = tokens.access_token;
       if (tokens.refresh_token) account.refreshToken = tokens.refresh_token;
       account.expiryDate = tokens.expiry_date;
+      // Signing in again is the cure, so the warning goes away with it.
+      account.needsReconnect = false;
     } else {
       account = {
         id: `g${Date.now()}`,
@@ -1844,7 +1931,7 @@ app.get('/api/auth/google/callback', async (req, res) => {
 
 app.get('/api/auth/google/accounts', (req, res) => {
   const data = readJSON(FILES.googleTokens, { accounts: [] });
-  const safe = data.accounts.map(({ id, email, color }) => ({ id, email, color }));
+  const safe = data.accounts.map(({ id, email, color, needsReconnect }) => ({ id, email, color, needsReconnect: !!needsReconnect }));
   res.json({ accounts: safe });
 });
 
@@ -1911,8 +1998,9 @@ app.get('/api/google-events/calendars', async (req, res) => {
 
     res.json({ calendars });
   } catch (err) {
-    console.error('Google calendarList error:', err.message);
-    res.status(500).json({ error: err.message });
+    const message = googleErrorText(err);
+    console.error('Google calendarList error:', message);
+    res.status(500).json({ error: message });
   }
 });
 
@@ -1974,8 +2062,9 @@ app.post('/api/google-events/create', async (req, res) => {
 
     res.json({ ok: true, event: response.data });
   } catch (err) {
-    console.error('Google event create error:', err.message);
-    res.status(500).json({ error: err.message });
+    const message = googleErrorText(err);
+    console.error('Google event create error:', message);
+    res.status(500).json({ error: message });
   }
 });
 
@@ -2016,8 +2105,9 @@ app.post('/api/google-events/update', async (req, res) => {
 
     res.json({ ok: true, event: response.data });
   } catch (err) {
-    console.error('Google event update error:', err.message);
-    res.status(500).json({ error: err.message });
+    const message = googleErrorText(err);
+    console.error('Google event update error:', message);
+    res.status(500).json({ error: message });
   }
 });
 
@@ -2039,8 +2129,9 @@ app.delete('/api/google-events/:accountId/:calendarId/:eventId', async (req, res
 
     res.json({ ok: true });
   } catch (err) {
-    console.error('Google event delete error:', err.message);
-    res.status(500).json({ error: err.message });
+    const message = googleErrorText(err);
+    console.error('Google event delete error:', message);
+    res.status(500).json({ error: message });
   }
 });
 
