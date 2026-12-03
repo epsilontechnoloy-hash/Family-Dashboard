@@ -167,7 +167,9 @@ export default function App() {
   // The waiting badge's count lives here and only here. Home's Chores panel
   // and the board hand over the queue they already fetched, so answering or
   // cancelling a request updates the count without waiting for a tab change,
-  // while this fetch keeps it current when neither of them is open. A handover
+  // while this fetch keeps it current when neither of them is open — on a tab
+  // change and when the tab comes back into view, since a request can age out
+  // or be answered on another screen while this one sits open. A handover
   // bumps the load, so a slower fetch here can't put back a stale count.
   const pendingLoadRef = useRef(0);
   const takePendingQueue = useCallback((people) => {
@@ -176,14 +178,26 @@ export default function App() {
   }, []);
   useEffect(() => {
     let alive = true;
-    const load = ++pendingLoadRef.current;
-    api.chores()
-      .then(res => {
-        if (!alive || load !== pendingLoadRef.current) return;
-        setPendingApprovals(countWaiting(res.people));
-      })
-      .catch(() => {});
-    return () => { alive = false; };
+    const load = () => {
+      const seq = ++pendingLoadRef.current;
+      api.chores()
+        .then(res => {
+          if (!alive || seq !== pendingLoadRef.current) return;
+          setPendingApprovals(countWaiting(res.people));
+        })
+        .catch(() => {});
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    load();
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      alive = false;
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [tab]);
 
   useEffect(() => {

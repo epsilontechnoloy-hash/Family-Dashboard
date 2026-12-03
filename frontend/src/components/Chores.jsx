@@ -11,6 +11,9 @@ import Avatar from './Avatar';
 import Icon from './Icon';
 
 const CONFETTI_EMOJI = ['🎉', '✨', '⭐', '🎊'];
+// The queue can change without a tap here, so an open board checks again on a
+// slow poll; a tab that comes back into view checks straight away.
+const QUEUE_POLL_MS = 60000;
 const CELEBRATION_CONFETTI = ['🎉', '✨', '⭐', '🎊', '🌟'];
 const CELEBRATION_CHEERS = [
   'The whole house is spotless.',
@@ -592,7 +595,14 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
 }
 
 export default function Chores({ compact = false, onPendingQueue }) {
-  const [data, setData] = useState(null);
+  const [data, setDataState] = useState(null);
+  // Every save this board makes bumps this, so a slow queue refresh that read
+  // the file before that save can't put the old state back on screen.
+  const editsRef = useRef(0);
+  const setData = useCallback(updater => {
+    editsRef.current += 1;
+    setDataState(updater);
+  }, []);
   const [personColors, setPersonColors] = useState({});
   const [floatingStars, setFloatingStars] = useState([]); // [{ popId, choreId }]
   const [claimingId, setClaimingId] = useState(null);
@@ -628,6 +638,40 @@ export default function Chores({ compact = false, onPendingQueue }) {
   }
 
   useEffect(() => { api.chores().then(setData).catch(console.error); }, []);
+
+  // A request can age out or be answered on another screen while this board
+  // is open, so the queue — and the badge it hands over — checks again when
+  // the tab comes back into view and on a slow poll. A refresh that read the
+  // file before something was saved here is dropped rather than put back.
+  useEffect(() => {
+    let alive = true;
+    let inFlight = false;
+    async function refresh() {
+      if (inFlight || document.visibilityState === 'hidden') return;
+      inFlight = true;
+      const edits = editsRef.current;
+      try {
+        const next = await api.chores();
+        if (alive && editsRef.current === edits) setData(next);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        inFlight = false;
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    const id = setInterval(refresh, QUEUE_POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [setData]);
 
   // The badge count belongs to the app: hand over the queue this view just
   // fetched, so a new or answered request updates it without a second look at
