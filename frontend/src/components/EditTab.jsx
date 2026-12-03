@@ -3412,6 +3412,12 @@ function ConnectedAccountsEditor({ isMobile, onGeneralSettingsSaved }) {
         <div style={{ ...s.addRow, ...(isMobile ? s.addRowMobile : {}), marginTop: rem(14) }}>
           <button style={s.addBtn} onClick={() => api.startGoogleAuth()}>+ Connect Google Account</button>
         </div>
+        {/* The most common reason a connected account comes back needing a
+            reconnect: Google only keeps the sign-in alive 7 days while the
+            Cloud project's consent screen is in Testing. */}
+        <div style={{ ...s.emptySmall, marginTop: rem(10) }}>
+          Google Cloud OAuth consent screens still in Testing expire the sign-in every 7 days, so the account asks to be reconnected each week. Publishing the consent screen, or using CalDAV with an app password, avoids that.
+        </div>
       </div>
 
       <IcsFeedsCard isMobile={isMobile} />
