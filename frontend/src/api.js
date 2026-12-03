@@ -25,46 +25,41 @@ function noteGrownUpResult(res) {
   if (grownUpExpiredHandler) grownUpExpiredHandler();
 }
 
-async function get(path) {
-  const r = await fetch(BASE + path, { headers: grownUpHeaders() });
-  noteGrownUpResult(r);
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body.error || `GET ${path} failed: ${r.status}`);
+async function request(method, path, payload) {
+  const headers = payload === undefined
+    ? grownUpHeaders()
+    : grownUpHeaders({ 'Content-Type': 'application/json' });
+  let res;
+  try {
+    res = await fetch(BASE + path, {
+      method,
+      headers,
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+    });
+  } catch (err) {
+    // A server that cannot be reached rejects with the browser's "Failed to
+    // fetch", which names nothing a parent can fix; say what to check instead.
+    console.error(`${method} ${path} failed`, err);
+    throw new Error(failureMessage(0));
   }
-  return r.json();
-}
-
-async function post(path, body) {
-  const r = await fetch(BASE + path, {
-    method: 'POST',
-    headers: grownUpHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify(body),
-  });
-  noteGrownUpResult(r);
-  if (!r.ok) {
-    const errBody = await r.json().catch(() => ({}));
-    // Answering a request can come back as a 409 when the request already left
-    // the queue, which the board has to refetch instead of just showing the
-    // message. Keep the status so the caller can tell that apart from a bad PIN.
+  noteGrownUpResult(res);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
     // The board shows err.message, so a failure reads as a sentence even when
     // the server sends no copy of its own; the request and status stay in the
-    // console for whoever is looking there. Keep the status so the caller can
-    // tell a request that left the queue (409) from a bad PIN.
-    console.error(`POST ${path} failed: ${r.status}`, errBody);
-    const err = new Error(errBody.error || failureMessage(r.status));
-    err.status = r.status;
+    // console. Keep the status so the caller can tell a request that left the
+    // queue (409) from a bad PIN.
+    console.error(`${method} ${path} failed: ${res.status}`, body);
+    const err = new Error(body.error || failureMessage(res.status));
+    err.status = res.status;
     throw err;
   }
-  return r.json();
+  return res.json();
 }
 
-async function del(path) {
-  const r = await fetch(BASE + path, { method: 'DELETE', headers: grownUpHeaders() });
-  noteGrownUpResult(r);
-  if (!r.ok) throw new Error(`DELETE ${path} failed: ${r.status}`);
-  return r.json();
-}
+const get = (path) => request('GET', path);
+const post = (path, body) => request('POST', path, body);
+const del = (path) => request('DELETE', path);
 
 export const api = {
   events: (year, month) => get(`/events?year=${year}&month=${month}`),

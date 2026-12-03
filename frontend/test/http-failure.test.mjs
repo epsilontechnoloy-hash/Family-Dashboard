@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { failureMessage } from '../src/utils/failureMessage.mjs';
 
 test('a failed save never shows the request path', () => {
-  for (const status of [400, 401, 403, 404, 409, 429, 500, 502]) {
+  for (const status of [0, 400, 401, 403, 404, 409, 429, 500, 502]) {
     const message = failureMessage(status);
     assert.ok(!/^[A-Z]+ \//.test(message), `status ${status} showed a request path`);
     assert.ok(!message.includes(String(status)), `status ${status} was shown`);
   }
+});
+
+test('an unreachable server says what to check', () => {
+  assert.match(failureMessage(0), /connection/i);
 });
 
 test('a missing PIN says the grown-up PIN is needed', () => {
