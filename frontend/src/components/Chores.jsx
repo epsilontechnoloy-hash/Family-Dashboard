@@ -920,6 +920,9 @@ export default function Chores({ compact = false, onPendingQueue }) {
   async function dismissNotice(personId, noticeId) {
     const res = await api.dismissRewardNotice(personId, noticeId);
     if (!res.ok) return;
+    // Dismissing reached the queue, so a line about a refresh that failed has
+    // nothing left to warn about.
+    setStaleQueueError('');
     setData(prev => ({
       ...prev,
       people: prev.people.map(p => p.id !== personId ? p : {
