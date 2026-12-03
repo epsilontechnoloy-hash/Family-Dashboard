@@ -224,6 +224,15 @@ function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelle
     };
   }, [onDismiss]);
 
+  // A card can lose its secondary button mid-life (a refused Undo). Focus was
+  // likely on it, so hand focus to the main button rather than letting it fall
+  // to the page behind the dialog.
+  const hadSecondary = useRef(Boolean(secondary));
+  useEffect(() => {
+    if (hadSecondary.current && !secondary) dismissRef.current?.focus();
+    hadSecondary.current = Boolean(secondary);
+  }, [secondary]);
+
   return (
     <div
       style={s.celebrationOverlay}
@@ -349,9 +358,21 @@ function HouseCelebration({ names, onDismiss }) {
 // The answer to a request stays on the board until someone dismisses it, so a
 // parent's yes or no doesn't just make the request vanish.
 function RewardNotices({ items, onDismiss }) {
+  const [error, setError] = useState('');
+  // Clearing a note only removes the message, so a failure leaves it on the
+  // board. Say so rather than letting the tap look ignored.
+  async function dismiss(personId, noticeId) {
+    setError('');
+    try {
+      await onDismiss(personId, noticeId);
+    } catch (err) {
+      setError(err.message || 'That answer could not be dismissed.');
+    }
+  }
   return (
     <section aria-label="Reward answers" style={s.noticeStrip}>
       <div style={s.noticeHead}>🎁 Reward answers</div>
+      {error && <div role="alert" style={s.smallError}>{error}</div>}
       {items.map(({ person, notice }) => (
         <div key={notice.id} style={s.noticeRow}>
           <Avatar person={person} size={26} />
@@ -365,7 +386,7 @@ function RewardNotices({ items, onDismiss }) {
           <button
             type="button"
             style={s.noticeDismiss}
-            onClick={() => onDismiss(person.id, notice.id)}
+            onClick={() => dismiss(person.id, notice.id)}
             aria-label={`Dismiss the answer for ${notice.name}`}
           >
             Dismiss
@@ -383,6 +404,9 @@ function PendingApprovals({ items, pinSet, onApprove, onDeny, onCancel }) {
   const [openId, setOpenId] = useState(null);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
+  // A cancel that fails leaves the request and its stars where they were, so
+  // the row has to say so instead of looking like a missed tap.
+  const [cancelError, setCancelError] = useState(null);
   const [busy, setBusy] = useState(false);
   const pinRef = useRef(null);
 
@@ -394,6 +418,18 @@ function PendingApprovals({ items, pinSet, onApprove, onDeny, onCancel }) {
     setOpenId(null);
     setPin('');
     setError('');
+  }
+
+  async function cancel(person, request) {
+    setCancelError(null);
+    try {
+      await onCancel(person.id, request.id);
+    } catch (err) {
+      setCancelError({
+        requestId: request.id,
+        message: err.message || 'That request could not be cancelled.',
+      });
+    }
   }
 
   // The request is visible to everyone, but answering it takes the household
@@ -445,7 +481,7 @@ function PendingApprovals({ items, pinSet, onApprove, onDeny, onCancel }) {
               ) : null}
               <button
                 style={s.pendingCancel}
-                onClick={() => onCancel(person.id, request.id)}
+                onClick={() => cancel(person, request)}
                 disabled={busy}
                 aria-label={`Cancel ${request.name} for ${person.name} and give back ${request.stars} stars`}
               >
@@ -480,6 +516,9 @@ function PendingApprovals({ items, pinSet, onApprove, onDeny, onCancel }) {
               <button style={s.pendingCancel} onClick={close} disabled={busy}>Cancel</button>
               {error && <span role="alert" style={s.pendingError}>{error}</span>}
             </div>
+          )}
+          {cancelError && cancelError.requestId === request.id && (
+            <span role="alert" style={s.pendingError}>{cancelError.message}</span>
           )}
         </div>
       ))}
@@ -543,7 +582,7 @@ function RewardCelebration({ reward, onDismiss, onUndo, undoing }) {
               Spent {reward.stars} ⭐{reward.remainingStars > 0 ? ` · ⭐ ${reward.remainingStars} left` : ''}
             </div>
             {reward.undoRefused && (
-              <div role="alert" style={s.undoRefused}>
+              <div role="alert" style={s.smallError}>
                 This treat can no longer be undone — a newer one has been redeemed.
               </div>
             )}
@@ -1707,7 +1746,7 @@ const s = {
   },
   celebrationCheer: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)' },
   celebrationMeta: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-2)' },
-  undoRefused: { fontSize: rem(12), fontWeight: 600, color: '#dc2626' },
+  smallError: { fontSize: rem(12), fontWeight: 600, color: '#dc2626' },
   celebrationGoal: { display: 'flex', flexDirection: 'column', gap: rem(6), width: '100%', marginTop: rem(2) },
   goalTrack: { height: 8, background: 'var(--border)', borderRadius: 99, overflow: 'hidden' },
   goalFill: { height: '100%', borderRadius: 99, transition: 'width 0.4s ease' },
