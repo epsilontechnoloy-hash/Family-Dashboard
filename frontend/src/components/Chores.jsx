@@ -6,6 +6,7 @@ import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
 import { redeemedOn } from '../utils/rewardDate.mjs';
 import { answerCameTooLate } from '../utils/rewardAnswer.mjs';
+import { withoutStaleRequest } from '../utils/rewardQueue.mjs';
 import { rewardNoticeItems, rewardNoticeText } from '../utils/rewardNotices.mjs';
 import Avatar from './Avatar';
 import Icon from './Icon';
@@ -839,13 +840,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
       } catch (e) {
         console.error(e);
         setStaleQueueError('That request already left the queue, but the board could not refresh. It will catch up on the next refresh.');
-        setData(prev => ({
-          ...prev,
-          people: prev.people.map(p => p.id !== asked.personId ? p : {
-            ...p,
-            pendingRedemptions: (p.pendingRedemptions || []).filter(r => r.id !== asked.requestId),
-          }),
-        }));
+        setData(prev => ({ ...prev, people: withoutStaleRequest(prev.people, asked) }));
       }
       return null;
     }
