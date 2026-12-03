@@ -26,15 +26,14 @@ function noteGrownUpResult(res) {
 }
 
 async function request(method, path, payload) {
-  const headers = payload === undefined
-    ? grownUpHeaders()
-    : grownUpHeaders({ 'Content-Type': 'application/json' });
+  // An upload is already a request body; anything else is sent as JSON.
+  const json = payload !== undefined && !(payload instanceof FormData);
   let res;
   try {
     res = await fetch(BASE + path, {
       method,
-      headers,
-      body: payload === undefined ? undefined : JSON.stringify(payload),
+      headers: grownUpHeaders(json ? { 'Content-Type': 'application/json' } : {}),
+      body: json ? JSON.stringify(payload) : payload,
     });
   } catch (err) {
     // A server that cannot be reached rejects with the browser's "Failed to
@@ -145,16 +144,10 @@ export const api = {
   people: () => get('/people'),
   updatePerson: (id, name, color, type) => post('/people/update', { id, name, color, type }),
   addPerson: (name, type, color) => post('/people/add', { name, type, color }),
-  uploadPersonPhoto: async (id, blob) => {
+  uploadPersonPhoto: (id, blob) => {
     const formData = new FormData();
     formData.append('photo', blob, 'avatar.png');
-    const r = await fetch(`${BASE}/people/${id}/photo`, { method: 'POST', headers: grownUpHeaders(), body: formData });
-    noteGrownUpResult(r);
-    if (!r.ok) {
-      const body = await r.json().catch(() => ({}));
-      throw new Error(body.error || `POST /people/${id}/photo failed: ${r.status}`);
-    }
-    return r.json();
+    return request('POST', `/people/${id}/photo`, formData);
   },
   deletePersonPhoto: (id) => del(`/people/${id}/photo`),
   tasks: () => get('/tasks'),
@@ -164,15 +157,7 @@ export const api = {
   toggleTask: (listId, taskId) => post('/tasks/toggle', { listId, taskId }),
   deleteTask: (listId, taskId) => post('/tasks/delete', { listId, taskId }),
   getPhotos: () => get('/photos'),
-  uploadPhoto: async (formData) => {
-    const r = await fetch(BASE + '/photos/upload', { method: 'POST', headers: grownUpHeaders(), body: formData });
-    noteGrownUpResult(r);
-    if (!r.ok) {
-      const body = await r.json().catch(() => ({}));
-      throw new Error(body.error || `POST /photos/upload failed: ${r.status}`);
-    }
-    return r.json();
-  },
+  uploadPhoto: (formData) => request('POST', '/photos/upload', formData),
   deletePhoto: (filename) => del(`/photos/${encodeURIComponent(filename)}`),
   fetchPhotoFromUrl: (url) => get(`/photos/fetch-url?url=${encodeURIComponent(url)}`),
   getScreensaverSettings: () => get('/photos/settings'),
