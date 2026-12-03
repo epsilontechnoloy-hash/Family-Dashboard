@@ -818,6 +818,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
           ...p,
           totalStars: res.totalStars,
           rewardHistory: res.rewardHistory,
+          rewardNotices: res.rewardNotices,
         }),
       }));
       setRewardDone(null);

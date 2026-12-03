@@ -2906,13 +2906,21 @@ app.post('/api/chores/redeem/undo', (req, res) => {
   }
   person.rewardHistory = history.slice(0, -1);
   person.totalStars = (person.totalStars || 0) + (last.stars || 0);
+  // Undoing the redemption also takes back its "Approved" note, so the board
+  // doesn't keep showing a treat that was just taken back.
+  person.rewardNotices = (person.rewardNotices || []).filter(n => n.redemptionId !== last.id);
   writeJSON(FILES.chores, data);
-  res.json({ ok: true, totalStars: person.totalStars, rewardHistory: person.rewardHistory });
+  res.json({
+    ok: true,
+    totalStars: person.totalStars,
+    rewardHistory: person.rewardHistory,
+    rewardNotices: person.rewardNotices,
+  });
 });
 
 // The answer a parent gives leaves a short note on that kid's board until it is
 // dismissed, so an approved or denied request doesn't just vanish.
-function addRewardNotice(person, request, status) {
+function addRewardNotice(person, request, status, redemptionId) {
   const notice = {
     id: `rn${randomUUID()}`,
     name: request.name,
@@ -2920,6 +2928,7 @@ function addRewardNotice(person, request, status) {
     stars: request.stars,
     status,
     at: new Date().toISOString(),
+    ...(redemptionId ? { redemptionId } : {}),
   };
   person.rewardNotices = [...(person.rewardNotices || []), notice].slice(-REWARD_HISTORY_LIMIT);
   return person.rewardNotices;
@@ -2976,7 +2985,8 @@ app.post('/api/chores/redeem/approve', (req, res) => {
     at: new Date().toISOString(),
   };
   person.rewardHistory = [...(person.rewardHistory || []), redeemed].slice(-REWARD_HISTORY_LIMIT);
-  addRewardNotice(person, request, 'approved');
+  // Tie the note to the recorded redemption so undoing it can drop the note.
+  addRewardNotice(person, request, 'approved', redeemed.id);
   writeJSON(FILES.chores, data);
   res.json({
     ok: true,

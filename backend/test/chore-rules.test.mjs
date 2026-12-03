@@ -744,6 +744,30 @@ try {
     assert.deepEqual(kid.pendingRedemptions, []);
   });
 
+  await test('undoing an approved redemption takes its approved note back', async () => {
+    writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
+    const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
+    const approved = await post('/api/chores/redeem/approve', {
+      personId: 'kid1',
+      requestId: asked.body.pending.id,
+      pin: PIN,
+    });
+    assert.equal(approved.body.rewardNotices[0].status, 'approved');
+
+    const undid = await post('/api/chores/redeem/undo', {
+      personId: 'kid1',
+      redemptionId: approved.body.rewardHistory[0].id,
+    });
+    assert.equal(undid.status, 200);
+    assert.equal(undid.body.totalStars, 20, 'the stars come back');
+    assert.deepEqual(undid.body.rewardHistory, []);
+    assert.deepEqual(undid.body.rewardNotices, [], 'a taken-back treat must not still say approved');
+
+    const kid = await kidFromApi();
+    assert.deepEqual(kid.rewardHistory, []);
+    assert.deepEqual(kid.rewardNotices, [], 'the board reads no approval after the undo');
+  });
+
   await test('denying a request puts the held stars back', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const asked = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
