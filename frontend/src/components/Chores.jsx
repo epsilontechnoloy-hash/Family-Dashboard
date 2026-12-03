@@ -620,6 +620,9 @@ export default function Chores({ compact = false, onPendingQueue }) {
   const [rewardDone, setRewardDone] = useState(null);
   const dismissRewardDone = useCallback(() => setRewardDone(null), []);
   const [undoing, setUndoing] = useState(false);
+  // A too-late answer whose refetch failed: the row is gone on the server,
+  // so it is dropped here and the board says it could not catch up.
+  const [staleQueueError, setStaleQueueError] = useState('');
   // The Redeem buttons, keyed by person and reward. Spending the last
   // affordable stars removes the button the card would have returned focus
   // to, so an undo has to find the button that comes back after the refund.
@@ -653,7 +656,10 @@ export default function Chores({ compact = false, onPendingQueue }) {
       const edits = editsRef.current;
       try {
         const next = await api.chores();
-        if (alive && editsRef.current === edits) setData(next);
+        if (alive && editsRef.current === edits) {
+          setData(next);
+          setStaleQueueError('');
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -816,16 +822,29 @@ export default function Chores({ compact = false, onPendingQueue }) {
   // A request answered after it left the queue (its week ran out, or another
   // screen answered it first) has no row left to update. Refetch instead of
   // keeping the stale row — and the badge with it — and the expired note the
-  // board gets back is what says the request is gone.
-  async function sendAnswer(send) {
+  // board gets back is what says the request is gone. If that refetch fails the
+  // row is still gone on the server, so drop it here and say the board could
+  // not catch up, rather than leaving a row that no longer exists.
+  async function sendAnswer(send, asked) {
     try {
       return await send();
     } catch (err) {
       if (!answerCameTooLate(err)) throw err;
       try {
         setData(await api.chores());
+        setStaleQueueError('');
       } catch (e) {
         console.error(e);
+        setStaleQueueError('That request already left the queue, but the board could not refresh. It will catch up on the next refresh.');
+        if (asked) {
+          setData(prev => ({
+            ...prev,
+            people: prev.people.map(p => p.id !== asked.personId ? p : {
+              ...p,
+              pendingRedemptions: (p.pendingRedemptions || []).filter(r => r.id !== asked.requestId),
+            }),
+          }));
+        }
       }
       return null;
     }
@@ -834,7 +853,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
   // Answering a request: approving records the treat (the stars were already
   // taken when it was asked for), denying puts them back.
   async function approveRequest(personId, requestId, pin) {
-    const res = await sendAnswer(() => api.approveRedemption(personId, requestId, pin));
+    const res = await sendAnswer(() => api.approveRedemption(personId, requestId, pin), { personId, requestId });
     if (!res) return;
     const person = (data?.people || []).find(p => p.id === personId);
     const request = (person?.pendingRedemptions || []).find(r => r.id === requestId);
@@ -868,7 +887,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
 
   // Taking a request back only returns the held stars, so it needs no PIN.
   async function cancelRequest(personId, requestId) {
-    const res = await sendAnswer(() => api.cancelRedemption(personId, requestId));
+    const res = await sendAnswer(() => api.cancelRedemption(personId, requestId), { personId, requestId });
     if (!res) return;
     setData(prev => ({
       ...prev,
@@ -881,7 +900,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
   }
 
   async function denyRequest(personId, requestId, pin) {
-    const res = await sendAnswer(() => api.denyRedemption(personId, requestId, pin));
+    const res = await sendAnswer(() => api.denyRedemption(personId, requestId, pin), { personId, requestId });
     if (!res) return;
     setData(prev => ({
       ...prev,
@@ -1043,6 +1062,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
         {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
         {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} onCancel={cancelRequest} />}
         {rewardNotices.length > 0 && <RewardNotices items={rewardNotices} onDismiss={dismissNotice} />}
+        {staleQueueError && <div role="alert" style={s.smallError}>{staleQueueError}</div>}
         {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
         {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -1245,6 +1265,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
       {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
       {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} onCancel={cancelRequest} />}
       {rewardNotices.length > 0 && <RewardNotices items={rewardNotices} onDismiss={dismissNotice} />}
+      {staleQueueError && <div role="alert" style={s.smallError}>{staleQueueError}</div>}
       {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
       {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
