@@ -1865,6 +1865,10 @@ const s = {
     boxShadow: '0 18px 50px rgba(0,0,0,0.35)',
   },
   celebrationTitle: {
+    // The confetti is absolutely positioned, so without this it painted over
+    // the title and the small print; a positioned title painting after it
+    // keeps the words in front, with the burst still visible around them.
+    position: 'relative',
     fontSize: rem(22), fontWeight: 800, textAlign: 'center',
     fontFamily: 'var(--font-heading)',
     // A long name at phone width used to run past the card and clip, so the
@@ -1872,6 +1876,7 @@ const s = {
     maxWidth: '100%', overflowWrap: 'break-word',
   },
   celebrationDesc: {
+    position: 'relative',
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: rem(6),
     color: 'var(--text-2)', textAlign: 'center', maxWidth: 320,
   },
@@ -1898,6 +1903,7 @@ const s = {
   // The card's actions sit on one row and both are finger-sized on a phone,
   // where the buttons used to stack at 31px and 36px tall.
   celebrationActions: {
+    position: 'relative',
     display: 'flex', alignItems: 'stretch', justifyContent: 'center',
     gap: rem(10), flexWrap: 'wrap', width: '100%', marginTop: rem(4),
   },
