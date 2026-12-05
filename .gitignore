@@ -27,3 +27,14 @@ Thumbs.db
 # Editor files
 .vscode/
 .idea/
+
+# Spartan AI config (contains API keys)
+.spartan/ai.env
+
+# Local agent tooling, installed per machine
+.claude/
+skills-lock.json
+
+# Verification screenshots and local preview harness
+artifacts/
+frontend/vite.preview.config.js
