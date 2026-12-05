@@ -8,6 +8,7 @@ import { redeemedOn } from '../utils/rewardDate.mjs';
 import { answerCameTooLate } from '../utils/rewardAnswer.mjs';
 import { withoutStaleRequest } from '../utils/rewardQueue.mjs';
 import { rewardNoticeItems, rewardNoticeText } from '../utils/rewardNotices.mjs';
+import { celebrationCheer, makeCelebrationConfetti } from '../utils/celebration.mjs';
 import Avatar from './Avatar';
 import Icon from './Icon';
 
@@ -15,41 +16,6 @@ const CONFETTI_EMOJI = ['🎉', '✨', '⭐', '🎊'];
 // The queue can change without a tap here, so an open board checks again on a
 // slow poll; a tab that comes back into view checks straight away.
 const QUEUE_POLL_MS = 60000;
-const CELEBRATION_CONFETTI = ['🎉', '✨', '⭐', '🎊', '🌟', '💫', '🥳'];
-const CELEBRATION_BURSTS = ['ring', 'fountain', 'pinwheel'];
-// Paper shards and sparks fly with the emoji, cycling through these so one
-// burst shows most of them.
-const CELEBRATION_COLORS = ['#f97316', '#f43f5e', '#a855f7', '#3b82f6', '#22c55e', '#facc15', '#06b6d4'];
-const CELEBRATION_CHEERS = [
-  'The whole house is spotless.',
-  'Not a single chore left.',
-  "That's the whole list done.",
-  'Chore champion of the day.',
-  'The mess never stood a chance.',
-  'Everything done and dusted.',
-  'The house says thank you.',
-  'Mission complete — go play.',
-  'Squeaky clean, top to bottom.',
-  'You beat the list.',
-  'Gold star effort, start to finish.',
-  'The list blinked first.',
-  'Chores: handled.',
-  'You swept the board.',
-  'That was quick work — nicely done.',
-  'The whole day is yours now.',
-];
-
-// Each child gets their own line, and it moves on with the household day: two
-// kids finishing on the same day don't read the same cheer. Derived from the
-// name rather than shuffled on each render, so a reload (or the second display)
-// says the same thing.
-function cheerFor(seed) {
-  const text = `${seed}-${localDayKey(new Date())}`;
-  let hash = 0;
-  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) >>> 0;
-  return CELEBRATION_CHEERS[hash % CELEBRATION_CHEERS.length];
-}
-
 // Everything Tab can reach inside a celebration card. Every card is the avatar,
 // the text and one dismiss button today, but the trap stays correct if a card
 // grows another control.
@@ -92,39 +58,6 @@ function makeConfetti() {
       rot: Math.round((Math.random() - 0.5) * 360),
     };
   });
-}
-
-// A wider, slower burst than the per-chore star pop or the reward confetti:
-// this one only fires once a day, so it can afford to be the biggest thing on
-// the board. The shape is picked per celebration, and every burst mixes emoji,
-// paper shards and sparks, so it never looks quite the same twice.
-function makeCelebrationConfetti(count = 28) {
-  const burst = CELEBRATION_BURSTS[Math.floor(Math.random() * CELEBRATION_BURSTS.length)];
-  const particles = Array.from({ length: count }).map((_, i) => {
-    const kind = i % 5 === 0 ? 'spark' : i % 3 === 0 ? 'paper' : 'emoji';
-    const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
-    const dist = 130 + Math.random() * 120;
-    const up = 60 + Math.random() * 70;
-    return {
-      key: i,
-      kind,
-      emoji: CELEBRATION_CONFETTI[i % CELEBRATION_CONFETTI.length],
-      color: CELEBRATION_COLORS[i % CELEBRATION_COLORS.length],
-      // A fountain scatters its particles across the card instead of spacing
-      // them evenly around a circle — evenly spaced ones line up into a bar.
-      tx: burst === 'fountain' ? (Math.random() - 0.5) * 280 : Math.cos(angle) * dist,
-      // A fountain throws its particles up and lets them fall past where they
-      // started; the other shapes fly out in a ring or a spiral.
-      ty: burst === 'fountain' ? -up : Math.sin(angle) * dist,
-      fall: (burst === 'fountain' ? up : -Math.sin(angle) * dist) + 80 + Math.random() * 110,
-      rev: 200 + Math.round(Math.random() * 240),
-      rot: Math.round((Math.random() - 0.5) * 720),
-      size: 14 + Math.round(Math.random() * 14),
-      delay: Math.round(Math.random() * (burst === 'fountain' ? 45 : 30)) / 100,
-      dur: 1.3 + Math.random() * 0.7,
-    };
-  });
-  return { burst, particles };
 }
 
 // Rows on this page are divs acting as buttons or checkboxes, so they need the
@@ -357,7 +290,7 @@ function AllDoneCelebration({ celebration, onDismiss }) {
         {celebration.name} finished every chore!
       </div>
       <div id="all-done-desc" style={s.celebrationDesc}>
-        <div style={s.celebrationCheer}>{cheerFor(celebration.name)}</div>
+        <div style={s.celebrationCheer}>{celebrationCheer(celebration.name, localDayKey(new Date()))}</div>
         <div style={s.celebrationMeta}>
           All {celebration.choreCount} done{streak > 1 ? ` · 🔥 ${streak} days in a row` : ''}
         </div>
@@ -403,7 +336,7 @@ function HouseCelebration({ names, onDismiss }) {
       </div>
       <div id="house-done-title" style={s.celebrationTitle}>Everyone's done for today!</div>
       <div id="house-done-desc" style={s.celebrationDesc}>
-        <div style={s.celebrationCheer}>{cheerFor('the house')}</div>
+        <div style={s.celebrationCheer}>{celebrationCheer('the house', localDayKey(new Date()))}</div>
         <div style={s.celebrationMeta}>{names.join(' · ')} — the whole house is clear.</div>
       </div>
     </CelebrationShell>
