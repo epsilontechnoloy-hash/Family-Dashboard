@@ -16,6 +16,8 @@ const CONFETTI_EMOJI = ['🎉', '✨', '⭐', '🎊'];
 // The queue can change without a tap here, so an open board checks again on a
 // slow poll; a tab that comes back into view checks straight away.
 const QUEUE_POLL_MS = 60000;
+// How long a celebration card sits on the board before it clears itself.
+const CELEBRATION_DISMISS_MS = 12000;
 // Everything Tab can reach inside a celebration card. Every card is the avatar,
 // the text and one dismiss button today, but the trap stays correct if a card
 // grows another control.
@@ -180,9 +182,66 @@ function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelle
     };
     document.addEventListener('keydown', trapTab);
     document.addEventListener('focusin', pullBack);
-    const id = setTimeout(onDismiss, 12000);
+    // The card waits while someone is reading it: a pointer resting on it or
+    // keyboard focus moved into it stops the countdown where it is and takes it
+    // up again from there, so it can't vanish mid-read. The focus placed on
+    // the card as it opens doesn't count (it lands before these listeners),
+    // so a card nobody has touched still goes away on its own.
+    let remaining = CELEBRATION_DISMISS_MS;
+    let startedAt = 0;
+    let timer = null;
+    let hovered = false;
+    let reading = false;
+    let touched = false;
+    const sync = () => {
+      if (hovered || reading || touched) {
+        if (timer === null) return;
+        clearTimeout(timer);
+        timer = null;
+        remaining = Math.max(0, remaining - (Date.now() - startedAt));
+      } else if (timer === null) {
+        startedAt = Date.now();
+        timer = setTimeout(onDismiss, remaining);
+      }
+    };
+    const onEnter = () => { hovered = true; sync(); };
+    const onLeave = () => { hovered = false; sync(); };
+    // Touch has no pointer to rest on the card and none to leave it with, so a
+    // tap inside (a kid reading it on a tablet) holds it like hover does: the
+    // card waits until it's dismissed by Nice!, Escape or a tap on the backdrop.
+    const onPointerDown = e => {
+      if (e.pointerType === 'mouse') return;
+      touched = true;
+      sync();
+    };
+    const onFocusIn = () => { reading = true; sync(); };
+    const onFocusOut = e => {
+      if (card && card.contains(e.relatedTarget)) return;
+      reading = false;
+      sync();
+    };
+    // A key press is reading too: the trap can keep focus on one button, so
+    // focus moving on its own isn't the only sign someone is working the card.
+    const onKeyDown = e => {
+      if (e.key === 'Escape') return;
+      reading = true;
+      sync();
+    };
+    card?.addEventListener('pointerenter', onEnter);
+    card?.addEventListener('pointerleave', onLeave);
+    card?.addEventListener('pointerdown', onPointerDown);
+    card?.addEventListener('focusin', onFocusIn);
+    card?.addEventListener('focusout', onFocusOut);
+    card?.addEventListener('keydown', onKeyDown);
+    sync();
     return () => {
-      clearTimeout(id);
+      if (timer !== null) clearTimeout(timer);
+      card?.removeEventListener('pointerenter', onEnter);
+      card?.removeEventListener('pointerleave', onLeave);
+      card?.removeEventListener('pointerdown', onPointerDown);
+      card?.removeEventListener('focusin', onFocusIn);
+      card?.removeEventListener('focusout', onFocusOut);
+      card?.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('keydown', trapTab);
       document.removeEventListener('focusin', pullBack);
       if (returnFocusRef.current && returnFocusRef.current.focus) returnFocusRef.current.focus();
@@ -1817,12 +1876,14 @@ const s = {
     color: 'var(--text-2)', textAlign: 'center', maxWidth: 320,
   },
   celebrationCheer: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)' },
-  celebrationMeta: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-2)' },
+  // The shine sweeps behind these lines, and --text-2 dropped to 3.45:1 over
+  // the band on the white card, so they use the strongest text tier.
+  celebrationMeta: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-1)' },
   smallError: { fontSize: rem(12), fontWeight: 600, color: '#dc2626' },
   celebrationGoal: { display: 'flex', flexDirection: 'column', gap: rem(6), width: '100%', marginTop: rem(2) },
   goalTrack: { height: 8, background: 'var(--border)', borderRadius: 99, overflow: 'hidden' },
   goalFill: { height: '100%', borderRadius: 99, transition: 'width 0.4s ease' },
-  goalText: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-2)' },
+  goalText: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-1)' },
   celebrationBadge: {
     fontSize: rem(13), fontWeight: 700, color: 'var(--text-1)',
     background: 'var(--surface2)', borderRadius: 99, padding: rem('3px 10px'),
