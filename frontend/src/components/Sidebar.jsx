@@ -77,19 +77,19 @@ export default function Sidebar({ tab, onChange, hiddenNavItems = [], navLabels 
 
   return (
     <nav style={{ ...s.wrap, ...(isShort ? s.wrapShort : {}), width: railWidth }} aria-label="Primary">
-      {mainTabs.map(t => (
-        <TabButton
-          key={t.id}
-          t={t}
-          active={tab === t.id}
-          hideLabel={isMobile}
-          density={density}
-          badge={t.id === pendingBadgeTab ? pendingApprovals : 0}
-          onClick={() => onChange(t.id)}
-        />
-      ))}
-
-      <div style={s.spacer} />
+      <div style={s.tabs} className="no-scrollbar">
+        {mainTabs.map(t => (
+          <TabButton
+            key={t.id}
+            t={t}
+            active={tab === t.id}
+            hideLabel={isMobile}
+            density={density}
+            badge={t.id === pendingBadgeTab ? pendingApprovals : 0}
+            onClick={() => onChange(t.id)}
+          />
+        ))}
+      </div>
 
       <div style={s.divider} />
       <TabButton
@@ -117,9 +117,14 @@ const s = {
     background: 'transparent', border: 'none',
     cursor: 'pointer', borderRadius: rem(14), flexShrink: 0,
   },
-  // Pushes Manage down to the bottom of the sidebar regardless of how many
-  // toggleable items are shown/hidden above it.
-  spacer: { flex: 1, minHeight: rem(8) },
+  // The main tabs take the room above Manage and scroll once they can't all
+  // fit (a landscape phone, a short laptop window, an iPad on its side), while
+  // Manage stays pinned to the bottom instead of being pushed off-screen.
+  tabs: {
+    display: 'flex', flexDirection: 'column', alignItems: 'center',
+    width: '100%', flex: 1, minHeight: 0,
+    overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none',
+  },
   divider: { width: rem(28), height: 1, background: 'rgba(255,255,255,0.16)', marginBottom: rem(8), flexShrink: 0 },
   pill: {
     display: 'flex', alignItems: 'center', justifyContent: 'center',

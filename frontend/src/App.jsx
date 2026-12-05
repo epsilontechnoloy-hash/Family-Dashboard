@@ -275,7 +275,7 @@ export default function App() {
   const paneLayoutStyle = { ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}), ...(isLarge ? s.paneLayoutLarge : {}) };
 
   return (
-    <div style={s.app}>
+    <div className="app-shell" style={s.app}>
       {showScreensaver && (
         <Screensaver
           transitionSeconds={screensaverSettings.transitionSeconds}
@@ -413,7 +413,7 @@ export default function App() {
 
 const s = {
   app: {
-    display: 'flex', flexDirection: 'row', height: '100vh',
+    display: 'flex', flexDirection: 'row',
     background: 'var(--bg)', overflow: 'hidden',
     transition: 'background-color 0.6s ease, color 0.6s ease',
   },

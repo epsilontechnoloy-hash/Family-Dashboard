@@ -164,6 +164,15 @@ body {
   transition: background-color 0.6s ease, color 0.6s ease;
 }
 
+/* iOS Safari keeps 100vh at the taller "large viewport" even while its
+   toolbars are showing, so the bottom of the shell (and the Manage button
+   pinned there) sits underneath them. 100dvh tracks the height actually
+   visible; 100vh above it is the fallback for browsers that don't know dvh. */
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
 .font-heading { font-family: var(--font-heading); }
 
 button {
