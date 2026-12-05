@@ -236,24 +236,107 @@ nav[aria-label="Primary"] :focus-visible {
   animation: confetti-burst 0.9s ease-out forwards;
 }
 
+/* The card lands with a small overshoot, a halo of its accent behind the
+   avatar and a shine sweeping across, so it reads as an event rather than as a
+   plain dialog. */
 @keyframes all-done-pop {
-  0%   { transform: scale(0.88); opacity: 0; }
+  0%   { transform: scale(0.82); opacity: 0; }
+  55%  { transform: scale(1.04); opacity: 1; }
+  78%  { transform: scale(0.99); }
   100% { transform: scale(1); opacity: 1; }
 }
-.all-done-card { animation: all-done-pop 0.35s ease-out both; }
+.all-done-card { animation: all-done-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 
-@keyframes all-done-confetti-burst {
-  0%   { transform: translate(-50%, -50%) translate(0, 0) scale(0.3) rotate(0deg); opacity: 1; }
+@keyframes all-done-shine {
+  0%   { background-position: 220% 0; opacity: 0; }
+  25%  { opacity: 1; }
+  100% { background-position: -80% 0; opacity: 0; }
+}
+.all-done-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  /* Behind the card's own content, so the sweep never passes over the
+     buttons: on a light card a white band over them would just wash them
+     out, and a tint of the card's accent is what actually reads anyway. */
+  z-index: -1;
+  background-image: linear-gradient(115deg, transparent 43%, color-mix(in srgb, var(--accent, #ffffff) 38%, transparent) 50%, transparent 57%);
+  /* Narrow enough to pass as a gleam rather than tint half the card. */
+  background-size: 340% 100%;
+  background-repeat: no-repeat;
+  animation: all-done-shine 1.5s ease-out 0.15s both;
+}
+
+@keyframes all-done-halo {
+  0%   { transform: scale(0.9); opacity: 0.9; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+.all-done-avatar { position: relative; display: flex; }
+.all-done-avatar::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--accent, var(--border));
+  pointer-events: none;
+  animation: all-done-halo 1.8s ease-out both;
+}
+
+/* Three burst shapes, one picked per celebration: the ring flies out evenly,
+   the fountain throws up and falls, the pinwheel spirals out spinning. Every
+   particle also carries its own reach, size, delay and duration, so two
+   celebrations of the same shape still don't look the same. */
+@keyframes all-done-ring {
+  0%   { transform: translate(-50%, -50%) scale(0.3) rotate(0deg); opacity: 0; }
+  18%  { opacity: 1; }
   70%  { opacity: 1; }
   100% { transform: translate(-50%, -50%) translate(var(--tx), var(--ty)) scale(1.05) rotate(var(--rot)); opacity: 0; }
+}
+@keyframes all-done-fountain {
+  0%   { transform: translate(-50%, -50%) scale(0.3) rotate(0deg); opacity: 0; }
+  18%  { opacity: 1; }
+  50%  { transform: translate(-50%, -50%) translate(calc(var(--tx) * 0.85), var(--ty)) scale(1) rotate(calc(var(--rot) * 0.4)); opacity: 1; }
+  100% { transform: translate(-50%, -50%) translate(var(--tx), var(--fall)) scale(0.9) rotate(var(--rot)); opacity: 0; }
+}
+@keyframes all-done-pinwheel {
+  0%   { transform: translate(-50%, -50%) rotate(0deg) translate(0, 0) scale(0.3); opacity: 0; }
+  18%  { opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(var(--rev)) translate(calc(var(--tx) * 0.55), calc(var(--ty) * 0.55)) scale(1); opacity: 0; }
 }
 .all-done-particle {
   position: absolute;
   left: 50%;
   top: 50%;
-  font-size: 26px;
   pointer-events: none;
-  animation: all-done-confetti-burst 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-duration: var(--dur, 1.6s);
+  animation-delay: var(--delay, 0s);
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  /* `both` holds the first frame through the particle's own delay, so it
+     doesn't sit visible in the middle of the card before it flies. */
+  animation-fill-mode: both;
+}
+/* A fountain shoots from low on the card; the others burst from the middle. */
+.all-done-particle[data-burst="fountain"] { top: 76%; animation-name: all-done-fountain; }
+.all-done-particle[data-burst="ring"] { animation-name: all-done-ring; }
+.all-done-particle[data-burst="pinwheel"] { animation-name: all-done-pinwheel; }
+
+/* The emoji keep their glyph; paper shards flutter and sparks glow, drawn
+   from their own colour instead of a character. */
+.all-done-particle--emoji { font-size: calc(var(--size, 20px) + 8px); line-height: 1; }
+.all-done-particle--paper {
+  width: calc(var(--size, 20px) * 1.5);
+  height: calc(var(--size, 20px) * 0.45);
+  border-radius: 2px;
+  background: var(--confetti-color, #f97316);
+}
+.all-done-particle--spark {
+  width: calc(var(--size, 20px) * 0.45);
+  height: calc(var(--size, 20px) * 0.45);
+  border-radius: 50%;
+  background: var(--confetti-color, #facc15);
+  box-shadow: 0 0 8px var(--confetti-color, #facc15);
 }
 
 /* The card still appears with reduced motion on — it just arrives in place
@@ -261,6 +344,8 @@ nav[aria-label="Primary"] :focus-visible {
    that setting is on; this hides it if the setting changes mid-burst. */
 @media (prefers-reduced-motion: reduce) {
   .all-done-card { animation: none; }
+  .all-done-card::after { display: none; }
+  .all-done-avatar::after { display: none; }
   .all-done-particle { display: none; }
   /* The goal bar is the one bit of movement left in the card. */
   .all-done-bar { transition: none !important; }

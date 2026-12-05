@@ -15,7 +15,11 @@ const CONFETTI_EMOJI = ['🎉', '✨', '⭐', '🎊'];
 // The queue can change without a tap here, so an open board checks again on a
 // slow poll; a tab that comes back into view checks straight away.
 const QUEUE_POLL_MS = 60000;
-const CELEBRATION_CONFETTI = ['🎉', '✨', '⭐', '🎊', '🌟'];
+const CELEBRATION_CONFETTI = ['🎉', '✨', '⭐', '🎊', '🌟', '💫', '🥳'];
+const CELEBRATION_BURSTS = ['ring', 'fountain', 'pinwheel'];
+// Paper shards and sparks fly with the emoji, cycling through these so one
+// burst shows most of them.
+const CELEBRATION_COLORS = ['#f97316', '#f43f5e', '#a855f7', '#3b82f6', '#22c55e', '#facc15', '#06b6d4'];
 const CELEBRATION_CHEERS = [
   'The whole house is spotless.',
   'Not a single chore left.',
@@ -27,15 +31,23 @@ const CELEBRATION_CHEERS = [
   'Mission complete — go play.',
   'Squeaky clean, top to bottom.',
   'You beat the list.',
+  'Gold star effort, start to finish.',
+  'The list blinked first.',
+  'Chores: handled.',
+  'You swept the board.',
+  'That was quick work — nicely done.',
+  'The whole day is yours now.',
 ];
 
-// One cheer per household day, picked from the calendar rather than shuffled on
-// each render — so a reload (or the second display) says the same thing.
-function cheerForToday() {
-  const now = new Date();
-  const startOfYear = new Date(now.getFullYear(), 0, 0);
-  const dayOfYear = Math.floor((now - startOfYear) / (24 * 60 * 60 * 1000));
-  return CELEBRATION_CHEERS[dayOfYear % CELEBRATION_CHEERS.length];
+// Each child gets their own line, and it moves on with the household day: two
+// kids finishing on the same day don't read the same cheer. Derived from the
+// name rather than shuffled on each render, so a reload (or the second display)
+// says the same thing.
+function cheerFor(seed) {
+  const text = `${seed}-${localDayKey(new Date())}`;
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) >>> 0;
+  return CELEBRATION_CHEERS[hash % CELEBRATION_CHEERS.length];
 }
 
 // Everything Tab can reach inside a celebration card. Every card is the avatar,
@@ -84,19 +96,35 @@ function makeConfetti() {
 
 // A wider, slower burst than the per-chore star pop or the reward confetti:
 // this one only fires once a day, so it can afford to be the biggest thing on
-// the board.
+// the board. The shape is picked per celebration, and every burst mixes emoji,
+// paper shards and sparks, so it never looks quite the same twice.
 function makeCelebrationConfetti(count = 28) {
-  return Array.from({ length: count }).map((_, i) => {
-    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.25;
-    const dist = 130 + Math.random() * 110;
+  const burst = CELEBRATION_BURSTS[Math.floor(Math.random() * CELEBRATION_BURSTS.length)];
+  const particles = Array.from({ length: count }).map((_, i) => {
+    const kind = i % 5 === 0 ? 'spark' : i % 3 === 0 ? 'paper' : 'emoji';
+    const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
+    const dist = 130 + Math.random() * 120;
+    const up = 60 + Math.random() * 70;
     return {
       key: i,
+      kind,
       emoji: CELEBRATION_CONFETTI[i % CELEBRATION_CONFETTI.length],
-      tx: Math.cos(angle) * dist,
-      ty: Math.sin(angle) * dist,
+      color: CELEBRATION_COLORS[i % CELEBRATION_COLORS.length],
+      // A fountain scatters its particles across the card instead of spacing
+      // them evenly around a circle — evenly spaced ones line up into a bar.
+      tx: burst === 'fountain' ? (Math.random() - 0.5) * 280 : Math.cos(angle) * dist,
+      // A fountain throws its particles up and lets them fall past where they
+      // started; the other shapes fly out in a ring or a spiral.
+      ty: burst === 'fountain' ? -up : Math.sin(angle) * dist,
+      fall: (burst === 'fountain' ? up : -Math.sin(angle) * dist) + 80 + Math.random() * 110,
+      rev: 200 + Math.round(Math.random() * 240),
       rot: Math.round((Math.random() - 0.5) * 720),
+      size: 14 + Math.round(Math.random() * 14),
+      delay: Math.round(Math.random() * (burst === 'fountain' ? 45 : 30)) / 100,
+      dur: 1.3 + Math.random() * 0.7,
     };
   });
+  return { burst, particles };
 }
 
 // Rows on this page are divs acting as buttons or checkboxes, so they need the
@@ -184,8 +212,8 @@ function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelle
   const cardRef = useRef(null);
   const dismissRef = useRef(null);
   const returnFocusRef = useRef(null);
-  const [particles] = useState(() => (
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : makeCelebrationConfetti(particleCount)
+  const [confetti] = useState(() => (
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : makeCelebrationConfetti(particleCount)
   ));
 
   useEffect(() => {
@@ -254,16 +282,35 @@ function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelle
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         className="all-done-card"
-        style={{ ...s.celebrationCard, borderColor: accentColor }}
+        style={{
+          ...s.celebrationCard,
+          borderColor: accentColor,
+          // The shine and the halo paint with the card's own accent.
+          '--accent': accentColor,
+          // A ring of the card's own accent so the celebration reads from
+          // across the room, on top of the usual drop shadow.
+          boxShadow: `0 18px 50px rgba(0,0,0,0.35), 0 0 0 7px color-mix(in srgb, ${accentColor} 30%, transparent)`,
+        }}
       >
-        {particles.map(p => (
+        {confetti?.particles.map(p => (
           <span
             key={p.key}
-            className="all-done-particle"
-            style={{ '--tx': `${p.tx}px`, '--ty': `${p.ty}px`, '--rot': `${p.rot}deg` }}
+            className={`all-done-particle all-done-particle--${p.kind}`}
+            data-burst={confetti.burst}
+            style={{
+              '--tx': `${p.tx}px`,
+              '--ty': `${p.ty}px`,
+              '--fall': `${p.fall}px`,
+              '--rot': `${p.rot}deg`,
+              '--rev': `${p.rev}deg`,
+              '--size': `${p.size}px`,
+              '--delay': `${p.delay}s`,
+              '--dur': `${p.dur}s`,
+              '--confetti-color': p.color,
+            }}
             aria-hidden="true"
           >
-            {p.emoji}
+            {p.kind === 'emoji' ? p.emoji : null}
           </span>
         ))}
         {children}
@@ -303,12 +350,14 @@ function AllDoneCelebration({ celebration, onDismiss }) {
       describedBy="all-done-desc"
       onDismiss={onDismiss}
     >
-      <Avatar person={celebration} size={76} />
+      <div className="all-done-avatar" style={{ '--accent': celebration.color }}>
+        <Avatar person={celebration} size={76} />
+      </div>
       <div id="all-done-title" style={{ ...s.celebrationTitle, color: nameColor }}>
         {celebration.name} finished every chore!
       </div>
       <div id="all-done-desc" style={s.celebrationDesc}>
-        <div style={s.celebrationCheer}>{cheerForToday()}</div>
+        <div style={s.celebrationCheer}>{cheerFor(celebration.name)}</div>
         <div style={s.celebrationMeta}>
           All {celebration.choreCount} done{streak > 1 ? ` · 🔥 ${streak} days in a row` : ''}
         </div>
@@ -349,10 +398,12 @@ function HouseCelebration({ names, onDismiss }) {
       describedBy="house-done-desc"
       onDismiss={onDismiss}
     >
-      <div style={s.houseEmoji} aria-hidden="true">🏡</div>
+      <div className="all-done-avatar" style={{ '--accent': 'var(--blue-fill)' }}>
+        <div style={s.houseEmoji} aria-hidden="true">🏡</div>
+      </div>
       <div id="house-done-title" style={s.celebrationTitle}>Everyone's done for today!</div>
       <div id="house-done-desc" style={s.celebrationDesc}>
-        <div style={s.celebrationCheer}>{cheerForToday()}</div>
+        <div style={s.celebrationCheer}>{cheerFor('the house')}</div>
         <div style={s.celebrationMeta}>{names.join(' · ')} — the whole house is clear.</div>
       </div>
     </CelebrationShell>
@@ -1824,6 +1875,9 @@ const s = {
   celebrationTitle: {
     fontSize: rem(22), fontWeight: 800, textAlign: 'center',
     fontFamily: 'var(--font-heading)',
+    // A long name at phone width used to run past the card and clip, so the
+    // title wraps inside it instead of spilling over the border.
+    maxWidth: '100%', overflowWrap: 'break-word',
   },
   celebrationDesc: {
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: rem(6),
