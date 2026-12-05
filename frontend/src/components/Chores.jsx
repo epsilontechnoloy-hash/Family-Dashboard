@@ -605,10 +605,6 @@ export default function Chores({ compact = false, onPendingQueue }) {
     editsRef.current += 1;
     setDataState(updater);
   }, []);
-  // The queue this board last rendered, so a drop it makes can hand the badge
-  // the queue it dropped from — even if a poll re-rendered the board while the
-  // answer was in flight.
-  const dataRef = useRef(null);
   const [personColors, setPersonColors] = useState({});
   const [floatingStars, setFloatingStars] = useState([]); // [{ popId, choreId }]
   const [claimingId, setClaimingId] = useState(null);
@@ -687,7 +683,6 @@ export default function Chores({ compact = false, onPendingQueue }) {
   // the server. Nothing is handed over until the queue has loaded, and the
   // callback is stable, so a slow first load can't blank a count the app has.
   useEffect(() => {
-    dataRef.current = data;
     if (data && onPendingQueue) onPendingQueue(data.people || []);
   }, [data, onPendingQueue]);
   useEffect(() => {
@@ -845,12 +840,9 @@ export default function Chores({ compact = false, onPendingQueue }) {
       } catch (e) {
         console.error(e);
         setStaleQueueError('That request already left the queue, but the board could not refresh. It will catch up on the next refresh.');
-        // The row is gone on the server, so drop it here and hand the app the
-        // queue it dropped from instead of waiting for this board's hand-over
-        // effect to notice.
-        const people = withoutStaleRequest(dataRef.current?.people || [], asked);
+        // The row is gone on the server, so drop it here; this board's
+        // hand-over effect hands the app the queue it dropped from.
         setData(prev => ({ ...prev, people: withoutStaleRequest(prev.people, asked) }));
-        onPendingQueue?.(people);
       }
       return null;
     }
