@@ -1489,18 +1489,22 @@ function sameOccurrence(a, b) {
   return chorePeriods(b).some(p => periods.includes(p));
 }
 
-// Deal the pool so each kid gets the same number of chores (within one) and a
-// similar star total, and so a kid doesn't end up with two occurrences of the
-// same chore at the same time of day while another kid has room. Big chores go
-// out first so the greedy can't leave one kid holding the expensive ones.
+// Deal the pool so each kid ends up with the same star total once their own
+// fixed chores (teeth, bed, instrument…) are counted, and so a kid doesn't end
+// up with two occurrences of the same chore at the same time of day while
+// another kid has room. Big chores go out first so the greedy can't leave one
+// kid holding the expensive ones, and the kid with the fewest chores breaks a
+// star tie.
 function dealPoolToKids(pool, kids) {
-  const cap = Math.ceil(pool.length / kids.length);
-  const seats = kids.map(kid => ({
-    kid,
-    count: 0,
-    stars: 0,
-    held: [...(kid.chores || [])],
-  }));
+  const seats = kids.map(kid => {
+    const fixed = kid.chores || [];
+    return {
+      kid,
+      count: 0,
+      stars: fixed.reduce((sum, chore) => sum + (Number(chore.stars) || 1), 0),
+      held: [...fixed],
+    };
+  });
 
   const ordered = pool
     .map(chore => ({ chore, tie: Math.random() }))
@@ -1508,15 +1512,15 @@ function dealPoolToKids(pool, kids) {
     .map(entry => entry.chore);
 
   for (const chore of ordered) {
-    const open = seats.filter(seat => seat.count < cap);
-    const free = open.filter(seat => !seat.held.some(existing => sameOccurrence(existing, chore)));
-    const candidates = (free.length ? free : open)
+    const free = seats.filter(seat => !seat.held.some(existing => sameOccurrence(existing, chore)));
+    // Counting each kid's fixed chores in `stars` is what evens the day out;
+    // chore count is only a tie-break, since a kid with fewer fixed stars has
+    // to take more of the pool to catch up.
+    const candidates = (free.length ? free : seats)
       .slice()
       .sort((a, b) => a.stars - b.stars || a.count - b.count || Math.random() - 0.5);
 
-    // cap = ceil(pool / kids), so there is always a seat; the fallback only
-    // guards against a chore being dropped.
-    const seat = candidates[0] || seats.slice().sort((a, b) => a.count - b.count)[0];
+    const seat = candidates[0];
     const stars = Number(chore.stars) || 1;
     chore.done = false;
     chore.doneAt = null;

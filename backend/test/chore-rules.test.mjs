@@ -736,6 +736,48 @@ try {
     assert.equal((await tokenDelete('/api/chores/kid1/c1')).status, 200);
   });
 
+  await test('randomize evens out star totals with each kid\'s fixed chores counted', async () => {
+    const chore = (id, name, stars, randomPool = false) => ({
+      id, name, emoji: '🛏️', reset: 'daily', done: false, doneAt: null,
+      stars, periods: ['morning'], periodDone: {}, periodDoneAt: {}, randomPool,
+    });
+    fs.writeFileSync(path.join(dataDir, 'people.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', name: 'Kid 1', color: '#db2777', type: 'child' },
+        { id: 'kid2', name: 'Kid 2', color: '#2563eb', type: 'child' },
+        { id: 'kid3', name: 'Kid 3', color: '#16a34a', type: 'child' },
+      ],
+    }));
+    // Fixed chores are worth 2, 3 and 4 stars; the pool is three 1-star jobs, so
+    // an even day is 4 stars each (and kid 3 needs none of the pool).
+    fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', totalStars: 0, chores: [chore('k1a', 'Make bed', 2)] },
+        { id: 'kid2', totalStars: 0, chores: [chore('k2a', 'Brush teeth', 3)] },
+        { id: 'kid3', totalStars: 0, chores: [
+          chore('k3a', 'Practice violin', 4),
+          chore('p1', 'Set the table', 1, true),
+          chore('p2', 'Clean table', 1, true),
+          chore('p3', 'Sweep floor', 1, true),
+        ] },
+      ],
+      upForGrabs: [],
+    }));
+
+    const token = await unlockPin();
+    assert.equal((await post('/api/chores/randomize', {}, token)).status, 200);
+
+    const people = (await get('/api/chores')).people;
+    const stars = people.map(p => (p.chores || []).reduce((sum, c) => sum + (Number(c.stars) || 1), 0));
+    assert.deepEqual(stars, [4, 4, 4], JSON.stringify(people.map(p => ({ id: p.id, chores: p.chores.map(c => [c.name, c.stars]) }))));
+    // Fixed chores stay with their own kid; only the pool moved.
+    const names = people.map(p => (p.chores || []).map(c => c.name));
+    assert.ok(names[0].includes('Make bed'));
+    assert.ok(names[1].includes('Brush teeth'));
+    assert.ok(names[2].includes('Practice violin'));
+    assert.equal(names.flat().filter(n => ['Set the table', 'Clean table', 'Sweep floor'].includes(n)).length, 3);
+  });
+
   await test('a reward that needs a grown-up holds the stars and waits', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const res = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
