@@ -299,7 +299,12 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   function updateDropTarget(clientX, clientY) {
     const el = document.elementFromPoint(clientX, clientY);
     const dayEl = el && el.closest('[data-day-date]');
-    if (!dayEl) return setDropTarget(null);
+    if (!dayEl) {
+      // The gaps between cards and the planner's own padding shouldn't swallow
+      // a drop that is still aimed at it; only leaving the planner cancels.
+      const wrap = wrapRef.current;
+      return setDropTarget(wrap && el && wrap.contains(el) ? dragOverRef.current : null);
+    }
     const date = dayEl.dataset.dayDate;
     const groupEl = el.closest('[data-meal-slot]');
     if (!groupEl) return setDropTarget({ date, slot: dragInfoRef.current.groupId, index: null });
