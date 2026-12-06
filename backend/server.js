@@ -1480,29 +1480,58 @@ function dailyChoreChildren(choresData, peopleData) {
     });
 }
 
-// The same chore can legitimately run at more than one time of day, so a shared
-// name only means "same chore" when the two occurrences share a period. "Wipe
-// table" in the morning and again at night are separate jobs.
-function sameOccurrence(a, b) {
-  if (a.name !== b.name) return false;
+// Chore names that are the same job in different words, so "Set the table" and
+// "Clean table" can't both land on one kid at the same time of day. First match
+// wins, so "washing up" is dishes rather than the laundry that just says
+// "washing".
+const CHORE_KINDS = [
+  ['table', /\b(table|tables)\b/i],
+  ['floor', /\b(floor|floors|sweep|swept|vacuum|mop)\b/i],
+  ['dishes', /\b(dishes|dishwasher|washing[- ]up)\b/i],
+  ['laundry', /\b(laundry|washing)\b/i],
+  ['trash', /\b(trash|rubbish|garbage|bins?)\b/i],
+  ['counter', /\bcounters?\b/i],
+];
+
+function choreKind(chore) {
+  const name = String(chore.name || '');
+  const known = CHORE_KINDS.find(([, pattern]) => pattern.test(name));
+  return known ? known[0] : null;
+}
+
+// The same chore can legitimately run at more than one time of day, so two
+// chores of the same name or kind only hard-clash when they share a period.
+// "Wipe table" in the morning and again at night are separate jobs. Different
+// periods still count as a soft preference when dealing (see below), so one kid
+// doesn't end up with every table job of the day.
+function choresClash(a, b) {
   const periods = chorePeriods(a);
-  return chorePeriods(b).some(p => periods.includes(p));
+  if (!chorePeriods(b).some(p => periods.includes(p))) return false;
+  if (a.name === b.name) return true;
+  const kind = choreKind(a);
+  return kind !== null && kind === choreKind(b);
 }
 
 // Deal the pool so each kid ends up with the same star total once their own
 // fixed chores (teeth, bed, instrument…) are counted, and so a kid doesn't end
-// up with two occurrences of the same chore at the same time of day while
-// another kid has room. Big chores go out first so the greedy can't leave one
-// kid holding the expensive ones, and the kid with the fewest chores breaks a
-// star tie.
+// up with two jobs of the same kind (two table jobs, say) at the same time of
+// day while another kid has room. Big chores go out first so the greedy can't
+// leave one kid holding the expensive ones.
 function dealPoolToKids(pool, kids) {
   const seats = kids.map(kid => {
     const fixed = kid.chores || [];
+    const kinds = new Map();
+    for (const chore of fixed) {
+      const kind = choreKind(chore);
+      if (kind) kinds.set(kind, (kinds.get(kind) || 0) + 1);
+    }
     return {
       kid,
       count: 0,
       stars: fixed.reduce((sum, chore) => sum + (Number(chore.stars) || 1), 0),
+      kinds,
       held: [...fixed],
+      dealt: [],
     };
   });
 
@@ -1512,24 +1541,62 @@ function dealPoolToKids(pool, kids) {
     .map(entry => entry.chore);
 
   for (const chore of ordered) {
-    const free = seats.filter(seat => !seat.held.some(existing => sameOccurrence(existing, chore)));
-    // Counting each kid's fixed chores in `stars` is what evens the day out;
-    // chore count is only a tie-break, since a kid with fewer fixed stars has
-    // to take more of the pool to catch up.
+    const kind = choreKind(chore);
+    const free = seats.filter(seat => !seat.held.some(existing => choresClash(existing, chore)));
+    const kindCount = seat => (kind ? seat.kinds.get(kind) || 0 : 0);
+    // Counting each kid's fixed chores in `stars` is what evens the day out, and
+    // chore count keeps the pool itself even, since a kid with fewer fixed stars
+    // has to take more of it to catch up. Only when both are level does the kind
+    // spread decide, so table jobs don't all pile on one kid's day without ever
+    // costing a star total.
     const candidates = (free.length ? free : seats)
       .slice()
-      .sort((a, b) => a.stars - b.stars || a.count - b.count || Math.random() - 0.5);
+      .sort((a, b) => a.stars - b.stars || a.count - b.count || kindCount(a) - kindCount(b) || Math.random() - 0.5);
 
     const seat = candidates[0];
     const stars = Number(chore.stars) || 1;
+    if (kind) seat.kinds.set(kind, (seat.kinds.get(kind) || 0) + 1);
     chore.done = false;
     chore.doneAt = null;
     chore.periodDone = {};
     chore.periodDoneAt = {};
     seat.kid.chores.push(chore);
+    seat.dealt.push(chore);
     seat.count += 1;
     seat.stars += stars;
     seat.held.push(chore);
+  }
+
+  // A same-day clash can force a chore onto a kid who is already ahead, which
+  // would cost them the even star total. Hand those pool chores back downhill
+  // while that stays legal: the kid with the most stars gives the kid with the
+  // fewest one job that doesn't clash, and only while the gap actually narrows.
+  // Fixed chores never move, and removing one can't create a clash.
+  for (let move = 0; move < pool.length; move++) {
+    const rich = seats.slice().sort((a, b) => b.stars - a.stars)[0];
+    const poor = seats.slice().sort((a, b) => a.stars - b.stars)[0];
+    if (!rich || !poor || rich === poor) break;
+    const gap = rich.stars - poor.stars;
+    const mover = rich.dealt.find(chore => {
+      const value = Number(chore.stars) || 1;
+      return gap >= 2 * value
+        && !poor.held.some(existing => choresClash(existing, chore));
+    });
+    if (!mover) break;
+
+    const value = Number(mover.stars) || 1;
+    const kind = choreKind(mover);
+    rich.kid.chores.splice(rich.kid.chores.indexOf(mover), 1);
+    rich.dealt.splice(rich.dealt.indexOf(mover), 1);
+    rich.stars -= value;
+    rich.count -= 1;
+    if (kind) rich.kinds.set(kind, (rich.kinds.get(kind) || 0) - 1);
+    poor.kid.chores.push(mover);
+    poor.dealt.push(mover);
+    poor.held.push(mover);
+    poor.stars += value;
+    poor.count += 1;
+    if (kind) poor.kinds.set(kind, (poor.kinds.get(kind) || 0) + 1);
   }
 }
 

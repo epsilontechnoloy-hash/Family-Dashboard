@@ -778,6 +778,123 @@ try {
     assert.equal(names.flat().filter(n => ['Set the table', 'Clean table', 'Sweep floor'].includes(n)).length, 3);
   });
 
+  await test('randomize spreads same-kind chores so table and floor jobs do not pile up', async () => {
+    const chore = (id, name, randomPool = false, stars = 1) => ({
+      id, name, emoji: '🧹', reset: 'daily', done: false, doneAt: null,
+      stars, periods: ['morning'], periodDone: {}, periodDoneAt: {}, randomPool,
+    });
+    fs.writeFileSync(path.join(dataDir, 'people.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', name: 'Kid 1', color: '#db2777', type: 'child' },
+        { id: 'kid2', name: 'Kid 2', color: '#2563eb', type: 'child' },
+        { id: 'kid3', name: 'Kid 3', color: '#16a34a', type: 'child' },
+      ],
+    }));
+    fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', totalStars: 0, chores: [chore('k1a', 'Set the table')] },
+        { id: 'kid2', totalStars: 0, chores: [chore('k2a', 'Brush teeth')] },
+        { id: 'kid3', totalStars: 0, chores: [chore('k3a', 'Make bed')] },
+      ],
+      upForGrabs: [],
+    }));
+    // Put the pool on kid 1 so the route has something to collect.
+    const seeded = JSON.parse(fs.readFileSync(path.join(dataDir, 'chores.json'), 'utf8'));
+    seeded.people[0].chores.push(
+      chore('p1', 'Clean table', true),
+      chore('p2', 'Wipe table', true),
+      chore('p3', 'Sweep floor', true),
+      chore('p4', 'Mop floor', true),
+    );
+    fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify(seeded));
+
+    const token = await unlockPin();
+    assert.equal((await post('/api/chores/randomize', {}, token)).status, 200);
+
+    const people = (await get('/api/chores')).people;
+    const detail = JSON.stringify(people.map(p => ({ id: p.id, chores: (p.chores || []).map(c => c.name) })));
+    const holders = name => people.filter(p => (p.chores || []).some(c => c.name === name)).map(p => p.id);
+    const tables = [...holders('Clean table'), ...holders('Wipe table')];
+    const floors = [...holders('Sweep floor'), ...holders('Mop floor')];
+
+    assert.equal(tables.length, 2, detail);
+    assert.notEqual(tables[0], tables[1], `both table jobs went to one kid: ${detail}`);
+    assert.ok(!tables.includes('kid1'), `kid 1 already sets the table every morning: ${detail}`);
+    assert.equal(floors.length, 2, detail);
+    assert.notEqual(floors[0], floors[1], `both floor jobs went to one kid: ${detail}`);
+    // Nothing is dropped: three fixed chores plus the four dealt out.
+    assert.equal(people.reduce((sum, p) => sum + (p.chores || []).length, 0), 7, detail);
+
+    // Uneven fixed stars, so star balancing alone would keep feeding the kid who
+    // is behind: kid 1 has none, kid 2 has four. Without the kind rule both
+    // table jobs land on kid 1.
+    fs.writeFileSync(path.join(dataDir, 'people.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', name: 'Kid 1', color: '#db2777', type: 'child' },
+        { id: 'kid2', name: 'Kid 2', color: '#2563eb', type: 'child' },
+      ],
+    }));
+    fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', totalStars: 0, chores: [chore('p5', 'Clean table', true)] },
+        { id: 'kid2', totalStars: 0, chores: [
+          chore('k2a', 'Practice violin', false, 4),
+          chore('p6', 'Wipe table', true),
+        ] },
+      ],
+      upForGrabs: [],
+    }));
+
+    assert.equal((await post('/api/chores/randomize', {}, token)).status, 200);
+
+    const split = (await get('/api/chores')).people;
+    const tableJobs = split.map(p => (p.chores || []).filter(c => ['Clean table', 'Wipe table'].includes(c.name)).length);
+    assert.deepEqual(tableJobs, [1, 1], JSON.stringify(split.map(p => ({ id: p.id, chores: p.chores.map(c => c.name) }))));
+  });
+
+  await test('randomize keeps the star totals even while spreading same-kind chores', async () => {
+    const chore = (id, name, randomPool = false, periods = ['morning']) => ({
+      id, name, emoji: '🧹', reset: 'daily', done: false, doneAt: null,
+      stars: 1, periods, periodDone: {}, periodDoneAt: {}, randomPool,
+    });
+    fs.writeFileSync(path.join(dataDir, 'people.json'), JSON.stringify({
+      people: ['kid1', 'kid2', 'kid3', 'kid4'].map(id => ({ id, name: id, color: '#db2777', type: 'child' })),
+    }));
+    // Four table jobs but only three kids free for them (kid 4 already sets the
+    // table), so one kid has to take two and the clash can never cost a star.
+    const fixed = {
+      kid1: [chore('k1a', 'Make bed'), chore('k1b', 'Brush teeth', false, ['morning', 'nightly']), chore('k1c', 'Practice piano', false, ['afternoon'])],
+      kid2: [chore('k2a', 'Make bed'), chore('k2b', 'Brush teeth', false, ['morning', 'nightly']), chore('k2c', 'Pick up toys', false, ['nightly'])],
+      kid3: [chore('k3a', 'Make bed'), chore('k3b', 'Brush teeth', false, ['morning', 'nightly']), chore('k3c', 'Clean changing table', false, ['nightly'])],
+      kid4: [chore('k4a', 'Make bed'), chore('k4b', 'Brush teeth', false, ['morning', 'nightly']), chore('k4c', 'Set the table')],
+    };
+    const pool = [
+      chore('q1', 'Set the Table', true), chore('q2', 'Clean Table', true),
+      chore('q3', 'Wipe Table', true), chore('q4', 'Clean Kitchen Table', true),
+      chore('q5', 'Sweep floor', true), chore('q6', 'Mop floor', true),
+      chore('q7', 'Vacuum hallway', true), chore('q8', 'Laundry', true, ['afternoon']),
+      chore('q9', 'Dishes', true, ['afternoon']), chore('q10', 'Take out trash', true, ['nightly']),
+      chore('q11', 'Clean Bathroom Floors', true, ['nightly']), chore('q12', 'Vacuum stairs', true, ['nightly']),
+    ];
+    fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify({
+      people: Object.entries(fixed).map(([id, chores]) => ({
+        id, totalStars: 0, chores: id === 'kid1' ? [...chores, ...pool] : chores,
+      })),
+      upForGrabs: [],
+    }));
+
+    const token = await unlockPin();
+    // 24 one-star chores over four kids: six each is reachable every week, so a
+    // same-kind clash must never leave one kid two stars off.
+    for (let run = 0; run < 30; run++) {
+      assert.equal((await post('/api/chores/randomize', {}, token)).status, 200);
+      const people = (await get('/api/chores')).people;
+      const stars = people.map(p => (p.chores || []).reduce((sum, c) => sum + (Number(c.stars) || 1), 0));
+      const spread = Math.max(...stars) - Math.min(...stars);
+      assert.ok(spread <= 1, `run ${run}: star totals ${stars.join('/')} are not even`);
+    }
+  });
+
   await test('a reward that needs a grown-up holds the stars and waits', async () => {
     writeSeed({ stars: 20, rewards: [ADULT_REWARD] });
     const res = await post('/api/chores/redeem', { personId: 'kid1', rewardId: 'r1' });
