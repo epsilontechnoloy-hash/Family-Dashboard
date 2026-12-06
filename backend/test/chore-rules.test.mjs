@@ -609,6 +609,57 @@ try {
     assert.equal(removed.status, 200);
   });
 
+  await test('person photo upload refuses a non-image and a file over 8 MB', async () => {
+    const token = await unlockPin();
+    async function upload(buffer, filename) {
+      const form = new FormData();
+      form.append('photo', new Blob([buffer]), filename);
+      const res = await fetch(`${base}/api/people/kid1/photo`, {
+        method: 'POST',
+        headers: { 'X-Grown-Up-Token': token },
+        body: form,
+      });
+      return { status: res.status, body: await res.json().catch(() => ({})) };
+    }
+
+    const notAnImage = await upload(Buffer.from('not an image'), 'notes.txt');
+    assert.equal(notAnImage.status, 400);
+    assert.equal(notAnImage.body.error, 'Unsupported file type');
+
+    const tooBig = await upload(Buffer.alloc(9 * 1024 * 1024), 'big.png');
+    assert.equal(tooBig.status, 400);
+    assert.equal(tooBig.body.error, 'File too large');
+
+    // The stored file keeps its own extension, so a JPEG comes back as one.
+    const tinyJpeg = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex');
+    assert.equal((await upload(tinyJpeg, 'portrait.jpg')).status, 200);
+    const served = await fetch(`${base}/api/people/kid1/photo`);
+    assert.equal(served.status, 200);
+    assert.equal(served.headers.get('content-type'), 'image/jpeg');
+  });
+
+  await test('deleting a .jpg person photo removes the stored file', async () => {
+    const token = await unlockPin();
+    const form = new FormData();
+    form.append('photo', new Blob([Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex')]), 'portrait.jpg');
+    const uploaded = await fetch(`${base}/api/people/kid1/photo`, {
+      method: 'POST',
+      headers: { 'X-Grown-Up-Token': token },
+      body: form,
+    });
+    assert.equal(uploaded.status, 200);
+    const photoFile = path.join(dataDir, 'people-photos', 'kid1.jpg');
+    assert.ok(fs.existsSync(photoFile), 'expected kid1.jpg on disk after the upload');
+
+    const removed = await fetch(`${base}/api/people/kid1/photo`, {
+      method: 'DELETE',
+      headers: { 'X-Grown-Up-Token': token },
+    });
+    assert.equal(removed.status, 200);
+    assert.equal(fs.existsSync(photoFile), false, 'expected kid1.jpg to be gone');
+    assert.equal((await fetch(`${base}/api/people/kid1/photo`)).status, 404);
+  });
+
   await test('every guarded Manage route refuses a save without the unlock', async () => {
     writeSeed({ stars: 5 });
 

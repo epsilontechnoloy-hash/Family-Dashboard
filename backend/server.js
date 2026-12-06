@@ -3229,6 +3229,16 @@ app.post('/api/people/update', (req, res) => {
   res.json({ ok: true, person: { ...person, photoUrl: personPhotoUrl(person) } });
 });
 
+// Photos are stored as <person id><ext>, so the file's own extension decides
+// the Content-Type the GET route serves it with.
+function personPhotoFile(personId) {
+  for (const ext of PHOTO_EXTS) {
+    const filePath = path.join(PEOPLE_PHOTOS_DIR, `${personId}${ext}`);
+    if (fs.existsSync(filePath)) return filePath;
+  }
+  return null;
+}
+
 const personPhotoUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024 },
@@ -3242,7 +3252,12 @@ app.post('/api/people/:id/photo', (req, res) => {
     const data = readJSON(FILES.people, { people: [] });
     const person = data.people.find(p => p.id === req.params.id);
     if (!person) return res.status(404).json({ error: 'Person not found' });
-    fs.writeFileSync(path.join(PEOPLE_PHOTOS_DIR, `${person.id}.png`), req.file.buffer);
+    // Keep the format the file actually is: the route used to write every
+    // upload out as .png, so a .jpg was served back as image/png.
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    const existing = personPhotoFile(person.id);
+    if (existing) fs.unlinkSync(existing);
+    fs.writeFileSync(path.join(PEOPLE_PHOTOS_DIR, `${person.id}${ext}`), req.file.buffer);
     person.photoVersion = Date.now();
     writeJSON(FILES.people, data);
     res.json({ ok: true, person: { ...person, photoUrl: personPhotoUrl(person) } });
@@ -3253,16 +3268,16 @@ app.delete('/api/people/:id/photo', (req, res) => {
   const data = readJSON(FILES.people, { people: [] });
   const person = data.people.find(p => p.id === req.params.id);
   if (!person) return res.status(404).json({ error: 'Person not found' });
-  const filePath = path.join(PEOPLE_PHOTOS_DIR, `${person.id}.png`);
-  if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+  const filePath = personPhotoFile(person.id);
+  if (filePath) fs.unlinkSync(filePath);
   delete person.photoVersion;
   writeJSON(FILES.people, data);
   res.json({ ok: true, person: { ...person, photoUrl: null } });
 });
 
 app.get('/api/people/:id/photo', (req, res) => {
-  const filePath = path.join(PEOPLE_PHOTOS_DIR, `${path.basename(req.params.id)}.png`);
-  if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'No photo' });
+  const filePath = personPhotoFile(path.basename(req.params.id));
+  if (!filePath) return res.status(404).json({ error: 'No photo' });
   res.sendFile(filePath);
 });
 
