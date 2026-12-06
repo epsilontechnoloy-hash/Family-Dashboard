@@ -190,6 +190,10 @@ function WeekSection({
 // Below this, a drag is real (not just an imprecise tap) — matches the hold
 // distance used for the calendar page's long-press gesture area.
 const DRAG_THRESHOLD_PX = 8;
+// Holding a dragged meal inside this band at the top or bottom of the planner
+// scrolls it, so a day that's off-screen is still a reachable drop target.
+const AUTOSCROLL_EDGE_PX = 72;
+const AUTOSCROLL_MAX_STEP_PX = 16; // per animation frame
 // How long a press has to hold still before we show the "this is draggable"
 // lift, so a quick tap never flashes it.
 const PRESS_AFFORDANCE_DELAY_MS = 180;
@@ -215,6 +219,14 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   const dragStartRef = useRef(null); // { x, y }
   const draggingRef = useRef(false);
   const pressTimerRef = useRef(null);
+  const wrapRef = useRef(null);
+  // Where the (possibly still) finger is, and the handle for the loop that
+  // scrolls the planner while a meal is held near an edge.
+  const autoScrollRef = useRef({ raf: null, x: 0, y: 0 });
+
+  useEffect(() => () => {
+    if (autoScrollRef.current.raf) cancelAnimationFrame(autoScrollRef.current.raf);
+  }, []);
 
   const today = new Date();
   const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -274,8 +286,68 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   }
 
   function setDropTarget(next) {
+    const current = dragOverRef.current;
+    const unchanged = current === next
+      || (current && next && current.date === next.date && current.slot === next.slot && current.index === next.index);
+    if (unchanged) return;
     dragOverRef.current = next;
     setDragOver(next);
+  }
+
+  // Whatever sits under the finger right now — the target can change while the
+  // planner scrolls itself beneath a still hand.
+  function updateDropTarget(clientX, clientY) {
+    const el = document.elementFromPoint(clientX, clientY);
+    const dayEl = el && el.closest('[data-day-date]');
+    if (!dayEl) return setDropTarget(null);
+    const date = dayEl.dataset.dayDate;
+    const groupEl = el.closest('[data-meal-slot]');
+    if (!groupEl) return setDropTarget({ date, slot: dragInfoRef.current.groupId, index: null });
+
+    const pills = Array.from(groupEl.querySelectorAll('[data-meal-name]'));
+    let index = pills.findIndex(pill => {
+      const rect = pill.getBoundingClientRect();
+      return clientY < rect.top + rect.height / 2;
+    });
+    if (index === -1) index = pills.length;
+    setDropTarget({ date, slot: groupEl.dataset.mealSlot, index });
+  }
+
+  // Pixels to scroll this frame so a day below the fold can be reached without
+  // letting go: zero outside the edge band, faster the deeper into it you are.
+  function autoScrollStep(clientY) {
+    const el = wrapRef.current;
+    if (!el) return 0;
+    const { top, bottom } = el.getBoundingClientRect();
+    const edge = AUTOSCROLL_EDGE_PX;
+    const intoTop = top + edge - clientY;
+    const intoBottom = clientY - (bottom - edge);
+    if (intoTop > 0) return -Math.ceil((Math.min(intoTop, edge) / edge) * AUTOSCROLL_MAX_STEP_PX);
+    if (intoBottom > 0) return Math.ceil((Math.min(intoBottom, edge) / edge) * AUTOSCROLL_MAX_STEP_PX);
+    return 0;
+  }
+
+  function stopAutoScroll() {
+    if (autoScrollRef.current.raf) cancelAnimationFrame(autoScrollRef.current.raf);
+    autoScrollRef.current.raf = null;
+  }
+
+  function startAutoScroll() {
+    if (autoScrollRef.current.raf) return;
+    const tick = () => {
+      const state = autoScrollRef.current;
+      const el = wrapRef.current;
+      if (!el || !dragInfoRef.current) {
+        state.raf = null;
+        return;
+      }
+      const from = el.scrollTop;
+      el.scrollTop += autoScrollStep(state.y);
+      // The day under the finger changes as the list moves, so re-read it.
+      if (el.scrollTop !== from) updateDropTarget(state.x, state.y);
+      state.raf = requestAnimationFrame(tick);
+    };
+    autoScrollRef.current.raf = requestAnimationFrame(tick);
   }
 
   function handleDragPointerMove(e) {
@@ -288,27 +360,17 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
       clearTimeout(pressTimerRef.current);
       setPressedMeal(null);
       setDragMeal(dragInfoRef.current);
+      startAutoScroll();
     }
     setDragPos({ x: e.clientX, y: e.clientY });
+    autoScrollRef.current.x = e.clientX;
+    autoScrollRef.current.y = e.clientY;
 
     // Read the drop spot from the pointer: a slot group and the pill under it.
     // Over a group's own space (its label, the gap under the last pill) the
     // meal joins the end of that group; over the card's blank space it stays in
     // the slot it came from and goes to the end of it.
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const dayEl = el && el.closest('[data-day-date]');
-    if (!dayEl) return setDropTarget(null);
-    const date = dayEl.dataset.dayDate;
-    const groupEl = el.closest('[data-meal-slot]');
-    if (!groupEl) return setDropTarget({ date, slot: dragInfoRef.current.groupId, index: null });
-
-    const pills = Array.from(groupEl.querySelectorAll('[data-meal-name]'));
-    let index = pills.findIndex(pill => {
-      const rect = pill.getBoundingClientRect();
-      return e.clientY < rect.top + rect.height / 2;
-    });
-    if (index === -1) index = pills.length;
-    setDropTarget({ date, slot: groupEl.dataset.mealSlot, index });
+    updateDropTarget(e.clientX, e.clientY);
   }
 
   function handleDragPointerUp() {
@@ -328,6 +390,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
         suppressClickRef.current = true;
       }
     }
+    stopAutoScroll();
     dragInfoRef.current = null;
     dragStartRef.current = null;
     draggingRef.current = false;
@@ -424,7 +487,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   if (!data) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Loading meals…</div>;
 
   return (
-    <div style={s.wrap}>
+    <div style={s.wrap} ref={wrapRef}>
       {weeks.map(week => (
         <WeekSection
           key={week.key}
