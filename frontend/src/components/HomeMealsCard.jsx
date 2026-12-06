@@ -1,6 +1,7 @@
 import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
+import { useScreenSize } from '../hooks/useScreenSize';
 import RecipeDetailModal from './RecipeDetailModal';
 import { toDateStr, addDays, isSameDate, getWeekBounds, formatDateRange } from '../utils/weekDates';
 import { groupsWithMeals } from '../utils/mealSlots';
@@ -23,6 +24,7 @@ function onActivateKey(e, activate) {
 export default function HomeMealsCard({ onNavigate, hideRecipeSourceLinks }) {
   const [days, setDays] = useState(null);
   const [detailTarget, setDetailTarget] = useState(null); // { date, mealName }
+  const { isMobile } = useScreenSize();
 
   const today = new Date();
   const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -35,7 +37,7 @@ export default function HomeMealsCard({ onNavigate, hideRecipeSourceLinks }) {
   }, []);
 
   return (
-    <div style={s.card}>
+    <div style={{ ...s.card, ...(isMobile ? s.cardNarrow : {}) }}>
       <div style={s.header}>
         <div
           role="link"
@@ -49,8 +51,8 @@ export default function HomeMealsCard({ onNavigate, hideRecipeSourceLinks }) {
         <div style={s.range}>{formatDateRange(start, end)}</div>
       </div>
 
-      <div style={s.body} className="no-scrollbar">
-        <div style={s.grid}>
+      <div style={{ ...s.body, ...(isMobile ? s.bodyNarrow : {}) }} className="no-scrollbar">
+        <div style={{ ...s.grid, ...(isMobile ? s.gridNarrow : {}) }}>
           {dayDates.map((date, i) => {
             const dateKey = toDateStr(date);
             const dayData = days?.[dateKey] || { meals: [] };
@@ -116,18 +118,25 @@ const s = {
     // room it needs; maxHeight caps it and lets body scroll on a busy one.
     flexShrink: 0, maxHeight: 140, display: 'flex', flexDirection: 'column', overflow: 'hidden',
   },
+  // On a phone the seven day columns get too narrow to read, so the week keeps
+  // its shape and swipes sideways instead of squeezing every name to two letters.
+  cardNarrow: { maxHeight: 168 },
   header: {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(8),
     padding: rem('14px 14px 10px'), flexShrink: 0,
   },
-  title: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)', cursor: 'pointer' },
-  range: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-3)' },
+  title: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)', cursor: 'pointer', whiteSpace: 'nowrap' },
+  range: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-3)', whiteSpace: 'nowrap' },
 
   body: { flexShrink: 1, minHeight: 0, overflowY: 'auto' },
+  bodyNarrow: { overflow: 'auto' },
   // Same column structure as the calendar's week view (WeekGrid in
   // Calendar.jsx): a single borderless grid divided by borderRight lines
   // between columns, rather than separate rounded day cards with gaps.
   grid: { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', alignItems: 'stretch' },
+  // Wide enough for "BREAKFAST" and a meal name on one or two lines; the body
+  // scrolls sideways to reach the rest of the week.
+  gridNarrow: { gridTemplateColumns: 'repeat(7, minmax(92px, 1fr))', width: 'max-content', minWidth: '100%' },
   col: {
     borderRight: '1px solid var(--border)', padding: rem('8px 6px'), minWidth: 0, overflow: 'hidden',
   },
