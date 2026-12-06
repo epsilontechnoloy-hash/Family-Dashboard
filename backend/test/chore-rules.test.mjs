@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { redeemedOn } from '../../frontend/src/utils/rewardDate.mjs';
 import grownUpRoutes from '../grown-up-routes.js';
+import googleEventColors from '../google-event-colors.js';
 
 const BACKEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -734,6 +735,22 @@ try {
 
     // Last, because it removes seeded data the checks above use.
     assert.equal((await tokenDelete('/api/chores/kid1/c1')).status, 200);
+  });
+
+  await test('a Google event brings its own colour, else keeps the calendar\'s', async () => {
+    const { paletteFromColors, eventColor } = googleEventColors;
+    const palette = paletteFromColors({
+      event: {
+        '9': { background: '#5484ed', foreground: '#1d1d1d' },
+        '11': { background: '#d50000', foreground: '#ffffff' },
+      },
+    });
+
+    assert.equal(eventColor({ colorId: '9' }, palette, '#7986cb'), '#5484ed');
+    assert.equal(eventColor({ colorId: 11 }, palette, '#7986cb'), '#d50000', 'ids can arrive as numbers');
+    assert.equal(eventColor({}, palette, '#7986cb'), '#7986cb', 'no override means the calendar colour');
+    assert.equal(eventColor({ colorId: '42' }, palette, '#7986cb'), '#7986cb', 'an unknown id falls back');
+    assert.equal(eventColor({ colorId: '9' }, null, '#7986cb'), '#7986cb', 'no palette at all falls back');
   });
 
   await test('randomize evens out star totals with each kid\'s fixed chores counted', async () => {

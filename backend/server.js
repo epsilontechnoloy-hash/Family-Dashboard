@@ -7,6 +7,7 @@ const cron = require('node-cron');
 const multer = require('multer');
 const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto');
 const { google } = require('googleapis');
+const { loadEventPalette, eventColor } = require('./google-event-colors');
 
 const app = express();
 app.use(cors());
@@ -323,9 +324,23 @@ async function fetchGoogleEvents(account, startDate, endDate) {
         maxResults: 2500,
       });
 
+      const items = (response.data.items || [])
+        .filter(ev => ev.start && (ev.start.date || ev.start.dateTime));
+
+      // An event can carry its own colour (the ones picked event by event in
+      // Google Calendar); the palette is one extra read, only paid for when an
+      // event actually overrides the calendar's colour.
+      let palette = null;
+      if (items.some(ev => ev.colorId)) {
+        try {
+          palette = await loadEventPalette(calendarApi);
+        } catch (err) {
+          console.error(`Google event colours unavailable for ${account.email}:`, googleErrorText(err));
+        }
+      }
+
       googleCalendarStatus.set(googleSourceId(account, cal), { ok: true, error: null });
-      return (response.data.items || [])
-        .filter(ev => ev.start && (ev.start.date || ev.start.dateTime))
+      return items
         .map(ev => {
           const allDay = !!ev.start.date;
           return {
@@ -335,7 +350,7 @@ async function fetchGoogleEvents(account, startDate, endDate) {
             description: ev.description || '',
             location: ev.location || '',
             source: googleSourceId(account, cal),
-            color: cal.color || account.color,
+            color: eventColor(ev, palette, cal.color || account.color),
             calendarOrder: cal.order ?? 0,
             start: allDay ? ev.start.date : ev.start.dateTime,
             end: allDay ? (ev.end && ev.end.date) : (ev.end && ev.end.dateTime),
