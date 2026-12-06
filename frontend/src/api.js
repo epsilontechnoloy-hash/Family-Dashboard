@@ -106,7 +106,7 @@ export const api = {
   updateRewardEmoji: (personId, rewardId, emoji) => post('/chores/rewards/emoji', { personId, rewardId, emoji }),
   deleteReward: (personId, rewardId) => del(`/chores/rewards/${personId}/${rewardId}`),
   meals: (start, end) => get(start && end ? `/meals?start=${start}&end=${end}` : '/meals'),
-  updateMeal: (date, meals) => post('/meals/update', { date, meals }),
+  updateMeal: (date, meals, mealSlots) => post('/meals/update', { date, meals, mealSlots }),
   rateWeeklyMeal: (date, mealName, stars, note, personId) => post('/meals/rate-weekly', { date, mealName, stars, note, personId }),
   schedule: () => get('/schedule'),
   addScheduleSlot: (slot) => post('/schedule/add', slot),

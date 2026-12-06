@@ -3368,6 +3368,30 @@ app.get('/api/people/:id/photo', (req, res) => {
 });
 
 // Meals
+//
+// A day's meals come back in slot order (breakfast, lunch, dinner, snack, then
+// anything unplaced) so every surface reads a day the same way. Slots are keyed
+// by meal name, the same key mealData already uses, and a save that doesn't
+// mention them keeps whatever the meals already had.
+const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
+const MEAL_SLOT_RANK = { breakfast: 0, lunch: 1, dinner: 2, snack: 3 };
+const MEAL_UNPLACED_RANK = MEAL_SLOTS.length;
+
+function mealSlotsFor(day) {
+  const stored = (day && day.mealSlots) || {};
+  const slots = {};
+  for (const name of (day && day.meals) || []) {
+    if (MEAL_SLOTS.includes(stored[name])) slots[name] = stored[name];
+  }
+  return slots;
+}
+
+// Stable, so dragging within a slot still decides that slot's own order.
+function sortMealsBySlot(meals, slots) {
+  const rank = name => (slots[name] === undefined ? MEAL_UNPLACED_RANK : MEAL_SLOT_RANK[slots[name]]);
+  return [...meals].sort((a, b) => rank(a) - rank(b));
+}
+
 app.get('/api/meals', (req, res) => {
   const data = readJSON(FILES.meals, { days: {} });
   const { start, end } = req.query;
@@ -3387,20 +3411,33 @@ app.get('/api/meals', (req, res) => {
   const days = {};
   for (const d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
     const key = toDateStr(d);
-    days[key] = data.days[key] || { meals: [], mealData: {} };
+    const day = data.days[key] || { meals: [], mealData: {} };
+    const mealSlots = mealSlotsFor(day);
+    days[key] = { ...day, meals: sortMealsBySlot(day.meals || [], mealSlots), mealSlots };
   }
 
   res.json({ days });
 });
 
 app.post('/api/meals/update', (req, res) => {
-  const { date, meals } = req.body;
+  const { date, meals, mealSlots } = req.body;
   if (!date) return res.status(400).json({ error: 'Missing date' });
   const data = readJSON(FILES.meals, { days: {} });
-  if (!data.days[date]) data.days[date] = { meals: [], mealData: {} };
-  data.days[date].meals = meals;
+  if (!data.days[date]) data.days[date] = { meals: [], mealData: {}, mealSlots: {} };
+  const day = data.days[date];
+  const names = (Array.isArray(meals) ? meals : []).filter(name => typeof name === 'string' && name.trim());
+  // Callers that only know the names (the Manage editor, a library add) keep
+  // the slots those meals already had; names that left the day lose theirs.
+  const previous = mealSlotsFor(day);
+  const slots = {};
+  for (const name of names) {
+    const slot = mealSlots && mealSlots[name] !== undefined ? mealSlots[name] : previous[name];
+    if (MEAL_SLOTS.includes(slot)) slots[name] = slot;
+  }
+  day.meals = names;
+  day.mealSlots = slots;
   writeJSON(FILES.meals, data);
-  res.json({ ok: true });
+  res.json({ ok: true, meals: names, mealSlots: slots });
 });
 
 app.post('/api/meals/rate-weekly', (req, res) => {

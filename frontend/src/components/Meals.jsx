@@ -1,5 +1,5 @@
 import { rem } from '../ui/scale';
-import { useState, useEffect, useRef } from 'react';
+import { Fragment, useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import MealLibrary from './MealLibrary';
@@ -9,6 +9,7 @@ import AddMealModal from './AddMealModal';
 import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges, formatLongDateOrdinal } from '../utils/weekDates';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
+import { mealGroups, flattenGroups, MEAL_SLOT_IDS } from '../utils/mealSlots';
 
 const MEAL_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 
@@ -52,7 +53,8 @@ export default function Meals({ hideRecipeSourceLinks }) {
 
 function WeekSection({
   week, todayMidnight, days, isMobile, onEmptyClick,
-  dragMeal, dragOverDate, pressedMeal, onMealPointerDown, onDragPointerMove, onDragPointerUp, onMealClick,
+  dragMeal, dragOver, pressedMeal, onMealPointerDown, onDragPointerMove, onDragPointerUp, onMealClick,
+  onMealReorder, onMealShiftSlot,
 }) {
   const isDark = useIsDarkTheme();
   const dayDates = Array.from({ length: 7 }, (_, i) => addDays(week.start, i));
@@ -64,19 +66,34 @@ function WeekSection({
         {dayDates.map((date, i) => {
           const dateKey = toDateStr(date);
           const dayData = days[dateKey] || { meals: [], mealData: {} };
+          // Empty slots only take up room on the day being dragged over, so a
+          // meal can be dropped into a Breakfast/Lunch/Dinner that day doesn't
+          // have yet — without every card in the planner growing mid-drag.
+          const allGroups = mealGroups(dayData);
+          const showEmptySlots = Boolean(dragMeal) && dragOver?.date === dateKey;
+          const groups = showEmptySlots ? allGroups : allGroups.filter(group => group.meals.length > 0);
           const isToday = isSameDate(date, todayMidnight);
           const isPast = date < todayMidnight;
           const color = MEAL_COLORS[i];
           const accent = accentText(color, isDark, 4.5, 0.05);
           const pillAccent = accentText(color, isDark, 4.5, 0.09);
-          const isDragOver = dragOverDate === dateKey && dragMeal?.date !== dateKey;
+          const isDragOver = dragOver?.date === dateKey && dragMeal?.date !== dateKey;
+          const dayLabel = formatLongDateOrdinal(date, { month: 'short' });
+          // `slot` is null for "no particular time", which is how the add modal
+          // tells a meal it belongs under "Any time".
+          const openAdd = slot => onEmptyClick(dateKey, dayLabel, slot);
+          const dropLine = (group, index) => (
+            dragOver && dragOver.date === dateKey && dragOver.slot === group.id && dragOver.index === index
+              ? <div style={s.dropLine} />
+              : null
+          );
           return (
             <div
               key={dateKey}
               data-day-date={dateKey}
               role="button"
               tabIndex={0}
-              aria-label={`Add a meal to ${formatLongDateOrdinal(date, { month: 'short' })}`}
+              aria-label={`Add a meal to ${dayLabel}`}
               style={{
                 ...s.dayCard,
                 ...(isMobile ? s.dayCardMobile : {}),
@@ -84,49 +101,81 @@ function WeekSection({
                 ...(isToday ? { border: `2px solid ${color}`, background: color + '0d' } : {}),
                 ...(isDragOver ? s.dayCardDragOver : {}),
               }}
-              onClick={() => onEmptyClick(dateKey, formatLongDateOrdinal(date, { month: 'short' }))}
-              onKeyDown={e => onActivateKey(e, () => onEmptyClick(dateKey, formatLongDateOrdinal(date, { month: 'short' })))}
+              onClick={() => openAdd(null)}
+              onKeyDown={e => onActivateKey(e, () => openAdd(null))}
             >
               <div style={{ ...s.dayLabel, color: accent }}>
                 {DOW_SHORT[i]} {date.getDate()}
                 {isToday && <span style={{ ...s.todayBadge, background: color, color: onAccent(color) }}>Today</span>}
               </div>
               <div style={s.mealContent}>
-                {dayData.meals.length ? (
-                  dayData.meals.map((m, j) => {
-                    const isBeingDragged = dragMeal && dragMeal.date === dateKey && dragMeal.index === j;
-                    const isPressed = pressedMeal && pressedMeal.date === dateKey && pressedMeal.index === j;
-                    return (
-                      <div
-                        key={j}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={m}
-                        style={{
-                          ...s.mealPill, background: color + '18', color: pillAccent, borderLeft: `3px solid ${color}`,
-                          ...(isPressed ? s.mealPillPressed : {}),
-                          ...(isBeingDragged ? s.mealPillDragging : {}),
-                        }}
-                        onPointerDown={e => onMealPointerDown(e, dateKey, m, j, isPast)}
-                        onPointerMove={onDragPointerMove}
-                        onPointerUp={onDragPointerUp}
-                        onPointerCancel={onDragPointerUp}
-                        onClick={e => { e.stopPropagation(); onMealClick(dateKey, m, isPast); }}
-                        onKeyDown={e => {
-                          // The day card behind this pill is its own control, and
-                          // React key events bubble — without this, Enter on a
-                          // pill would also open the day's add-meal modal.
-                          if (e.key !== 'Enter' && e.key !== ' ') return;
-                          e.preventDefault();
-                          e.stopPropagation();
-                          onMealClick(dateKey, m, isPast);
-                        }}
-                      >
-                        <span style={s.mealPillText}><Icon name="utensils" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: rem(5) }} />{m}</span>
-                      </div>
-                    );
-                  })
-                ) : (
+                {groups.length ? groups.map(group => (
+                  <div
+                    key={group.id}
+                    data-meal-slot={group.id}
+                    role="group"
+                    aria-label={`${group.label} meals`}
+                    style={{ ...s.slotGroup, ...(dragOver?.date === dateKey && dragOver?.slot === group.id ? s.slotGroupDrop : {}) }}
+                    onClick={e => { e.stopPropagation(); openAdd(group.id); }}
+                  >
+                    <div style={s.slotLabel}>{group.label}</div>
+                    {group.meals.length === 0 && <div style={s.emptyDropZone} aria-hidden="true" />}
+                    {group.meals.map((m, j) => {
+                      const isBeingDragged = dragMeal && dragMeal.date === dateKey && dragMeal.groupId === group.id && dragMeal.index === j;
+                      const isPressed = pressedMeal && pressedMeal.date === dateKey && pressedMeal.groupId === group.id && pressedMeal.index === j;
+                      return (
+                        <Fragment key={`${m}-${j}`}>
+                          {dropLine(group, j)}
+                          <div
+                            data-meal-name={m}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={m}
+                            title="Drag to move this meal, or use the arrow keys"
+                            style={{
+                              ...s.mealPill, background: color + '18', color: pillAccent, borderLeft: `3px solid ${color}`,
+                              ...(isPressed ? s.mealPillPressed : {}),
+                              ...(isBeingDragged ? s.mealPillDragging : {}),
+                            }}
+                            onPointerDown={e => onMealPointerDown(e, dateKey, group.id, m, j, isPast)}
+                            onPointerMove={onDragPointerMove}
+                            onPointerUp={onDragPointerUp}
+                            onPointerCancel={onDragPointerUp}
+                            onClick={e => { e.stopPropagation(); onMealClick(dateKey, m, isPast); }}
+                            onKeyDown={e => {
+                              // The day card behind this pill is its own control, and
+                              // React key events bubble — without this, Enter on a
+                              // pill would also open the day's add-meal modal.
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onMealClick(dateKey, m, isPast);
+                                return;
+                              }
+                              // The keyboard way to do what a drag does: up/down
+                              // reorders inside the slot, left/right moves it to a
+                              // neighbouring time of day.
+                              if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onMealReorder(dateKey, group.id, j, e.key === 'ArrowUp' ? -1 : 1);
+                                return;
+                              }
+                              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onMealShiftSlot(dateKey, group.id, j, e.key === 'ArrowLeft' ? -1 : 1);
+                              }
+                            }}
+                          >
+                            <span style={s.mealPillText}><Icon name="utensils" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: rem(5) }} />{m}</span>
+                          </div>
+                        </Fragment>
+                      );
+                    })}
+                    {dropLine(group, group.meals.length)}
+                  </div>
+                )) : (
                   <div style={s.emptyMeal}>No meals planned</div>
                 )}
               </div>
@@ -154,11 +203,15 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   // Drag-to-reschedule state. dragMeal (and the ghost) only appear once the
   // pointer has moved past DRAG_THRESHOLD_PX, so a plain tap still opens the
   // recipe detail modal instead of starting a drag every time.
-  const [dragMeal, setDragMeal] = useState(null); // { date, mealName, index }
-  const [dragOverDate, setDragOverDate] = useState(null);
+  const [dragMeal, setDragMeal] = useState(null); // { date, groupId, mealName, index }
+  // Where the pill would land: a day, a slot group and a position inside it
+  // (null index means "at the end of that group"). Kept in a ref as well, so
+  // the drop reads the spot under the finger even if a render hasn't landed yet.
+  const [dragOver, setDragOver] = useState(null);
+  const dragOverRef = useRef(null);
   const [dragPos, setDragPos] = useState(null); // { x, y } for the ghost pill
-  const [pressedMeal, setPressedMeal] = useState(null); // { date, index } — pre-drag "you can drag this" lift
-  const dragInfoRef = useRef(null); // { date, mealName, index, isPast }
+  const [pressedMeal, setPressedMeal] = useState(null); // { date, groupId, index } — pre-drag "you can drag this" lift
+  const dragInfoRef = useRef(null); // { date, groupId, mealName, index, isPast }
   const dragStartRef = useRef(null); // { x, y }
   const draggingRef = useRef(false);
   const pressTimerRef = useRef(null);
@@ -203,10 +256,10 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   // modal open.
   const suppressClickRef = useRef(false);
 
-  function handleMealPointerDown(e, date, mealName, index, isPast) {
+  function handleMealPointerDown(e, date, groupId, mealName, index, isPast) {
     if (e.button !== undefined && e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragInfoRef.current = { date, mealName, index, isPast };
+    dragInfoRef.current = { date, groupId, mealName, index, isPast };
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     draggingRef.current = false;
 
@@ -215,9 +268,14 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
       // Still held, and hasn't already turned into an actual drag — show the
       // "this can be dragged" lift.
       if (dragInfoRef.current && !draggingRef.current) {
-        setPressedMeal({ date, index });
+        setPressedMeal({ date, groupId, index });
       }
     }, PRESS_AFFORDANCE_DELAY_MS);
+  }
+
+  function setDropTarget(next) {
+    dragOverRef.current = next;
+    setDragOver(next);
   }
 
   function handleDragPointerMove(e) {
@@ -232,24 +290,41 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
       setDragMeal(dragInfoRef.current);
     }
     setDragPos({ x: e.clientX, y: e.clientY });
+
+    // Read the drop spot from the pointer: a slot group and the pill under it.
+    // Over a group's own space (its label, the gap under the last pill) the
+    // meal joins the end of that group; over the card's blank space it stays in
+    // the slot it came from and goes to the end of it.
     const el = document.elementFromPoint(e.clientX, e.clientY);
     const dayEl = el && el.closest('[data-day-date]');
-    setDragOverDate(dayEl ? dayEl.dataset.dayDate : null);
+    if (!dayEl) return setDropTarget(null);
+    const date = dayEl.dataset.dayDate;
+    const groupEl = el.closest('[data-meal-slot]');
+    if (!groupEl) return setDropTarget({ date, slot: dragInfoRef.current.groupId, index: null });
+
+    const pills = Array.from(groupEl.querySelectorAll('[data-meal-name]'));
+    let index = pills.findIndex(pill => {
+      const rect = pill.getBoundingClientRect();
+      return e.clientY < rect.top + rect.height / 2;
+    });
+    if (index === -1) index = pills.length;
+    setDropTarget({ date, slot: groupEl.dataset.mealSlot, index });
   }
 
   function handleDragPointerUp() {
     clearTimeout(pressTimerRef.current);
     const info = dragInfoRef.current;
-    if (info && draggingRef.current) {
-      const droppedOnDifferentDay = dragOverDate && dragOverDate !== info.date;
-      if (droppedOnDifferentDay) {
+    const target = dragOverRef.current;
+    if (info && draggingRef.current && target) {
+      if (info.isPast) {
         // A past day is history, not something to edit — dragging off of one
         // reuses that meal on the new day instead of removing it from the record.
-        if (info.isPast) {
-          copyMeal(dragOverDate, info.mealName);
-        } else {
-          moveMeal(info.date, dragOverDate, info.mealName, info.index);
+        if (target.date !== info.date) {
+          copyMeal(target.date, info.mealName, target.slot, target.index);
+          suppressClickRef.current = true;
         }
+      } else {
+        moveMeal(info, target);
         suppressClickRef.current = true;
       }
     }
@@ -257,7 +332,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     dragStartRef.current = null;
     draggingRef.current = false;
     setDragMeal(null);
-    setDragOverDate(null);
+    setDropTarget(null);
     setDragPos(null);
     setPressedMeal(null);
   }
@@ -270,36 +345,80 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     setDetailTarget({ date, mealName, isPast });
   }
 
-  function moveMeal(fromDate, toDate, mealName, index) {
-    const fromDay = data.days[fromDate] || { meals: [], mealData: {} };
-    const toDay = data.days[toDate] || { meals: [], mealData: {} };
-    const newFromMeals = fromDay.meals.filter((_, i) => i !== index);
-    const newToMeals = [...toDay.meals, mealName];
-
+  // One write for a whole day: the ordered names plus which slot each is in.
+  function saveGroups(date, groups) {
+    const { meals, mealSlots } = flattenGroups(groups);
     setData(prev => ({
       days: {
         ...prev.days,
-        [fromDate]: { ...(prev.days[fromDate] || { meals: [], mealData: {} }), meals: newFromMeals },
-        [toDate]: { ...(prev.days[toDate] || { meals: [], mealData: {} }), meals: newToMeals },
+        [date]: { ...(prev.days[date] || { meals: [], mealData: {} }), meals, mealSlots },
       },
     }));
-
-    api.updateMeal(fromDate, newFromMeals).catch(console.error);
-    api.updateMeal(toDate, newToMeals).catch(console.error);
+    api.updateMeal(date, meals, mealSlots).catch(console.error);
   }
 
-  function copyMeal(toDate, mealName) {
-    const toDay = data.days[toDate] || { meals: [], mealData: {} };
-    const newToMeals = [...toDay.meals, mealName];
+  // Move between positions and slots in one go. The target index was measured
+  // while the pill was still in its old place, so pulling it out of the same
+  // group shifts that index down by one.
+  function moveMeal(from, target) {
+    const fromGroups = mealGroups(data.days[from.date]);
+    const toGroups = target.date === from.date ? fromGroups : mealGroups(data.days[target.date]);
 
-    setData(prev => ({
-      days: {
-        ...prev.days,
-        [toDate]: { ...(prev.days[toDate] || { meals: [], mealData: {} }), meals: newToMeals },
-      },
-    }));
+    const fromGroup = fromGroups.find(group => group.id === from.groupId);
+    if (!fromGroup || fromGroup.meals[from.index] !== from.mealName) return;
+    fromGroup.meals.splice(from.index, 1);
 
-    api.updateMeal(toDate, newToMeals).catch(console.error);
+    const toGroup = toGroups.find(group => group.id === (target.slot || from.groupId));
+    let insertAt = target.index === null || target.index === undefined ? toGroup.meals.length : target.index;
+    if (toGroup === fromGroup && target.index !== null && target.index !== undefined && insertAt > from.index) {
+      insertAt -= 1;
+    }
+    insertAt = Math.max(0, Math.min(insertAt, toGroup.meals.length));
+    toGroup.meals.splice(insertAt, 0, from.mealName);
+
+    if (toGroups === fromGroups) {
+      saveGroups(from.date, fromGroups);
+    } else {
+      saveGroups(from.date, fromGroups);
+      saveGroups(target.date, toGroups);
+    }
+  }
+
+  function copyMeal(toDate, mealName, slot, index) {
+    const groups = mealGroups(data.days[toDate]);
+    const group = groups.find(g => g.id === (slot || 'anytime')) || groups[groups.length - 1];
+    const at = index === null || index === undefined ? group.meals.length : Math.min(index, group.meals.length);
+    group.meals.splice(at, 0, mealName);
+    saveGroups(toDate, groups);
+  }
+
+  function addMeal(date, mealName, slot) {
+    const groups = mealGroups(data.days[date]);
+    groups.find(group => group.id === (slot || 'anytime')).meals.push(mealName);
+    saveGroups(date, groups);
+  }
+
+  function reorderMeal(date, groupId, index, delta) {
+    const groups = mealGroups(data.days[date]);
+    const group = groups.find(g => g.id === groupId);
+    const next = index + delta;
+    if (!group || next < 0 || next >= group.meals.length) return;
+    const [name] = group.meals.splice(index, 1);
+    group.meals.splice(next, 0, name);
+    saveGroups(date, groups);
+  }
+
+  function shiftMealSlot(date, groupId, index, dir) {
+    const groups = mealGroups(data.days[date]);
+    const at = MEAL_SLOT_IDS.indexOf(groupId);
+    const nextId = at === -1 ? (dir > 0 ? MEAL_SLOT_IDS[0] : undefined) : MEAL_SLOT_IDS[at + dir];
+    if (!nextId) return;
+    const from = groups.find(g => g.id === groupId);
+    if (!from) return;
+    const [name] = from.meals.splice(index, 1);
+    if (!name) return;
+    groups.find(g => g.id === nextId).meals.push(name);
+    saveGroups(date, groups);
   }
 
   if (!data) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Loading meals…</div>;
@@ -313,14 +432,16 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
           todayMidnight={todayMidnight}
           days={data.days}
           isMobile={isMobile}
-          onEmptyClick={(date, label) => setAddMealTarget({ date, label })}
+          onEmptyClick={(date, label, slot) => setAddMealTarget({ date, label, slot })}
           dragMeal={dragMeal}
-          dragOverDate={dragOverDate}
+          dragOver={dragOver}
           pressedMeal={pressedMeal}
           onMealPointerDown={handleMealPointerDown}
           onDragPointerMove={handleDragPointerMove}
           onDragPointerUp={handleDragPointerUp}
           onMealClick={handleMealClick}
+          onMealReorder={reorderMeal}
+          onMealShiftSlot={shiftMealSlot}
         />
       ))}
 
@@ -346,8 +467,9 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
         <AddMealModal
           date={addMealTarget.date}
           dateLabel={addMealTarget.label}
+          slot={addMealTarget.slot || 'dinner'}
           onClose={() => setAddMealTarget(null)}
-          onAdd={name => copyMeal(addMealTarget.date, name)}
+          onAdd={(name, slot) => addMeal(addMealTarget.date, name, slot)}
         />
       )}
     </div>
@@ -409,7 +531,20 @@ const s = {
   dayCardPast: { opacity: 0.55 },
   dayLabel: { fontSize: rem(13), fontWeight: 700, letterSpacing: '0.07em', marginBottom: rem(8), display: 'flex', alignItems: 'center', gap: rem(6) },
   todayBadge: { fontSize: rem(10), padding: rem('2px 6px'), borderRadius: 20, fontWeight: 700 },
-  mealContent: { display: 'flex', flexDirection: 'column', gap: rem(5) },
+  mealContent: { display: 'flex', flexDirection: 'column', gap: rem(7) },
+  // A day reads top to bottom in time order: one small heading per slot in use.
+  slotGroup: { display: 'flex', flexDirection: 'column', gap: rem(4), borderRadius: 8 },
+  slotGroupDrop: { background: 'rgba(60,126,195,0.10)', outline: '1px dashed var(--blue)', outlineOffset: 1 },
+  slotLabel: {
+    fontSize: rem(10), fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
+    color: 'var(--text-3)', padding: '0 1px',
+  },
+  // Where the dragged pill would be dropped.
+  dropLine: { height: 2, borderRadius: 2, background: 'var(--blue)', margin: '0 2px' },
+  // An empty slot's landing strip, shown only while dragging.
+  emptyDropZone: {
+    height: rem(20), borderRadius: 5, border: '1px dashed var(--border-md)', background: 'var(--bg)',
+  },
   mealPill: {
     fontSize: rem(13), padding: rem('4px 7px'), borderRadius: 5, fontWeight: 500, lineHeight: 1.3,
     display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: rem(4),

@@ -737,6 +737,46 @@ try {
     assert.equal((await tokenDelete('/api/chores/kid1/c1')).status, 200);
   });
 
+  await test('meals come back in slot order and keep their slot on a plain save', async () => {
+    const date = '2030-01-07';
+    fs.writeFileSync(path.join(dataDir, 'meals.json'), JSON.stringify({
+      days: {
+        [date]: {
+          meals: ['Tacos', 'Cereal', 'Sandwich'],
+          mealSlots: { Tacos: 'dinner', Cereal: 'breakfast' },
+          mealData: {},
+        },
+      },
+    }));
+
+    const read = await get(`/api/meals?start=${date}&end=${date}`);
+    assert.deepEqual(read.days[date].meals, ['Cereal', 'Tacos', 'Sandwich'], 'breakfast first, unplaced last');
+    assert.deepEqual(read.days[date].mealSlots, { Cereal: 'breakfast', Tacos: 'dinner' }, 'a legacy day still reports its slots');
+
+    // A save that only knows names (the Manage editor) leaves the slots alone,
+    // and a new meal with no slot joins the unplaced end.
+    assert.equal((await post('/api/meals/update', { date, meals: ['Cereal', 'Tacos', 'Sandwich', 'Soup'] })).status, 200);
+    const kept = await get(`/api/meals?start=${date}&end=${date}`);
+    assert.deepEqual(kept.days[date].mealSlots, { Cereal: 'breakfast', Tacos: 'dinner' });
+    assert.deepEqual(kept.days[date].meals, ['Cereal', 'Tacos', 'Sandwich', 'Soup']);
+
+    // Slots that move are re-read in the new order, and a meal taken off the
+    // day takes its slot with it.
+    assert.equal((await post('/api/meals/update', {
+      date,
+      meals: ['Sandwich', 'Cereal', 'Tacos'],
+      mealSlots: { Cereal: 'lunch', Tacos: 'dinner', Sandwich: 'snack' },
+    })).status, 200);
+    const moved = await get(`/api/meals?start=${date}&end=${date}`);
+    assert.deepEqual(moved.days[date].meals, ['Cereal', 'Tacos', 'Sandwich']);
+    assert.deepEqual(moved.days[date].mealSlots, { Cereal: 'lunch', Tacos: 'dinner', Sandwich: 'snack' });
+
+    // Only real slots are stored.
+    assert.equal((await post('/api/meals/update', { date, meals: ['Cereal'], mealSlots: { Cereal: 'brunch' } })).status, 200);
+    const ignored = await get(`/api/meals?start=${date}&end=${date}`);
+    assert.deepEqual(ignored.days[date].mealSlots, {});
+  });
+
   await test('a Google event brings its own colour, else keeps the calendar\'s', async () => {
     const { paletteFromColors, eventColor } = googleEventColors;
     const palette = paletteFromColors({

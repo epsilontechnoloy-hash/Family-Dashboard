@@ -2,6 +2,7 @@ import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import Icon, { StarIcon } from './Icon';
+import { MEAL_SLOTS } from '../utils/mealSlots';
 
 function formatShortDate(dateStr) {
   if (!dateStr) return '';
@@ -13,9 +14,12 @@ function formatShortDate(dateStr) {
 // (with rating/last-planned context to help pick) or typing a brand-new name
 // both add directly to `date` — no separate day-picker step, since the day
 // is already the thing the user tapped.
-export default function AddMealModal({ date, dateLabel, onClose, onAdd }) {
+export default function AddMealModal({ date, dateLabel, slot: initialSlot = 'dinner', onClose, onAdd }) {
   const [library, setLibrary] = useState(null);
   const [search, setSearch] = useState('');
+  // Which time of day the meal is for. Starts on whatever part of the day was
+  // tapped, so adding to "Lunch" needs no extra tap.
+  const [slot, setSlot] = useState(initialSlot || 'dinner');
 
   useEffect(() => {
     api.getMealLibrary().then(res => setLibrary(res.meals || [])).catch(() => setLibrary([]));
@@ -30,7 +34,7 @@ export default function AddMealModal({ date, dateLabel, onClose, onAdd }) {
   function handleAdd(name) {
     const trimmed = name.trim();
     if (!trimmed) return;
-    onAdd(trimmed);
+    onAdd(trimmed, slot === 'anytime' ? null : slot);
     onClose();
   }
 
@@ -52,6 +56,20 @@ export default function AddMealModal({ date, dateLabel, onClose, onAdd }) {
             onChange={e => setSearch(e.target.value)}
             autoFocus
           />
+        </div>
+
+        <div style={s.slotRow} role="group" aria-label="Meal time of day">
+          {MEAL_SLOTS.map(def => (
+            <button
+              key={def.id}
+              type="button"
+              style={{ ...s.slotBtn, ...(slot === def.id ? s.slotBtnActive : {}) }}
+              aria-pressed={slot === def.id}
+              onClick={() => setSlot(def.id)}
+            >
+              {def.label}
+            </button>
+          ))}
         </div>
 
         {term && !exactMatch && (
@@ -125,6 +143,14 @@ const s = {
     flex: 1, border: 'none', background: 'none', fontSize: rem(15),
     color: 'var(--text-1)', fontFamily: 'inherit',
   },
+
+  slotRow: { display: 'flex', flexWrap: 'wrap', gap: rem(5), margin: rem('12px 20px 0'), flexShrink: 0 },
+  slotBtn: {
+    padding: rem('5px 10px'), borderRadius: 999, fontSize: rem(13), fontWeight: 600,
+    border: '1px solid var(--border-md)', background: 'var(--surface)', color: 'var(--text-2)',
+    cursor: 'pointer', fontFamily: 'inherit',
+  },
+  slotBtnActive: { background: 'var(--blue-fill)', borderColor: 'var(--blue)', color: 'var(--on-blue)' },
 
   newMealBtn: {
     display: 'flex', alignItems: 'center', gap: rem(6), margin: rem('10px 20px 0'),

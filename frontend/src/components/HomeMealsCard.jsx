@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { api } from '../api';
 import RecipeDetailModal from './RecipeDetailModal';
 import { toDateStr, addDays, isSameDate, getWeekBounds, formatDateRange } from '../utils/weekDates';
+import { groupsWithMeals } from '../utils/mealSlots';
 
 // Same weekday palette as the Planner's WeekSection, so a meal keeps the same
 // color whether you're glancing at it from Home or editing it in Meals.
@@ -53,6 +54,7 @@ export default function HomeMealsCard({ onNavigate, hideRecipeSourceLinks }) {
           {dayDates.map((date, i) => {
             const dateKey = toDateStr(date);
             const dayData = days?.[dateKey] || { meals: [] };
+            const groups = groupsWithMeals(dayData);
             const isToday = isSameDate(date, todayMidnight);
             const color = MEAL_COLORS[i];
             return (
@@ -65,18 +67,23 @@ export default function HomeMealsCard({ onNavigate, hideRecipeSourceLinks }) {
                 }}
               >
                 <div style={s.mealContent}>
-                  {days === null ? null : dayData.meals.length ? (
-                    dayData.meals.map((m, j) => (
-                      <div
-                        key={j}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={m}
-                        style={{ ...s.mealPill, background: color + '18', color, borderLeft: `3px solid ${color}` }}
-                        onClick={() => setDetailTarget({ date: dateKey, mealName: m })}
-                        onKeyDown={e => onActivateKey(e, () => setDetailTarget({ date: dateKey, mealName: m }))}
-                      >
-                        <span style={s.mealPillText}>{m}</span>
+                  {days === null ? null : groups.length ? (
+                    groups.map(group => (
+                      <div key={group.id} style={s.slotGroup}>
+                        <div style={s.slotLabel}>{group.label}</div>
+                        {group.meals.map((m, j) => (
+                          <div
+                            key={`${m}-${j}`}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`${group.label}: ${m}`}
+                            style={{ ...s.mealPill, background: color + '18', color, borderLeft: `3px solid ${color}` }}
+                            onClick={() => setDetailTarget({ date: dateKey, mealName: m })}
+                            onKeyDown={e => onActivateKey(e, () => setDetailTarget({ date: dateKey, mealName: m }))}
+                          >
+                            <span style={s.mealPillText}>{m}</span>
+                          </div>
+                        ))}
                       </div>
                     ))
                   ) : (
@@ -124,7 +131,13 @@ const s = {
   col: {
     borderRight: '1px solid var(--border)', padding: rem('8px 6px'), minWidth: 0, overflow: 'hidden',
   },
-  mealContent: { display: 'flex', flexDirection: 'column', gap: rem(4) },
+  mealContent: { display: 'flex', flexDirection: 'column', gap: rem(6) },
+  // Tiny slot heading, so a glance still says which meal is when.
+  slotGroup: { display: 'flex', flexDirection: 'column', gap: rem(3) },
+  slotLabel: {
+    fontSize: rem(9), fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase',
+    color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+  },
   mealPill: {
     fontSize: rem(11), padding: rem('3px 5px'), borderRadius: 5, fontWeight: 500, lineHeight: 1.25,
     cursor: 'pointer',

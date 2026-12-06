@@ -2174,11 +2174,18 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
     const idx = editingMealIdx;
     setEditingMealIdx(null);
     if (idx === null || !name) return;
-    const existing = (data.days[selectedDate]?.meals || [])[idx];
+    const day = data.days[selectedDate] || {};
+    const existing = (day.meals || [])[idx];
     if (name === existing) return;
-    const meals = (data.days[selectedDate]?.meals || []).map((m, i) => i === idx ? name : m);
-    await api.updateMeal(selectedDate, meals);
-    setData(prev => ({ days: { ...prev.days, [selectedDate]: { ...(prev.days[selectedDate] || {}), meals } } }));
+    const meals = (day.meals || []).map((m, i) => i === idx ? name : m);
+    // A renamed meal keeps its time of day instead of dropping to "Any time".
+    const mealSlots = { ...(day.mealSlots || {}) };
+    if (mealSlots[existing] !== undefined) {
+      mealSlots[name] = mealSlots[existing];
+      delete mealSlots[existing];
+    }
+    await api.updateMeal(selectedDate, meals, mealSlots);
+    setData(prev => ({ days: { ...prev.days, [selectedDate]: { ...(prev.days[selectedDate] || {}), meals, mealSlots } } }));
   }
 
   async function addMealName(name) {
