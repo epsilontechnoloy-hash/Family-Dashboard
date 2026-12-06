@@ -426,6 +426,15 @@ function sortEventsForDisplay(events) {
 const TIME_OF_DAY_ORDER = ['morning', 'afternoon', 'evening', 'bedtime'];
 
 const PHOTO_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+
+// Both upload routes write the bytes out as an image, so both check the
+// extension before multer hands the file to the handler.
+const photoFileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+  if (!PHOTO_EXTS.includes(ext)) return cb(new Error('Unsupported file type'));
+  cb(null, true);
+};
+
 const PHOTO_EXT_BY_MIME = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -3223,6 +3232,7 @@ app.post('/api/people/update', (req, res) => {
 const personPhotoUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: photoFileFilter,
 });
 
 app.post('/api/people/:id/photo', (req, res) => {
@@ -4294,11 +4304,7 @@ const photoStorage = multer.diskStorage({
 const photoUpload = multer({
   storage: photoStorage,
   limits: { fileSize: 25 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (!PHOTO_EXTS.includes(ext)) return cb(new Error('Unsupported file type'));
-    cb(null, true);
-  },
+  fileFilter: photoFileFilter,
 });
 
 function listPhotos() {
