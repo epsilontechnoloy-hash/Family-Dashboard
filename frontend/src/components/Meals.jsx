@@ -9,9 +9,23 @@ import AddMealModal from './AddMealModal';
 import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges, formatLongDateOrdinal } from '../utils/weekDates';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
-import { mealGroups, flattenGroups, MEAL_SLOT_IDS } from '../utils/mealSlots';
+import { mealGroups, flattenGroups, MEAL_SLOT_IDS, MEAL_SLOTS } from '../utils/mealSlots';
 
 const MEAL_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
+const SLOT_LABELS = Object.fromEntries(MEAL_SLOTS.map(slot => [slot.id, slot.label]));
+
+// "Mon 14" — short enough to sit inside an undo message.
+function shortDayLabel(dateKey) {
+  const d = new Date(`${dateKey}T00:00:00`);
+  return `${DOW_SHORT[d.getDay()]} ${d.getDate()}`;
+}
+
+function describeMove(from, target) {
+  const slot = target.slot || from.groupId;
+  if (target.date !== from.date) return `Moved ${from.mealName} to ${shortDayLabel(target.date)}`;
+  if (slot !== from.groupId) return `Moved ${from.mealName} to ${SLOT_LABELS[slot] || slot}`;
+  return `Reordered ${from.mealName}`;
+}
 
 // Enter/Space on a focused element should do what a click does.
 function onActivateKey(e, activate) {
@@ -53,7 +67,7 @@ export default function Meals({ hideRecipeSourceLinks }) {
 
 function WeekSection({
   week, todayMidnight, days, isMobile, onEmptyClick,
-  dragMeal, dragOver, pressedMeal, onMealPointerDown, onDragPointerMove, onDragPointerUp, onMealClick,
+  dragMeal, dragOver, pressedMeal, onMealPointerDown, onDragPointerMove, onDragPointerUp, onDragCancel, onMealClick,
   onMealReorder, onMealShiftSlot,
 }) {
   const isDark = useIsDarkTheme();
@@ -140,7 +154,7 @@ function WeekSection({
                             onPointerDown={e => onMealPointerDown(e, dateKey, group.id, m, j, isPast)}
                             onPointerMove={onDragPointerMove}
                             onPointerUp={onDragPointerUp}
-                            onPointerCancel={onDragPointerUp}
+                            onPointerCancel={() => onDragCancel()}
                             onClick={e => { e.stopPropagation(); onMealClick(dateKey, m, isPast); }}
                             onKeyDown={e => {
                               // The day card behind this pill is its own control, and
@@ -197,6 +211,9 @@ const AUTOSCROLL_MAX_STEP_PX = 16; // per animation frame
 // How long a press has to hold still before we show the "this is draggable"
 // lift, so a quick tap never flashes it.
 const PRESS_AFFORDANCE_DELAY_MS = 180;
+// Long enough to notice the toast after looking back at the card you just
+// changed, short enough that it doesn't sit on the planner all afternoon.
+const UNDO_WINDOW_MS = 8000;
 
 function WeekPlanner({ hideRecipeSourceLinks }) {
   const [data, setData] = useState(null);
@@ -224,8 +241,16 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   // scrolls the planner while a meal is held near an edge.
   const autoScrollRef = useRef({ raf: null, x: 0, y: 0 });
 
+  // Planner edits are all one gesture away from being wrong — a drag that
+  // lands on the neighbouring day, a slot nudged by the wrong arrow key, a
+  // meal removed from a day — so the days a gesture touched are kept as they
+  // were and one Undo puts them back. Only the newest gesture is kept.
+  const [undo, setUndo] = useState(null); // { label, before: { date: { meals, mealSlots } } }
+  const undoTimerRef = useRef(null);
+
   useEffect(() => () => {
     if (autoScrollRef.current.raf) cancelAnimationFrame(autoScrollRef.current.raf);
+    clearTimeout(undoTimerRef.current);
   }, []);
 
   const today = new Date();
@@ -247,6 +272,37 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     hasAutoScrolledRef.current = true;
     document.querySelector('[data-week-key="this"]')?.scrollIntoView({ block: 'start' });
   }, [data]);
+
+  function daySnapshot(date) {
+    const day = data.days[date];
+    return { meals: [...(day?.meals || [])], mealSlots: { ...(day?.mealSlots || {}) } };
+  }
+
+  // Called before an edit with the days it will touch, so the snapshot is the
+  // state the user is about to change (mealGroups hands back fresh arrays, so
+  // the later splice and save can't reach into it).
+  function rememberUndo(label, dates) {
+    const before = {};
+    for (const date of dates) before[date] = daySnapshot(date);
+    setUndo({ label, before });
+    clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = setTimeout(() => setUndo(null), UNDO_WINDOW_MS);
+  }
+
+  function undoLast() {
+    if (!undo) return;
+    clearTimeout(undoTimerRef.current);
+    setUndo(null);
+    for (const [date, snap] of Object.entries(undo.before)) {
+      setData(prev => ({
+        days: {
+          ...prev.days,
+          [date]: { ...(prev.days[date] || { meals: [], mealData: {} }), meals: snap.meals, mealSlots: snap.mealSlots },
+        },
+      }));
+      api.updateMeal(date, snap.meals, snap.mealSlots).catch(console.error);
+    }
+  }
 
   function handleRated(date, mealName, stars) {
     setData(prev => ({
@@ -413,6 +469,36 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     setDetailTarget({ date, mealName, isPast });
   }
 
+  // Escape (or the browser taking the pointer away) drops the meal where it
+  // was rather than wherever the ghost happened to be. Escape is followed by
+  // the click that ends the tap, so that one is swallowed or cancelling would
+  // open the recipe modal; a cancelled pointer never produces a click, so it
+  // must not leave a flag behind to eat the next real tap.
+  function cancelDrag(swallowClick = false) {
+    if (!dragInfoRef.current) return;
+    clearTimeout(pressTimerRef.current);
+    stopAutoScroll();
+    dragInfoRef.current = null;
+    dragStartRef.current = null;
+    draggingRef.current = false;
+    suppressClickRef.current = swallowClick;
+    setDragMeal(null);
+    setDragPos(null);
+    setPressedMeal(null);
+    setDropTarget(null);
+  }
+
+  useEffect(() => {
+    if (!dragMeal && !pressedMeal) return;
+    const onKey = e => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      cancelDrag(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dragMeal, pressedMeal]);
+
   // One write for a whole day: the ordered names plus which slot each is in.
   function saveGroups(date, groups) {
     const { meals, mealSlots } = flattenGroups(groups);
@@ -434,6 +520,15 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
 
     const fromGroup = fromGroups.find(group => group.id === from.groupId);
     if (!fromGroup || fromGroup.meals[from.index] !== from.mealName) return;
+    // Dropping a meal back on the spot it already occupies changes nothing, so
+    // it gets no undo offer either.
+    if (target.date === from.date && (target.slot || from.groupId) === from.groupId) {
+      const atEnd = target.index === null || target.index === undefined;
+      if (atEnd
+        ? from.index === fromGroup.meals.length - 1
+        : (target.index === from.index || target.index === from.index + 1)) return;
+    }
+    rememberUndo(describeMove(from, target), target.date === from.date ? [from.date] : [from.date, target.date]);
     fromGroup.meals.splice(from.index, 1);
 
     const toGroup = toGroups.find(group => group.id === (target.slot || from.groupId));
@@ -456,6 +551,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     const groups = mealGroups(data.days[toDate]);
     const group = groups.find(g => g.id === (slot || 'anytime')) || groups[groups.length - 1];
     const at = index === null || index === undefined ? group.meals.length : Math.min(index, group.meals.length);
+    rememberUndo(`Added ${mealName} to ${shortDayLabel(toDate)}`, [toDate]);
     group.meals.splice(at, 0, mealName);
     saveGroups(toDate, groups);
   }
@@ -471,6 +567,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     const group = groups.find(g => g.id === groupId);
     const next = index + delta;
     if (!group || next < 0 || next >= group.meals.length) return;
+    rememberUndo(`Reordered ${group.meals[index]}`, [date]);
     const [name] = group.meals.splice(index, 1);
     group.meals.splice(next, 0, name);
     saveGroups(date, groups);
@@ -483,13 +580,52 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     if (!nextId) return;
     const from = groups.find(g => g.id === groupId);
     if (!from) return;
-    const [name] = from.meals.splice(index, 1);
-    if (!name) return;
-    groups.find(g => g.id === nextId).meals.push(name);
+    const mealName = from.meals[index];
+    if (!mealName) return;
+    rememberUndo(`Moved ${mealName} to ${SLOT_LABELS[nextId]}`, [date]);
+    from.meals.splice(index, 1);
+    groups.find(g => g.id === nextId).meals.push(mealName);
     saveGroups(date, groups);
   }
 
+  // The non-drag ways to take a meal off a day or put it on another one — the
+  // only path for keyboard and screen-reader users, and a one-handed option on
+  // a phone. Both land in the same Undo as a drag does.
+  function removeFromDay(date, mealName) {
+    const groups = mealGroups(data.days[date]);
+    const group = groups.find(g => g.meals.includes(mealName));
+    if (!group) return;
+    rememberUndo(`Removed ${mealName} from ${shortDayLabel(date)}`, [date]);
+    group.meals.splice(group.meals.indexOf(mealName), 1);
+    saveGroups(date, groups);
+    setDetailTarget(null);
+  }
+
+  function moveToDay(fromDate, mealName, toDate) {
+    const fromGroups = mealGroups(data.days[fromDate]);
+    const group = fromGroups.find(g => g.meals.includes(mealName));
+    if (!group) return;
+    setDetailTarget(null);
+    if (toDate === fromDate) return;
+    const slot = group.id;
+    rememberUndo(`Moved ${mealName} to ${shortDayLabel(toDate)}`, [fromDate, toDate]);
+    group.meals.splice(group.meals.indexOf(mealName), 1);
+    const toGroups = mealGroups(data.days[toDate]);
+    const target = toGroups.find(g => g.id === slot) || toGroups[toGroups.length - 1];
+    target.meals.push(mealName);
+    saveGroups(fromDate, fromGroups);
+    saveGroups(toDate, toGroups);
+  }
+
   if (!data) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Loading meals…</div>;
+
+  // What "Move to day…" offers: today onward, inside the range the planner has
+  // loaded. Past days are history — the same reason a drag off one copies.
+  const moveDays = [];
+  for (let d = todayMidnight; d <= weeks[weeks.length - 1].end; d = addDays(d, 1)) {
+    const dateKey = toDateStr(d);
+    moveDays.push({ dateKey, label: shortDayLabel(dateKey) });
+  }
 
   return (
     <div style={s.wrap} ref={wrapRef}>
@@ -507,6 +643,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
           onMealPointerDown={handleMealPointerDown}
           onDragPointerMove={handleDragPointerMove}
           onDragPointerUp={handleDragPointerUp}
+          onDragCancel={cancelDrag}
           onMealClick={handleMealClick}
           onMealReorder={reorderMeal}
           onMealShiftSlot={shiftMealSlot}
@@ -528,7 +665,20 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
           onClose={() => setDetailTarget(null)}
           onRated={handleRated}
           hideSourceLink={hideRecipeSourceLinks}
+          moveDays={detailTarget.isPast ? undefined : moveDays.filter(d => d.dateKey !== detailTarget.date)}
+          onMove={detailTarget.isPast ? undefined : dateKey => moveToDay(detailTarget.date, detailTarget.mealName, dateKey)}
+          onRemove={detailTarget.isPast ? undefined : () => removeFromDay(detailTarget.date, detailTarget.mealName)}
         />
+      )}
+
+      {undo && (
+        <div style={s.undoToast} role="status">
+          <span style={s.undoToastText}>{undo.label}</span>
+          <button style={s.undoBtn} onClick={undoLast} aria-label={`Undo: ${undo.label}`}>
+            <Icon name="rotate-ccw" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: rem(4) }} />
+            Undo
+          </button>
+        </div>
       )}
 
       {addMealTarget && (
@@ -634,6 +784,20 @@ const s = {
   dragGhostCopyTag: {
     marginLeft: rem(7), fontSize: rem(10), fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
     color: 'var(--blue)', border: '1px solid var(--blue)', borderRadius: 4, padding: rem('1px 4px'),
+  },
+  // Fixed to the viewport rather than the scrolling planner, so it stays put
+  // while the list auto-scrolls and keeps its Undo reachable over a modal.
+  undoToast: {
+    position: 'fixed', left: '50%', bottom: rem(20), transform: 'translateX(-50%)', zIndex: 1100,
+    display: 'flex', alignItems: 'center', gap: rem(12), maxWidth: 'calc(100vw - 32px)',
+    padding: rem('9px 10px 9px 14px'), borderRadius: 12, background: 'var(--surface)',
+    border: '0.5px solid var(--border)', boxShadow: '0 10px 30px rgba(0,0,0,0.18)',
+  },
+  undoToastText: { fontSize: rem(14), fontWeight: 600, color: 'var(--text-1)', minWidth: 0 },
+  undoBtn: {
+    flexShrink: 0, display: 'inline-flex', alignItems: 'center', padding: rem('7px 12px'),
+    borderRadius: 8, border: 'none', background: 'var(--blue-fill)', color: 'var(--on-blue)',
+    fontSize: rem(14), fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
   },
   mealPillText: { flex: 1 },
   emptyMeal: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', paddingTop: rem(4), cursor: 'pointer' },

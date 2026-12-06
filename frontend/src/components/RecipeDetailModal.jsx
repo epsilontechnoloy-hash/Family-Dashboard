@@ -13,7 +13,10 @@ function formatNoteDate(dateStr) {
 // Shared by the Meals Planner (opened from a specific planned day) and the
 // Library (opened from a meal's own card, with no specific day in context —
 // callers pass `date` as the meal's own last-planned date, or today).
-export default function RecipeDetailModal({ date, mealName, onClose, onRated, startExpanded = false, hideSourceLink = false }) {
+// `moveDays` / `onMove` / `onRemove` are only passed by the Planner, where the
+// meal belongs to a specific day. The Library opens the same modal without a
+// day in context, so those actions stay hidden there.
+export default function RecipeDetailModal({ date, mealName, onClose, onRated, startExpanded = false, hideSourceLink = false, moveDays, onMove, onRemove }) {
   const [full, setFull] = useState(undefined); // undefined = loading, null = not found
   const [stars, setStars] = useState(0);
   const [note, setNote] = useState('');
@@ -26,6 +29,7 @@ export default function RecipeDetailModal({ date, mealName, onClose, onRated, st
   // Same "claim" flow as Up for Grabs: submitting doesn't post right away —
   // it reveals a row of avatars, and picking one is the action that submits.
   const [pickingPerson, setPickingPerson] = useState(false);
+  const [pickingDay, setPickingDay] = useState(false);
 
   useEffect(() => {
     api.getFullMeal(mealName).then(setFull).catch(() => setFull(null));
@@ -66,6 +70,30 @@ export default function RecipeDetailModal({ date, mealName, onClose, onRated, st
         </div>
 
         <div style={s.detailModalBody}>
+        {(onMove || onRemove) && (
+          <div style={s.planActions}>
+            {onMove && (pickingDay ? (
+              <div style={s.dayPicker}>
+                {(moveDays || []).map(d => (
+                  <button key={d.dateKey} style={s.dayPickerBtn} onClick={() => onMove(d.dateKey)}>{d.label}</button>
+                ))}
+                <button style={s.dayPickerCancel} onClick={() => setPickingDay(false)} aria-label="Cancel">
+                  <Icon name="x" size={15} />
+                </button>
+              </div>
+            ) : (
+              <button style={s.planActionBtn} onClick={() => setPickingDay(true)}>
+                <Icon name="calendar" size={15} /> Move to day…
+              </button>
+            ))}
+            {onRemove && (
+              <button style={{ ...s.planActionBtn, ...s.planRemoveBtn }} onClick={onRemove}>
+                <Icon name="trash" size={15} /> Remove from day
+              </button>
+            )}
+          </div>
+        )}
+
         {full?.sourceUrl && !hideSourceLink && (
           <a href={full.sourceUrl} target="_blank" rel="noreferrer" style={s.sourceLinkRow}>
             <Icon name="link" size={15} /> {full.sourceName || 'View source'}
@@ -217,6 +245,28 @@ const s = {
   },
   modalTitle: { fontSize: rem(18), fontWeight: 700, color: 'var(--text-1)' },
   closeBtn: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-3)', display: 'flex', alignItems: 'center' },
+
+  planActions: { display: 'flex', gap: rem(8), flexWrap: 'wrap', marginBottom: rem(14) },
+  planActionBtn: {
+    display: 'inline-flex', alignItems: 'center', gap: rem(6),
+    padding: rem('8px 12px'), borderRadius: 8, background: 'var(--bg)',
+    border: '0.5px solid var(--border)', color: 'var(--text-2)',
+    fontSize: rem(14), fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+  },
+  planRemoveBtn: { color: 'var(--red-text)' },
+  // One chip per day, wrapping — the same picker the Library uses to add a
+  // meal to a day, so "move" and "add" look like the same gesture.
+  dayPicker: { display: 'flex', gap: rem(6), flexWrap: 'wrap', alignItems: 'center', width: '100%' },
+  dayPickerBtn: {
+    padding: rem('6px 10px'), borderRadius: 8, background: 'var(--surface)',
+    border: '1px solid var(--border-md)', color: 'var(--text-1)',
+    fontSize: rem(13), fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+  },
+  dayPickerCancel: {
+    width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center',
+    justifyContent: 'center', color: 'var(--text-3)', background: 'var(--surface)',
+    border: '0.5px solid var(--border)', cursor: 'pointer', flexShrink: 0,
+  },
 
   sourceLinkRow: {
     display: 'inline-flex', alignItems: 'center', gap: rem(6), fontSize: rem(14), color: 'var(--blue)', textDecoration: 'none', marginBottom: rem(14),
