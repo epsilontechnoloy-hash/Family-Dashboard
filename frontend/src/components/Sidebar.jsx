@@ -8,6 +8,7 @@ export const TABS = [
   { id: 'chores',     icon: 'check-square',    label: 'Chores' },
   { id: 'tasks',      icon: 'clipboard-list',  label: 'Tasks' },
   { id: 'meals',      icon: 'chef-hat',        label: 'Meals' },
+  { id: 'pantry',     icon: 'package',         label: 'Pantry' },
   { id: 'shopping',   icon: 'shopping-cart',   label: 'Shopping' },
   { id: 'homeschool', icon: 'graduation-cap',  label: 'Homeschool' },
   { id: 'beach',      icon: 'waves',           label: 'Beach' },
@@ -18,7 +19,7 @@ export const TABS = [
 
 // Nav items the household can hide via Manage → General. Everything else
 // (home, etc.) always shows so the dashboard can't be navigated into a corner.
-export const TOGGLEABLE_TAB_IDS = ['chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'workouts', 'timer'];
+export const TOGGLEABLE_TAB_IDS = ['chores', 'tasks', 'meals', 'pantry', 'shopping', 'homeschool', 'beach', 'workouts', 'timer'];
 
 // `compact` exists for short viewports (landscape phones, short laptop
 // windows) where ten full-height items don't fit. Everything else in the rail

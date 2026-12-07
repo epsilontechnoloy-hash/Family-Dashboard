@@ -11,6 +11,7 @@ export default function ShoppingList() {
   const [newItemName, setNewItemName] = useState('');
   const [newItemAmount, setNewItemAmount] = useState('');
   const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => { refresh(); }, []);
   useEffect(() => {
@@ -36,6 +37,25 @@ export default function ShoppingList() {
   async function clearChecked() {
     await api.clearCheckedItems();
     setData(prev => ({ items: prev.items.filter(i => !i.checked) }));
+  }
+
+  // What you bought is remembered, so the pantry stops suggesting it — but
+  // only when asked, because checked-off foil and dish soap aren't food.
+  async function moveCheckedToPantry() {
+    setNotice('');
+    try {
+      const res = await api.moveCheckedToPantry();
+      setData(prev => ({ items: prev.items.filter(i => !i.checked) }));
+      const moved = res.moved.length;
+      const had = res.alreadyHad.length;
+      setNotice(
+        `${moved} moved to the pantry`
+        + (had ? ` · ${had} already there` : '')
+        + '.'
+      );
+    } catch (err) {
+      setNotice(err.message || 'That could not be moved.');
+    }
   }
 
   async function addManualItem() {
@@ -66,10 +86,17 @@ export default function ShoppingList() {
           <div style={s.title}>Shopping List</div>
           <div style={s.countBadge}>{data.items.length} item{data.items.length === 1 ? '' : 's'}</div>
         </div>
-        <button style={s.clearBtn} onClick={clearChecked} disabled={checkedCount === 0}>
-          Clear checked {checkedCount > 0 ? `(${checkedCount})` : ''}
-        </button>
+        <div style={s.headerActions}>
+          <button style={s.clearBtn} onClick={moveCheckedToPantry} disabled={checkedCount === 0}>
+            → Pantry {checkedCount > 0 ? `(${checkedCount})` : ''}
+          </button>
+          <button style={s.clearBtn} onClick={clearChecked} disabled={checkedCount === 0}>
+            Clear checked {checkedCount > 0 ? `(${checkedCount})` : ''}
+          </button>
+        </div>
       </div>
+
+      {notice && <div style={s.notice}>{notice}</div>}
 
       <div style={s.addRow}>
         <input
@@ -154,6 +181,8 @@ const s = {
     fontSize: rem(13), fontWeight: 700, padding: rem('3px 9px'), borderRadius: 20,
     background: 'var(--bg)', border: '0.5px solid var(--border)', color: 'var(--text-2)',
   },
+  headerActions: { display: 'flex', alignItems: 'center', gap: rem(8), flexWrap: 'wrap' },
+  notice: { fontSize: rem(14), color: 'var(--text-2)', marginBottom: rem(14), maxWidth: 640 },
   clearBtn: {
     padding: rem('8px 14px'), borderRadius: 8, border: '0.5px solid var(--border)',
     background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(15), fontWeight: 600,

@@ -789,7 +789,9 @@ export default function Chores({ compact = false, onPendingQueue }) {
         color: personColors[person.id] || person.color,
         photoUrl: person.photoUrl,
         stars: res.totalStars,
-        choreCount: person.chores.filter(c => c.reset === 'daily').length,
+        // The server counts the daily rows it just saw finished, so the card
+        // can't name a different number from the chart beside it.
+        choreCount: res.dailyTotal,
         streak: res.streak || 0,
         goal: person.rewardGoal && person.rewardGoal.stars > 0
           ? { name: person.rewardGoal.name || 'a reward', stars: person.rewardGoal.stars }

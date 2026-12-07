@@ -10,6 +10,7 @@ import Chores from './components/Chores';
 import Tasks from './components/Tasks';
 import Meals from './components/Meals';
 import EditTab from './components/EditTab';
+import Pantry from './components/Pantry';
 import ShoppingList from './components/ShoppingList';
 import Homeschool from './components/Homeschool';
 import Beach from './components/Beach';
@@ -350,6 +351,14 @@ export default function App() {
             <div style={paneOuterStyle}>
               <div style={paneLayoutStyle}>
                 <Meals hideRecipeSourceLinks={generalSettings.hideRecipeSourceLinks} />
+              </div>
+            </div>
+          )}
+
+          {tab === 'pantry' && (
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
+                <Pantry />
               </div>
             </div>
           )}

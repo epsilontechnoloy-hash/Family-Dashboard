@@ -2609,6 +2609,10 @@ app.post('/api/chores/toggle', (req, res) => {
   // (that's a separate list). The date is kept on the person so a reload, or a
   // second display watching the same board, can't fire it twice.
   const dailyChores = person.chores.filter(c => c.reset === 'daily');
+  // The card names the number of rows the board shows for daily chores — one
+  // per period, so a chore in two periods counts twice. Counting bare chores
+  // made the card disagree with the chart it just congratulated them on.
+  const dailyTotal = dailyChores.reduce((total, c) => total + chorePeriods(c).length, 0);
   const today = localDateKey(new Date());
   const allDailyDone = dailyChores.length > 0
     && dailyChores.every(c => chorePeriods(c).every(p => !!c.periodDone[p]));
@@ -2686,7 +2690,7 @@ app.post('/api/chores/toggle', (req, res) => {
     : person.totalStars + stars;
 
   writeJSON(FILES.chores, data);
-  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate, streak, newBadge, prestige: person.chorePrestige || 0, houseCelebrate, houseNames });
+  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate, streak, newBadge, prestige: person.chorePrestige || 0, dailyTotal, houseCelebrate, houseNames });
 });
 
 app.post('/api/chores/set-person-hidden', (req, res) => {

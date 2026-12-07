@@ -24,13 +24,15 @@ export function normalizeName(name) {
 // days      — the plan as the API returns it: { 'YYYY-MM-DD': { meals, mealData } }
 // library   — meal-library records, each with `ingredients: [{ name, amount, unit }]`
 // pantry    — pantry records, each with a `name`
+// shopping  — shopping-list items; anything already on the list is flagged so
+//             "Add all" can skip it instead of adding a second copy
 // fromDate  — first night to include, 'YYYY-MM-DD' (past nights are already cooked)
 // toDate    — last night to include
 //
 // Returns the ingredients still to buy, each naming the nights that want it,
 // plus the meals that couldn't be covered at all so the page can say so
 // instead of quietly promising a complete list.
-export function needsFromPlan({ days, library = [], pantry = [], fromDate, toDate }) {
+export function needsFromPlan({ days, library = [], pantry = [], shopping = [], fromDate, toDate }) {
   const recipes = new Map(
     (library || []).map(meal => [String(meal.name || '').trim().toLowerCase(), meal])
   );
@@ -40,6 +42,11 @@ export function needsFromPlan({ days, library = [], pantry = [], fromDate, toDat
     (pantry || [])
       .filter(item => !(typeof item.quantity === 'number' && item.quantity <= 0))
       .map(item => normalizeName(item.name))
+  );
+  // Matched whether or not the item is checked: a checked row still sits on
+  // the list until it's cleared, and adding a second copy would double it.
+  const listed = new Set(
+    (shopping || []).map(item => normalizeName(item.name)).filter(Boolean)
   );
   const needs = new Map();
   const skipped = [];
@@ -79,6 +86,7 @@ export function needsFromPlan({ days, library = [], pantry = [], fromDate, toDat
             name,
             amount: ingredient.amount ?? null,
             unit: ingredient.unit || '',
+            onList: listed.has(key),
             meals: [{ date, mealName }],
           });
         }

@@ -57,6 +57,25 @@ test('what the pantry already has is not asked for, ignoring case and plurals', 
   assert.deepEqual(needs, []);
 });
 
+test('an ingredient already on the shopping list is flagged, not added twice', () => {
+  const { needs } = needsFromPlan({
+    days: {
+      '2026-12-07': { meals: ['Tacos'] },
+      '2026-12-09': { meals: ['Chili'] },
+    },
+    library: [tacos, chili],
+    pantry: [],
+    // One unchecked (still to buy) and one already ticked off, which also
+    // stays on the list until it's cleared.
+    shopping: [{ name: 'onions' }, { name: 'BEAN', checked: true }],
+    fromDate: '2026-12-07',
+    toDate: '2026-12-13',
+  });
+
+  const byName = Object.fromEntries(needs.map(need => [need.name, need.onList]));
+  assert.deepEqual(byName, { Beans: true, Beef: false, Onions: true });
+});
+
 test('a counted row with none left is asked for again', () => {
   const { needs } = needsFromPlan({
     days: { '2026-12-07': { meals: ['Tacos'] } },

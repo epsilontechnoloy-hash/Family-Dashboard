@@ -91,6 +91,7 @@ function writeSeed({
   pending = [],
   notices = [],
   showCelebration = true,
+  chores = null,
 } = {}) {
   const kid = {
     id: 'kid1',
@@ -102,7 +103,7 @@ function writeSeed({
     rewardHistory: history,
     pendingRedemptions: pending,
     rewardNotices: notices,
-    chores: [{
+    chores: chores || [{
       id: 'c1', name: 'Make bed', emoji: '🛏️', reset: 'daily',
       done: false, doneAt: null, stars: 1, periods: ['morning'],
       periodDone: {}, periodDoneAt: {},
@@ -260,6 +261,23 @@ try {
     assert.deepEqual(kid.choreBadges, [7]);
     assert.equal(kid.celebrationDates.length, 7);
     assert.deepEqual(kid.choreStreak, { count: 7, last: today });
+  });
+
+  await test('the all-done card counts daily rows, not the chores behind them', async () => {
+    // Two daily chores, one of them in two periods, plus a weekly one: the
+    // chart shows three daily rows and the card has to name three.
+    writeSeed({
+      chores: [
+        { id: 'c1', name: 'Make bed', reset: 'daily', done: false, stars: 1, periods: ['morning'], periodDone: {}, periodDoneAt: {} },
+        { id: 'c2', name: 'Dishes', reset: 'daily', done: false, stars: 1, periods: ['afternoon', 'nightly'], periodDone: {}, periodDoneAt: {} },
+        { id: 'c3', name: 'Vacuum', reset: 'weekly', done: false, stars: 1, periods: ['morning'], periodDone: {}, periodDoneAt: {} },
+      ],
+    });
+    await post('/api/chores/toggle', { personId: 'kid1', choreId: 'c1', period: 'morning' });
+    await post('/api/chores/toggle', { personId: 'kid1', choreId: 'c2', period: 'afternoon' });
+    const last = await post('/api/chores/toggle', { personId: 'kid1', choreId: 'c2', period: 'nightly' });
+    assert.equal(last.body.celebrate, true, 'finishing the daily rows earns the card');
+    assert.equal(last.body.dailyTotal, 3, 'the weekly chore and the doubled period both count right');
   });
 
   await test('a 30-day run is owed both the 7 and the 30 badge, and announces the 30', async () => {
