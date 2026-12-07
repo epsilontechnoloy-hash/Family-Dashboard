@@ -34,6 +34,8 @@ export default function Pantry() {
   const [shopping, setShopping] = useState([]);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(null); // { id, name, count, unit }
+  const [savingEdit, setSavingEdit] = useState(false);
   const [addingToShopping, setAddingToShopping] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -120,6 +122,47 @@ export default function Pantry() {
     } finally {
       setSaving(false);
     }
+  }
+
+  // The row's name opens the editor. A blank count means "some in the cupboard"
+  // rather than zero, the same rule the add form uses.
+  function startEdit(item) {
+    setEditing({
+      id: item.id,
+      name: item.name,
+      count: typeof item.quantity === 'number' ? String(item.quantity) : '',
+      unit: item.unit || '',
+    });
+    setError('');
+    setNotice('');
+  }
+
+  async function saveEdit() {
+    if (!editing || savingEdit) return;
+    const name = editing.name.trim();
+    if (!name) return;
+    setSavingEdit(true);
+    setError('');
+    try {
+      await api.updatePantryItem({
+        id: editing.id,
+        name,
+        quantity: editing.count === '' ? null : editing.count,
+        unit: editing.unit.trim(),
+      });
+      await refreshPantry();
+      setEditing(null);
+      setNotice(`${name} updated.`);
+    } catch (err) {
+      report(err);
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  function editKey(e) {
+    if (e.key === 'Enter') saveEdit();
+    else if (e.key === 'Escape') setEditing(null);
   }
 
   // A count is a shelf level, so stepping it is the whole edit: the row moves
@@ -242,12 +285,53 @@ export default function Pantry() {
         <div style={s.card}>
           {pantryItems.map(item => {
             const counted = typeof item.quantity === 'number';
+            if (editing && editing.id === item.id) {
+              return (
+                <div key={item.id} style={s.editRow} role="group" aria-label={`Edit ${item.name}`}>
+                  <input
+                    style={s.addNameInput}
+                    type="text"
+                    aria-label="Item name"
+                    value={editing.name}
+                    autoFocus
+                    onChange={e => setEditing(prev => ({ ...prev, name: e.target.value }))}
+                    onKeyDown={editKey}
+                  />
+                  <input
+                    style={s.addSmallInput}
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="Count"
+                    aria-label="Count"
+                    value={editing.count}
+                    onChange={e => setEditing(prev => ({ ...prev, count: e.target.value }))}
+                    onKeyDown={editKey}
+                  />
+                  <input
+                    style={s.addSmallInput}
+                    type="text"
+                    placeholder="Unit"
+                    aria-label="Unit"
+                    value={editing.unit}
+                    onChange={e => setEditing(prev => ({ ...prev, unit: e.target.value }))}
+                    onKeyDown={editKey}
+                  />
+                  <button style={s.addBtn} onClick={saveEdit} disabled={savingEdit || !editing.name.trim()}>
+                    {savingEdit ? 'Saving…' : 'Save'}
+                  </button>
+                  <button style={s.addAllBtn} onClick={() => setEditing(null)} disabled={savingEdit}>
+                    Cancel
+                  </button>
+                </div>
+              );
+            }
             return (
               <div key={item.id} style={s.row}>
                 <button
                   style={s.nameBtn}
-                  onClick={() => removeItem(item)}
-                  title={`Remove ${item.name} from the pantry`}
+                  onClick={() => startEdit(item)}
+                  title={`Edit ${item.name}`}
                 >
                   {item.name}
                 </button>
@@ -275,6 +359,14 @@ export default function Pantry() {
                 ) : (
                   <span style={s.haveText}>have it</span>
                 )}
+                <button
+                  style={s.stepBtn}
+                  onClick={() => removeItem(item)}
+                  title={`Remove ${item.name} from the pantry`}
+                  aria-label={`Remove ${item.name} from the pantry`}
+                >
+                  <Icon name="trash" size={14} />
+                </button>
               </div>
             );
           })}
@@ -370,6 +462,10 @@ const s = {
     cursor: 'pointer', flexShrink: 0,
   },
   hint: { fontSize: rem(13), color: 'var(--text-3)', margin: rem('7px 0 0'), maxWidth: 640 },
+  editRow: {
+    display: 'flex', gap: rem(8), flexWrap: 'wrap', alignItems: 'center',
+    padding: rem('8px 6px'), borderBottom: '0.5px solid var(--border)',
+  },
   error: { marginTop: rem(12), fontSize: rem(14), color: 'var(--red-text, #b91c1c)', maxWidth: 640 },
   notice: { marginTop: rem(12), fontSize: rem(14), color: 'var(--text-2)', maxWidth: 640 },
   section: {

@@ -1421,6 +1421,38 @@ try {
     assert.deepEqual(list.items.map(item => item.id), ['keep1', 'keep2'], 'the other rows stay');
     assert.deepEqual(list.items[1], rows[2], 'a kept row, ticked or not, is untouched');
   });
+
+  await test('editing a pantry row renames it, takes a count and refuses a duplicate name', async () => {
+    fs.writeFileSync(path.join(dataDir, 'pantry.json'), JSON.stringify({
+      items: [
+        { id: 'p1', name: 'Tomatoes', quantity: 3, unit: 'cans', addedAt: '2026-01-01' },
+        { id: 'p2', name: 'Cumin', quantity: null, unit: '', addedAt: '2026-01-01' },
+      ],
+    }));
+
+    const renamed = await post('/api/pantry/update', { id: 'p1', name: 'Chopped tomatoes', quantity: 2, unit: 'tins' });
+    assert.equal(renamed.status, 200);
+    assert.deepEqual((await get('/api/pantry')).items.map(i => [i.id, i.name, i.quantity, i.unit]), [
+      ['p1', 'Chopped tomatoes', 2, 'tins'],
+      ['p2', 'Cumin', null, ''],
+    ], 'only the edited row changes');
+
+    // A cleared count means "some in the cupboard", not "none left".
+    assert.equal((await post('/api/pantry/update', { id: 'p1', name: 'Chopped tomatoes', quantity: '', unit: '' })).status, 200);
+    assert.equal((await get('/api/pantry')).items.find(i => i.id === 'p1').quantity, null);
+
+    // A name that already exists is refused instead of merging the two rows.
+    assert.equal((await post('/api/pantry/update', { id: 'p1', name: 'cumin', quantity: 1, unit: '' })).status, 409);
+    assert.equal((await get('/api/pantry')).items.find(i => i.id === 'p1').name, 'Chopped tomatoes');
+
+    assert.equal((await post('/api/pantry/update', { id: 'missing', name: 'Salt', quantity: 1, unit: '' })).status, 404);
+    assert.equal((await post('/api/pantry/update', { id: 'p1', name: '  ', quantity: 1, unit: '' })).status, 400);
+
+    // A new row normalizes its count through the same helper.
+    const added = await post('/api/pantry/add', { name: 'Beans', quantity: '4', unit: 'cans' });
+    assert.equal(added.status, 200);
+    assert.equal(added.body.added[0].quantity, 4);
+  });
 } finally {
   child.kill('SIGTERM');
   await Promise.race([

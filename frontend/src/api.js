@@ -145,6 +145,7 @@ export const api = {
   moveCheckedToPantry: () => post('/shopping-list/to-pantry'),
   getPantry: () => get('/pantry'),
   addToPantry: (entry) => post('/pantry/add', entry),
+  updatePantryItem: (entry) => post('/pantry/update', entry),
   removePantryItem: (id) => post('/pantry/remove', { id }),
   consumePantry: (names) => post('/pantry/consume', { names }),
   setMealNoPantry: (date, mealName, noPantry) => post('/meals/no-pantry', { date, mealName, noPantry }),

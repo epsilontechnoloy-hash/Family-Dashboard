@@ -4058,6 +4058,13 @@ function pantryKey(name) {
   return key;
 }
 
+// A count is a whole number on the shelf, or nothing when the household only
+// knows there is some: blank, missing and junk all mean "not counted".
+function pantryQuantity(raw) {
+  if (raw === null || raw === undefined || raw === '' || !Number.isFinite(Number(raw))) return null;
+  return Math.max(0, Math.round(Number(raw)));
+}
+
 // Adds a name unless something matching is already there, so the same thing
 // bought twice doesn't become two entries. A count is optional per item:
 // "2 cans" for things that can be counted, nothing for spices and oils, where
@@ -4070,13 +4077,11 @@ function pantryAdd(data, entry) {
 
   const key = pantryKey(label);
   const unit = String(given.unit || '').trim();
-  const rawCount = given.quantity;
-  const counted = rawCount !== null && rawCount !== undefined && rawCount !== '' && Number.isFinite(Number(rawCount));
-  const quantity = counted ? Math.max(0, Math.round(Number(rawCount))) : null;
+  const quantity = pantryQuantity(given.quantity);
 
   const existing = data.items.find(item => pantryKey(item.name) === key);
   if (existing) {
-    if (!counted) return { item: existing, created: false, updated: false };
+    if (quantity === null) return { item: existing, created: false, updated: false };
     const updated = existing.quantity !== quantity || !!(unit && existing.unit !== unit);
     existing.quantity = quantity;
     if (unit) existing.unit = unit;
@@ -4107,6 +4112,30 @@ app.post('/api/pantry/add', (req, res) => {
   }
   writeJSON(FILES.pantry, data);
   res.json({ ok: true, added, updated, skipped });
+});
+
+// Editing an existing row is its own route: a rename has to re-key the list,
+// and a name that is already there is a mistake worth saying out loud rather
+// than silently merging the two rows.
+app.post('/api/pantry/update', (req, res) => {
+  const { id, name, quantity, unit } = req.body;
+  const data = readJSON(FILES.pantry, { items: [] });
+  const item = data.items.find(entry => entry.id === id);
+  if (!item) return res.status(404).json({ error: 'Item not found' });
+
+  const label = String(name || '').trim().replace(/\s+/g, ' ');
+  if (!label) return res.status(400).json({ error: 'Give the item a name.' });
+
+  const key = pantryKey(label);
+  if (data.items.some(entry => entry !== item && pantryKey(entry.name) === key)) {
+    return res.status(409).json({ error: `${label} is already in the pantry.` });
+  }
+
+  item.name = label;
+  item.quantity = pantryQuantity(quantity);
+  item.unit = String(unit || '').trim();
+  writeJSON(FILES.pantry, data);
+  res.json({ ok: true, item });
 });
 
 app.post('/api/pantry/remove', (req, res) => {
