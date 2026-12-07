@@ -46,7 +46,7 @@ export default function Pantry() {
   // replaces the one before, as in the planner.
   const [undo, setUndo] = useState(null); // { label, run }
   const undoTimer = useRef(null);
-  const [focusId, setFocusId] = useState(null);
+  const focusAfterClose = useRef(null);
   const rowRefs = useRef(new Map());
 
   useEffect(() => () => clearTimeout(undoTimer.current), []);
@@ -54,10 +54,10 @@ export default function Pantry() {
   // Save and Escape both take focus off the row; put it back on the name so
   // another edit can start without tabbing from the top of the page.
   useEffect(() => {
-    if (editing || !focusId) return;
-    rowRefs.current.get(focusId)?.focus();
-    setFocusId(null);
-  }, [editing, focusId]);
+    if (editing || !focusAfterClose.current) return;
+    rowRefs.current.get(focusAfterClose.current)?.focus();
+    focusAfterClose.current = null;
+  }, [editing]);
 
   useEscapeToClear(editing, () => closeEditor(editing?.id));
 
@@ -140,7 +140,7 @@ export default function Pantry() {
   }
 
   function closeEditor(id) {
-    setFocusId(id);
+    focusAfterClose.current = id;
     setEditing(null);
   }
 
@@ -323,7 +323,6 @@ export default function Pantry() {
         <div style={s.card}>
           {pantryItems.map(item => {
             const counted = typeof item.quantity === 'number';
-            const sizeText = item.size ? ` (${item.size})` : '';
             if (editing && editing.id === item.id) {
               return (
                 <div key={item.id} style={s.editRow} role="group" aria-label={`Edit ${item.name}`} onKeyDown={editKey}>
@@ -396,9 +395,7 @@ export default function Pantry() {
                     <span style={s.countText}>
                       {item.quantity <= 0
                         ? 'none left'
-                        : item.size
-                          ? `${item.quantity} × ${item.size}${item.unit ? ` ${item.unit}` : ''}`
-                          : `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`}
+                        : `${item.quantity}${item.size ? ` × ${item.size}` : ''}${item.unit ? ` ${item.unit}` : ''}`}
                     </span>
                     <button
                       style={s.stepBtn}
@@ -409,7 +406,7 @@ export default function Pantry() {
                     </button>
                   </div>
                 ) : (
-                  <span style={s.haveText}>have it{sizeText}</span>
+                  <span style={s.haveText}>have it{item.size ? ` (${item.size})` : ''}</span>
                 )}
                 <button
                   style={s.stepBtn}

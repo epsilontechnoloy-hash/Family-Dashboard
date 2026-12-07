@@ -22,20 +22,18 @@ const MULTIPLIER = /^[x×]\s+/i;
 const LEADING_UNIT = /^(?:tablespoons?|teaspoons?|tbsp|tsp|cups?|grams?|kg|ml|oz|lbs?|pounds?|ounces?|litres?|liters?|cans?|tins?|cloves?|pinch(?:es)?|slices?|sprigs?|stalks?|bunch(?:es)?|handfuls?|pieces?|bags?|jars?|bottles?|packets?|packs?|pkg|sticks?|dash(?:es)?|dozens?|heads?|g|l)\.?\s+/i;
 
 // A package size and a recipe amount only compare when both read as a real
-// measure in the same family: grams against ounces, litres against cups.
+// measure in the same family: grams against ounces, litres against cups. Units
+// are singular here; a trailing "s" comes off before lookup.
 const MASS = {
-  mg: 0.001, g: 1, gram: 1, grams: 1, kg: 1000, kilo: 1000, kilos: 1000,
-  oz: 28.3495, ounce: 28.3495, ounces: 28.3495,
-  lb: 453.592, lbs: 453.592, pound: 453.592, pounds: 453.592,
+  mg: 0.001, g: 1, gram: 1, kg: 1000, kilo: 1000,
+  oz: 28.3495, ounce: 28.3495, lb: 453.592, pound: 453.592,
 };
 const VOLUME = {
-  ml: 1, millilitre: 1, milliliter: 1, millilitres: 1, milliliters: 1,
-  l: 1000, litre: 1000, liter: 1000, litres: 1000, liters: 1000,
-  tsp: 4.92892, teaspoon: 4.92892, teaspoons: 4.92892,
-  tbsp: 14.7868, tablespoon: 14.7868, tablespoons: 14.7868,
-  cup: 236.588, cups: 236.588,
-  pint: 473.176, pints: 473.176, quart: 946.353, quarts: 946.353,
-  gallon: 3785.41, gallons: 3785.41,
+  ml: 1, millilitre: 1, milliliter: 1,
+  l: 1000, litre: 1000, liter: 1000,
+  tsp: 4.92892, teaspoon: 4.92892,
+  tbsp: 14.7868, tablespoon: 14.7868,
+  cup: 236.588, pint: 473.176, quart: 946.353, gallon: 3785.41,
 };
 
 // "400 g", "1 L", "15 oz can" — the number and the first unit word. Anything
@@ -45,7 +43,7 @@ function parseMeasure(text) {
   if (!match) return null;
   const amount = Number(match[1].replace(',', '.'));
   if (!Number.isFinite(amount)) return null;
-  const unit = match[2];
+  const unit = match[2].replace(/s$/, '');
   if (MASS[unit]) return { family: 'mass', total: amount * MASS[unit] };
   if (VOLUME[unit]) return { family: 'volume', total: amount * VOLUME[unit] };
   return null;
@@ -57,8 +55,8 @@ function parseMeasure(text) {
 function coversNeed(item, ingredient) {
   const pack = parseMeasure(item.size);
   const wanted = parseMeasure(`${ingredient.amount ?? ''} ${ingredient.unit || ''}`);
-  if (!pack || !wanted || pack.family !== wanted.family) return true;
-  if (typeof item.quantity !== 'number') return true; // "have it": no count to spend
+  // "have it" is stock without a count, so there is nothing to multiply.
+  if (!pack || !wanted || pack.family !== wanted.family || typeof item.quantity !== 'number') return true;
   return item.quantity * pack.total >= wanted.total - 1e-9;
 }
 
@@ -113,7 +111,7 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
   for (const item of pantry || []) {
     if (typeof item.quantity === 'number' && item.quantity <= 0) continue;
     const key = normalizeName(item.name);
-    if (key && !stock.has(key)) stock.set(key, item);
+    if (key) stock.set(key, item);
   }
   // Matched whether or not the item is checked: a checked row still sits on
   // the list until it's cleared, and adding a second copy would double it.

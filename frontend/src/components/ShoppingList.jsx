@@ -17,7 +17,7 @@ export default function ShoppingList() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null); // { id, name, amount, unit, size }
   const [savingEdit, setSavingEdit] = useState(false);
-  const [focusId, setFocusId] = useState(null);
+  const focusAfterClose = useRef(null);
   const rowRefs = useRef(new Map());
   const [notice, setNotice] = useState('');
 
@@ -29,10 +29,10 @@ export default function ShoppingList() {
   // Save and Escape both take focus off the row; put it back on the pencil so
   // another edit can start without tabbing from the top of the page.
   useEffect(() => {
-    if (editing || !focusId) return;
-    rowRefs.current.get(focusId)?.focus();
-    setFocusId(null);
-  }, [editing, focusId]);
+    if (editing || !focusAfterClose.current) return;
+    rowRefs.current.get(focusAfterClose.current)?.focus();
+    focusAfterClose.current = null;
+  }, [editing]);
 
   useEscapeToClear(editing, () => {
     if (editing) closeEditor(editing.id);
@@ -96,7 +96,7 @@ export default function ShoppingList() {
   }
 
   function closeEditor(id) {
-    setFocusId(id);
+    focusAfterClose.current = id;
     setEditing(null);
   }
 
