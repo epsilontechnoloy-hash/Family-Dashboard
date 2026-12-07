@@ -301,6 +301,8 @@ function WeekSection({
 }) {
   const weekdayStart = addDays(week.start, 1);
   const weekdayEnd = addDays(week.start, 5);
+  // One line answers for the whole week; five identical cell labels don't.
+  const weekEmpty = DAYS.every(day => getList(selectedPersonId, toDateStr(addDays(week.start, day.offset))).length === 0);
 
   return (
     <div style={s.weekSection}>
@@ -308,6 +310,7 @@ function WeekSection({
         <span>{week.label} · {formatDateRange(weekdayStart, weekdayEnd)}</span>
         <span>{isExpanded ? '▲' : '▼'}</span>
       </button>
+      {weekEmpty && isExpanded && <div style={s.weekEmpty}>Nothing planned this week.</div>}
       <div
         className="hs-week-grid"
         style={{
@@ -367,10 +370,6 @@ function WeekSection({
               </div>
 
               <div className="hs-day-body" style={s.dayBody}>
-                {list.length === 0 && (
-                  <div style={s.nothing}>Nothing planned yet</div>
-                )}
-
                 {GROUPS.map(group => {
                   let items = list.filter(a => a.type === group.type);
                   if (items.length === 0) return null;
@@ -628,6 +627,7 @@ const s = {
 
   dayBody: { flex: 1, overflowY: 'visible', padding: rem(10), display: 'flex', flexDirection: 'column', gap: rem(10) },
   nothing: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0') },
+  weekEmpty: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', marginBottom: rem(10) },
 
   group: { display: 'flex', flexDirection: 'column', gap: rem(5) },
   groupLabel: {

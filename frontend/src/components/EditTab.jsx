@@ -14,6 +14,7 @@ import Avatar from './Avatar';
 import AvatarCropModal from './AvatarCropModal';
 import { TABS as NAV_TABS, TOGGLEABLE_TAB_IDS } from './Sidebar';
 import { failureMessage } from '../utils/failureMessage.mjs';
+import ScreenHeader from './ScreenHeader';
 
 // Enter/Space on a focused element should do what a click does.
 function onActivateKey(e, activate) {
@@ -289,6 +290,9 @@ export default function EditTab({ onPreviewScreensaver, onScreensaverSettingsSav
 
   return (
     <div style={s.wrap}>
+      <div style={s.headerPad}>
+        <ScreenHeader title="Manage" subtitle="How the dashboard is set up." />
+      </div>
       <SubNav subTab={subTab} setSubTab={setSubTab} isMobile={isMobile} />
       <div style={{ ...s.body, ...(isMobile ? s.bodyMobile : {}) }}>
         <GrownUpGate
@@ -4495,6 +4499,7 @@ function ScreensaverEditor({ isMobile, onPreviewScreensaver, onScreensaverSettin
 
 const s = {
   wrap: { display: 'flex', flexDirection: 'column', height: '100%' },
+  headerPad: { padding: rem('20px 20px 0') },
   subNavWrap: { position: 'relative', flexShrink: 0 },
   subNav: {
     display: 'flex', gap: rem(4), padding: rem('10px 16px 0 16px'),

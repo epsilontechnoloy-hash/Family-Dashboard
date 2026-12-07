@@ -148,7 +148,7 @@ export default function ShoppingList() {
     <div style={s.wrap}>
       <div style={s.header}>
         <div style={s.headerLeft}>
-          <div style={s.title}>Shopping List</div>
+          <div style={s.title}>Shopping list</div>
           <div style={s.countBadge}>{data.items.length} item{data.items.length === 1 ? '' : 's'}</div>
         </div>
         <div style={s.headerActions}>
@@ -343,8 +343,8 @@ const s = {
     border: '0.5px solid var(--border)', boxShadow: 'var(--shadow-sm)',
   },
   groupTitle: {
-    fontSize: rem(14), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
-    letterSpacing: '0.05em', marginBottom: rem(10), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+    fontSize: rem(14), fontWeight: 700, color: 'var(--text-3)',
+    marginBottom: rem(10), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   itemList: { display: 'flex', flexDirection: 'column', gap: rem(4) },
   item: {

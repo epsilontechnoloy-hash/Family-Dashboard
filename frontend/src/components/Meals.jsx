@@ -6,6 +6,7 @@ import MealLibrary from './MealLibrary';
 import Icon from './Icon';
 import RecipeDetailModal from './RecipeDetailModal';
 import AddMealModal from './AddMealModal';
+import ScreenHeader from './ScreenHeader';
 import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges, formatLongDateOrdinal } from '../utils/weekDates';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
@@ -45,6 +46,9 @@ export default function Meals({ hideRecipeSourceLinks }) {
 
   return (
     <div style={s.tabWrap}>
+      <div style={s.headerPad}>
+        <ScreenHeader title="Meals" subtitle="Three weeks of dinners, planned." />
+      </div>
       <div style={s.subNav}>
         {MEALS_SUB_TABS.map(t => (
           <button
@@ -73,10 +77,13 @@ function WeekSection({
 }) {
   const isDark = useIsDarkTheme();
   const dayDates = Array.from({ length: 7 }, (_, i) => addDays(week.start, i));
+  // One line answers for the whole week; seven identical cell labels don't.
+  const weekEmpty = dayDates.every(date => !((days[toDateStr(date)] || {}).meals || []).length);
 
   return (
     <div style={s.weekSection} data-week-key={week.key}>
       <div style={s.weekHeading}>{week.label} · {formatDateRange(week.start, week.end)}</div>
+      {weekEmpty && <div style={s.emptyWeek}>Nothing planned this week.</div>}
       <div style={{ ...s.grid, ...(isMobile ? s.gridMobile : {}) }}>
         {dayDates.map((date, i) => {
           const dateKey = toDateStr(date);
@@ -190,9 +197,7 @@ function WeekSection({
                     })}
                     {dropLine(group, group.meals.length)}
                   </div>
-                )) : (
-                  <div style={s.emptyMeal}>No meals planned</div>
-                )}
+                )) : null}
               </div>
             </div>
           );
@@ -786,6 +791,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
 
 const s = {
   tabWrap: { display: 'flex', flexDirection: 'column', height: '100%' },
+  headerPad: { padding: rem('20px 20px 0') },
   subNav: { display: 'flex', gap: rem(4), padding: rem('10px 16px 0 16px'), flexShrink: 0 },
   // Every side is its own longhand — NEVER the `border` shorthand — so that
   // borderBottom (the one border property that differs between states) is
@@ -831,6 +837,7 @@ const s = {
     // even if a taller row bleeds upward the label stays fully legible.
     position: 'relative', zIndex: 1, background: 'var(--surface)',
   },
+  emptyWeek: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', marginBottom: rem(8) },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: rem(8), alignItems: 'stretch' },
   gridMobile: { gridTemplateColumns: '1fr', gap: rem(8) },
   dayCard: { background: 'var(--surface)', borderRadius: 16, padding: rem(14), border: '0.5px solid var(--border)', minHeight: 130, boxShadow: 'var(--shadow-sm)', cursor: 'pointer' },
@@ -896,5 +903,5 @@ const s = {
   },
   undoToastDone: { flexShrink: 0, fontSize: rem(13), color: 'var(--text-3)' },
   mealPillText: { flex: 1 },
-  emptyMeal: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', paddingTop: rem(4), cursor: 'pointer' },
+
 };

@@ -5,6 +5,7 @@ import { useScreenSize } from '../hooks/useScreenSize';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
 import Icon from './Icon';
+import ScreenHeader from './ScreenHeader';
 
 const RISING_COLOR = '#16a34a';
 const FALLING_COLOR = '#dc2626';
@@ -32,6 +33,7 @@ export default function Beach() {
 
   return (
     <div style={s.wrap}>
+      <ScreenHeader title="Beach" subtitle="Tide times for the next day." />
       <div style={{ ...s.grid, ...(isMobile ? s.gridMobile : {}) }}>
         {data.beaches.map(beach => <BeachCard key={beach.id} beach={beach} />)}
       </div>
@@ -83,7 +85,7 @@ function BeachCard({ beach }) {
 
 const s = {
   loading: { padding: rem(20), color: 'var(--text-3)' },
-  wrap: { padding: rem(20), overflowY: 'auto', height: '100%', boxSizing: 'border-box' },
+  wrap: { padding: rem(20), overflowY: 'auto', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: rem(16) },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: rem(14) },
   gridMobile: { gridTemplateColumns: '1fr' },
 

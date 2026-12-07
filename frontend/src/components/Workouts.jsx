@@ -8,6 +8,7 @@ import { accentText, onAccent } from '../utils/accentColor';
 import Icon from './Icon';
 import ExerciseForm from './ExerciseForm';
 import RemoveButton from './RemoveButton';
+import ScreenHeader from './ScreenHeader';
 
 const DAY_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 const EQUIPMENT_ICONS = { 'Treadmill': 'footprints', 'Air Bike': 'activity', 'Dumbbells': 'dumbbell' };
@@ -126,6 +127,9 @@ export default function Workouts() {
 
   return (
     <div style={s.tabWrap}>
+      <div style={s.headerPad}>
+        <ScreenHeader title="Workouts" subtitle="Each person's plan for the next three weeks." />
+      </div>
       <div style={s.subNav}>
         {people.map(p => (
           <button
@@ -178,12 +182,15 @@ export default function Workouts() {
 function WeekSection({ week, todayMidnight, days, personId, library, isMobile, columns, onToggle, onDelete, onAddClick }) {
   const isDark = useIsDarkTheme();
   const dayDates = Array.from({ length: 7 }, (_, i) => addDays(week.start, i));
+  // One line answers for the whole week; seven identical cell labels don't.
+  const weekEmpty = dayDates.every(date => ((days[toDateStr(date)] || {})[personId] || []).length === 0);
   const equipmentById = {};
   library.exercises.forEach(ex => { equipmentById[ex.id] = ex.equipment; });
 
   return (
     <div style={s.weekSection}>
       <div style={s.weekHeading}>{week.label} · {formatDateRange(week.start, week.end)}</div>
+      {weekEmpty && <div style={s.emptyWeek}>Nothing planned this week.</div>}
       <div style={{ ...s.grid, gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
         {dayDates.map((date, i) => {
           const dateKey = toDateStr(date);
@@ -241,16 +248,7 @@ function WeekSection({ week, todayMidnight, days, personId, library, isMobile, c
                       </div>
                     </div>
                   ))
-                ) : (
-                  <div
-                    style={s.emptyDay}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Add a workout to ${formatLongDateOrdinal(date, { month: 'short' })}`}
-                    onClick={() => onAddClick(dateKey)}
-                    onKeyDown={e => onActivateKey(e, () => onAddClick(dateKey))}
-                  >No workouts planned</div>
-                )}
+                ) : null}
               </div>
               <button style={s.addExerciseBtn} onClick={() => onAddClick(dateKey)}>+ Add exercise</button>
             </div>
@@ -413,6 +411,7 @@ function ExercisePickerModal({ library, date, onClose, onAdd, onExerciseAdded, o
 
 const s = {
   tabWrap: { display: 'flex', flexDirection: 'column', height: '100%' },
+  headerPad: { padding: rem('20px 20px 0') },
   // Wraps because every family member gets a tab, not just the two adults.
   subNav: { display: 'flex', flexWrap: 'wrap', gap: rem(4), padding: rem('10px 16px 0 16px'), flexShrink: 0 },
   subNavTab: {
@@ -431,6 +430,7 @@ const s = {
     fontWeight: 600, color: 'var(--text-2)', marginBottom: rem(14), letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: rem(13),
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
+  emptyWeek: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', marginBottom: rem(8) },
   grid: { display: 'grid', gap: rem(8) },
   dayCard: { background: 'var(--surface)', borderRadius: 16, padding: rem(14), border: '0.5px solid var(--border)', minHeight: 130, boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' },
   dayCardMobile: { minHeight: 0 },
@@ -455,7 +455,7 @@ const s = {
   check: { width: 18, height: 18, borderRadius: 5, border: '2px solid var(--border-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'all 0.15s' },
   checkDone: { background: '#22c55e', borderColor: '#22c55e' },
 
-  emptyDay: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', paddingTop: rem(4), cursor: 'pointer', flex: 1 },
+
   addExerciseBtn: {
     marginTop: rem(8), padding: rem('6px 8px'), borderRadius: 8, border: '1px dashed var(--border-md)',
     background: 'transparent', color: 'var(--text-2)', fontSize: rem(12), fontWeight: 600, cursor: 'pointer',

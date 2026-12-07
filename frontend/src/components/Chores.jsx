@@ -11,6 +11,7 @@ import { rewardNoticeItems, rewardNoticeText } from '../utils/rewardNotices.mjs'
 import { celebrationCheer, makeCelebrationConfetti } from '../utils/celebration.mjs';
 import Avatar from './Avatar';
 import Icon from './Icon';
+import ScreenHeader from './ScreenHeader';
 
 const CONFETTI_EMOJI = ['🎉', '✨', '⭐', '🎊'];
 // The queue can change without a tap here, so an open board checks again on a
@@ -1307,6 +1308,9 @@ export default function Chores({ compact = false, onPendingQueue }) {
 
   return (
     <div style={boardStyle}>
+      <div style={s.boardHeader}>
+        <ScreenHeader title="Chores" subtitle="Who does what, and what it's worth." />
+      </div>
       {pauseState && <PauseBanner state={pauseState} start={pause.start} end={pauseEnd} />}
       {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} onCancel={cancelRequest} />}
       {rewardNotices.length > 0 && <RewardNotices items={rewardNotices} onDismiss={dismissNotice} />}
@@ -1575,6 +1579,7 @@ const s = {
   // A flex column: the pause banner (when there is one) keeps its own row and
   // the board below it takes the rest, so the two can never overlap.
   board: { position: 'relative', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', gap: rem(10) },
+  boardHeader: { padding: rem('20px 20px 0') },
   // On a phone the board itself scrolls the stacked cards.
   boardMobile: { overflowY: 'auto', overflowX: 'hidden' },
   // Sticky so it stays on screen while the phone board scrolls; on a wide
@@ -1731,7 +1736,7 @@ const s = {
 
   rewardsBlock: { marginTop: rem(14), paddingTop: rem(12), borderTop: '0.5px solid var(--border)' },
   rewardsTitle: {
-    fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: rem(8),
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', marginBottom: rem(8),
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   rewardsGrid: { display: 'flex', flexDirection: 'column', gap: rem(8) },
@@ -1811,8 +1816,8 @@ const s = {
   },
   rewardHistory: { display: 'flex', flexDirection: 'column', gap: rem(4), marginTop: rem(10) },
   rewardHistoryTitle: {
-    fontSize: rem(11), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
-    letterSpacing: '0.04em', fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+    fontSize: rem(11), fontWeight: 700, color: 'var(--text-3)',
+    fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   rewardHistoryRow: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(8),

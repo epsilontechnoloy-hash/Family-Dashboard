@@ -548,8 +548,8 @@ const s = {
   error: { marginTop: rem(12), fontSize: rem(14), color: 'var(--red-text, #b91c1c)', maxWidth: 640 },
   notice: { marginTop: rem(12), fontSize: rem(14), color: 'var(--text-2)', maxWidth: 640 },
   section: {
-    fontSize: rem(14), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
-    letterSpacing: '0.05em', margin: rem('22px 0 10px'), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+    fontSize: rem(14), fontWeight: 700, color: 'var(--text-3)',
+    margin: rem('22px 0 10px'), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   sectionHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(8), flexWrap: 'wrap', maxWidth: 640 },
   addAllBtn: {

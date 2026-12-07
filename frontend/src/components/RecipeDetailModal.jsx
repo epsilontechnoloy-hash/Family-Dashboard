@@ -345,7 +345,7 @@ const s = {
 
   detailSection: { marginBottom: rem(18) },
   label: {
-    display: 'block', fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: rem(8),
+    display: 'block', fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', marginBottom: rem(8),
     fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   ingredientsRow: { display: 'flex', gap: rem(16), alignItems: 'flex-start' },
@@ -377,8 +377,8 @@ const s = {
     marginTop: rem(14), paddingTop: rem(12), borderTop: '0.5px solid var(--border)',
   },
   previousNotesHeading: {
-    fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase',
-    letterSpacing: '0.04em', marginBottom: rem(6), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-3)',
+    marginBottom: rem(6), fontFamily: 'var(--font-heading)', fontStyle: 'italic',
   },
   previousNoteItem: {
     display: 'flex', alignItems: 'flex-start', gap: rem(8), marginBottom: rem(8),
