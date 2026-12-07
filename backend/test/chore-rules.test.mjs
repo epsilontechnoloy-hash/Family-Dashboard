@@ -1278,6 +1278,26 @@ try {
     const earlier = redeemedOn(`${year - 1}-06-03T12:00:00.000Z`);
     assert.ok(earlier.includes(String(year - 1)), `an earlier year should show it: ${earlier}`);
   });
+
+  await test('the shopping-list remove route deletes only the given ids and counts them', async () => {
+    const rows = [
+      { id: 'keep1', name: 'Beans', amount: null, unit: '', checked: false, mealSource: 'General' },
+      { id: 'gone1', name: 'Cream', amount: null, unit: '', checked: false, mealSource: 'Meal plan' },
+      { id: 'keep2', name: 'Rice', amount: '2', unit: 'kg', checked: true, mealSource: 'General' },
+      { id: 'gone2', name: 'Lemons', amount: null, unit: '', checked: false, mealSource: 'Meal plan' },
+    ];
+    fs.writeFileSync(path.join(dataDir, 'shopping-list.json'), JSON.stringify({ items: rows }));
+
+    // Undo for "Add all": only the rows that tap created, never one that was
+    // already on the list.
+    const res = await post('/api/shopping-list/remove', { ids: ['gone1', 'gone2'] });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { ok: true, removed: 2 });
+
+    const list = await get('/api/shopping-list');
+    assert.deepEqual(list.items.map(item => item.id), ['keep1', 'keep2'], 'the other rows stay');
+    assert.deepEqual(list.items[1], rows[2], 'a kept row, ticked or not, is untouched');
+  });
 } finally {
   child.kill('SIGTERM');
   await Promise.race([
