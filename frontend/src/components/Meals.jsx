@@ -10,6 +10,7 @@ import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWee
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
 import { mealGroups, flattenGroups, MEAL_SLOT_IDS, MEAL_SLOTS } from '../utils/mealSlots';
+import { normalizeName } from '../utils/pantryNeeds.mjs';
 
 const MEAL_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 const SLOT_LABELS = Object.fromEntries(MEAL_SLOTS.map(slot => [slot.id, slot.label]));
@@ -282,10 +283,10 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   // state the user is about to change (mealGroups hands back fresh arrays, so
   // the later splice and save can't reach into it). `restore` is for edits
   // that live outside a day — "Cooked" changes the pantry, not the plan.
-  function rememberUndo(label, dates, restore = null) {
+  function rememberUndo(label, dates, restore = null, missing = []) {
     const before = {};
     for (const date of dates) before[date] = daySnapshot(date);
-    setUndo({ label, before, restore });
+    setUndo({ label, before, restore, missing, missingAdded: false });
     clearTimeout(undoTimerRef.current);
     undoTimerRef.current = setTimeout(() => setUndo(null), UNDO_WINDOW_MS);
   }
@@ -613,6 +614,9 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   function handleCooked(res) {
     const taken = res.taken || [];
     const kept = res.kept || [];
+    // What the dish needed and the pantry didn't have — the toast offers to buy
+    // it, because this is the moment someone noticed it was missing.
+    const missing = res.missing || [];
     setDetailTarget(null);
     rememberUndo(
       taken.length
@@ -622,8 +626,29 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
       taken.length
         ? () => Promise.all(taken.map(item =>
             api.addToPantry({ name: item.name, quantity: item.quantity, unit: item.unit })))
-        : null
+        : null,
+      missing
     );
+  }
+
+  // Skipping what is already on the list keeps the same rule the pantry page
+  // uses, so cooking the same dinner twice doesn't double the row.
+  async function addMissingToList() {
+    if (!undo || !undo.missing || !undo.missing.length) return;
+    try {
+      const list = await api.getShoppingList();
+      const listed = new Set((list.items || []).map(item => normalizeName(item.name)));
+      const toAdd = undo.missing.filter(name => !listed.has(normalizeName(name)));
+      if (toAdd.length) {
+        await api.addToShoppingList(
+          toAdd.map(name => ({ name, amount: null, unit: '' })),
+          'Meal plan'
+        );
+      }
+      setUndo(prev => (prev ? { ...prev, missingAdded: true } : prev));
+    } catch (err) {
+      console.error(err);
+    }
   }
 
   // Per-night, not per-recipe: leftovers or a takeaway reuse a meal's name
@@ -728,6 +753,15 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
               <Icon name="rotate-ccw" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: rem(4) }} />
               Undo
             </button>
+          )}
+          {undo.missing && undo.missing.length > 0 && (
+            undo.missingAdded ? (
+              <span style={s.undoToastDone}>On the shopping list</span>
+            ) : (
+              <button style={s.undoToastAlt} onClick={addMissingToList}>
+                Add {undo.missing.length} to list
+              </button>
+            )
           )}
         </div>
       )}
@@ -850,6 +884,12 @@ const s = {
     borderRadius: 8, border: 'none', background: 'var(--blue-fill)', color: 'var(--on-blue)',
     fontSize: rem(14), fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
   },
+  undoToastAlt: {
+    flexShrink: 0, padding: rem('7px 12px'), borderRadius: 8,
+    border: '0.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text-1)',
+    fontSize: rem(14), fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+  },
+  undoToastDone: { flexShrink: 0, fontSize: rem(13), color: 'var(--text-3)' },
   mealPillText: { flex: 1 },
   emptyMeal: { fontSize: rem(14), color: 'var(--text-3)', fontStyle: 'italic', paddingTop: rem(4), cursor: 'pointer' },
 };
