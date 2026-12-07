@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeName, needsFromPlan } from '../src/utils/pantryNeeds.mjs';
+import { normalizeName, needsFromPlan, ingredientName } from '../src/utils/pantryNeeds.mjs';
 
 const tacos = {
   name: 'Tacos',
@@ -142,6 +142,50 @@ test('only nights inside the window count', () => {
   // The name shown is the one the recipe uses — Chili writes it lowercase.
   assert.deepEqual(needs.map(need => need.name), ['Beans', 'onions']);
   assert.deepEqual(skipped, [], 'the night outside the window is not reported either');
+});
+
+test('a Mealie line with no amount becomes the ingredient it names', () => {
+  const { needs } = needsFromPlan({
+    days: { '2026-12-07': { meals: ['Pasta'] } },
+    library: [{
+      name: 'Pasta',
+      ingredients: [
+        { name: '2 tbsp olive oil', amount: null, unit: '' },
+        { name: '1/2 cup grated parmesan', amount: null },
+        { name: '400g chopped tomatoes', amount: '', unit: '' },
+        { name: '2-3 cloves garlic', amount: null, unit: '' },
+        { name: '1 onion', amount: 1, unit: '' },
+        { name: 'Salt', amount: null, unit: '' },
+      ],
+    }],
+    // The cleaned name is what gets matched, so a pantry jar of olive oil
+    // stops "2 tbsp olive oil" from being asked for.
+    pantry: [{ name: 'Olive oil' }],
+    fromDate: '2026-12-07',
+    toDate: '2026-12-07',
+  });
+
+  assert.deepEqual(needs.map(need => need.name), [
+    '1 onion', // an amount was supplied: the name is left as written
+    'chopped tomatoes',
+    'garlic',
+    'grated parmesan',
+    'Salt',
+  ]);
+});
+
+test('a name that is only a quantity is never emptied by the strip', () => {
+  assert.equal(ingredientName({ name: '2', amount: null }), '2');
+  // A product name that starts with a number keeps it; "% milk" would read as a
+  // different ingredient and never match the pantry.
+  assert.equal(ingredientName({ name: '2% milk', amount: null }), '2% milk');
+  // One line can carry a compound count, and the unit still has to come off.
+  assert.equal(ingredientName({ name: '1 1/2 cups flour', amount: null }), 'flour');
+  assert.equal(ingredientName({ name: '2 liters milk', amount: null }), 'milk');
+  assert.equal(ingredientName({ name: 'Olive oil' }), 'Olive oil');
+  assert.equal(ingredientName({ name: '3 bean salad', amount: null }), 'bean salad');
+  assert.equal(ingredientName({ name: '2 tbsp olive oil', amount: 2 }), '2 tbsp olive oil');
+  assert.equal(ingredientName({ name: null, amount: null }), '');
 });
 
 test('names match on case, spacing and a plural ending', () => {

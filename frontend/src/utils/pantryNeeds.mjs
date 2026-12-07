@@ -10,6 +10,17 @@
 // deliberately does not know that a "yellow onion" is an onion: a miss here
 // only means something gets bought that's already home.
 
+// Mealie's fallback sometimes puts the whole line in `name` and leaves the
+// amount empty — "2 tbsp olive oil" — so the needs list would ask for
+// "2 tbsp olive oil" and never match the olive oil in the pantry. With no
+// amount to show separately, the leading quantity and a unit we recognise are
+// stripped so the row reads as the ingredient. A name that is nothing but a
+// quantity is left alone rather than emptied, and so is one whose remainder
+// isn't a word — "2% milk" is a product, not two of something.
+const LEADING_QUANTITY = /^\s*\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)?\s*/;
+const MULTIPLIER = /^[x×]\s+/i;
+const LEADING_UNIT = /^(?:tablespoons?|teaspoons?|tbsp|tsp|cups?|grams?|kg|ml|oz|lbs?|pounds?|ounces?|litres?|liters?|cans?|tins?|cloves?|pinch(?:es)?|slices?|sprigs?|stalks?|bunch(?:es)?|handfuls?|pieces?|bags?|jars?|bottles?|packets?|packs?|pkg|sticks?|dash(?:es)?|dozens?|heads?|g|l)\.?\s+/i;
+
 // Keep in step with pantryKey() in backend/server.js, which dedupes writes
 // with the same rule.
 export function normalizeName(name) {
@@ -19,6 +30,22 @@ export function normalizeName(name) {
   else if (key.length > 4 && /(?:ch|sh|x|z)es$/.test(key)) key = key.slice(0, -2);  // boxes, dishes
   else if (key.length > 3 && key.endsWith('s') && !/(?:ss|us)$/.test(key)) key = key.slice(0, -1);
   return key;
+}
+
+export function ingredientName(ingredient) {
+  const name = String(ingredient?.name ?? '').trim();
+  const amount = ingredient?.amount;
+  // A real amount is shown beside the name, so the name is left as written.
+  if (amount !== null && amount !== undefined && String(amount).trim() !== '') return name;
+  // One line can carry more than one count: "1 1/2 cups flour", "2 x 400 g".
+  let rest = name;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = rest.replace(LEADING_QUANTITY, '').replace(MULTIPLIER, '');
+    if (next === rest) break;
+    rest = next;
+  }
+  if (rest === name || !/^[a-z]/i.test(rest)) return name;
+  return rest.replace(LEADING_UNIT, '').trim() || name;
 }
 
 // days      — the plan as the API returns it: { 'YYYY-MM-DD': { meals, mealData } }
@@ -80,7 +107,7 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
       checked += 1;
 
       for (const ingredient of ingredients) {
-        const name = String(ingredient.name || '').trim();
+        const name = ingredientName(ingredient);
         const key = normalizeName(name);
         if (!key || have.has(key)) continue;
 
