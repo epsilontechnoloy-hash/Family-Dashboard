@@ -15,8 +15,9 @@ function formatNoteDate(dateStr) {
 // callers pass `date` as the meal's own last-planned date, or today).
 // `moveDays` / `onMove` / `onRemove` are only passed by the Planner, where the
 // meal belongs to a specific day. The Library opens the same modal without a
-// day in context, so those actions stay hidden there.
-export default function RecipeDetailModal({ date, mealName, onClose, onRated, startExpanded = false, hideSourceLink = false, moveDays, onMove, onRemove }) {
+// day in context, so those actions stay hidden there — as do `onCooked` and
+// `onToggleNoPantry`, which change this dinner's pantry rather than a recipe.
+export default function RecipeDetailModal({ date, mealName, onClose, onRated, startExpanded = false, hideSourceLink = false, moveDays, onMove, onRemove, noPantry = false, onToggleNoPantry, onCooked }) {
   const [full, setFull] = useState(undefined); // undefined = loading, null = not found
   const [stars, setStars] = useState(0);
   const [note, setNote] = useState('');
@@ -30,6 +31,11 @@ export default function RecipeDetailModal({ date, mealName, onClose, onRated, st
   // it reveals a row of avatars, and picking one is the action that submits.
   const [pickingPerson, setPickingPerson] = useState(false);
   const [pickingDay, setPickingDay] = useState(false);
+  // The pantry actions describe this night, so the Planner hands them over and
+  // keeps the switch here in step until the modal closes.
+  const [needsNoShopping, setNeedsNoShopping] = useState(!!noPantry);
+  const [cooking, setCooking] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     api.getFullMeal(mealName).then(setFull).catch(() => setFull(null));
@@ -56,6 +62,35 @@ export default function RecipeDetailModal({ date, mealName, onClose, onRated, st
     }
   }
 
+  // Cooking changes something outside this meal: one of each counted
+  // ingredient comes off the pantry. The planner reports what moved, with
+  // Undo, once this modal closes.
+  async function markCooked() {
+    if (cooking) return;
+    const names = ingredients.map(ing => String(ing.name || '').trim()).filter(Boolean);
+    if (!names.length) return;
+    setCooking(true);
+    setActionError('');
+    try {
+      onCooked(await api.consumePantry(names));
+    } catch (err) {
+      setActionError(err.message || 'The pantry did not update.');
+      setCooking(false);
+    }
+  }
+
+  async function toggleNoShopping() {
+    const next = !needsNoShopping;
+    setNeedsNoShopping(next);
+    setActionError('');
+    try {
+      await onToggleNoPantry(next);
+    } catch (err) {
+      setNeedsNoShopping(!next);
+      setActionError(err.message || 'That did not save.');
+    }
+  }
+
   const ingredients = full?.ingredients || [];
   const instructions = full?.instructions || [];
   const hasRecipe = ingredients.length > 0 || instructions.length > 0;
@@ -70,7 +105,7 @@ export default function RecipeDetailModal({ date, mealName, onClose, onRated, st
         </div>
 
         <div style={s.detailModalBody}>
-        {(onMove || onRemove) && (
+        {(onMove || onRemove || onToggleNoPantry || onCooked) && (
           <div style={s.planActions}>
             {onMove && (pickingDay ? (
               <div style={s.dayPicker}>
@@ -91,8 +126,23 @@ export default function RecipeDetailModal({ date, mealName, onClose, onRated, st
                 <Icon name="trash" size={15} /> Remove from day
               </button>
             )}
+            {onCooked && ingredients.length > 0 && (
+              <button style={s.planActionBtn} onClick={markCooked} disabled={cooking}>
+                <Icon name="chef-hat" size={15} /> {cooking ? 'Taking off…' : 'Cooked'}
+              </button>
+            )}
+            {onToggleNoPantry && (
+              <button
+                style={{ ...s.planActionBtn, ...(needsNoShopping ? s.planActionOn : {}) }}
+                onClick={toggleNoShopping}
+                aria-pressed={needsNoShopping}
+              >
+                <Icon name={needsNoShopping ? 'check' : 'shopping-cart'} size={15} /> Doesn't need shopping
+              </button>
+            )}
           </div>
         )}
+        {actionError && <div role="alert" style={s.actionError}>{actionError}</div>}
 
         {full?.sourceUrl && !hideSourceLink && (
           <a href={full.sourceUrl} target="_blank" rel="noreferrer" style={s.sourceLinkRow}>
@@ -254,6 +304,10 @@ const s = {
     fontSize: rem(14), fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
   },
   planRemoveBtn: { color: 'var(--red-text)' },
+  // "Doesn't need shopping" switched on: the meal stays, its ingredients stop
+  // being asked for.
+  planActionOn: { background: 'var(--blue-fill)', borderColor: 'var(--blue-fill)', color: 'var(--on-blue)' },
+  actionError: { fontSize: rem(14), color: 'var(--red-text)', marginBottom: rem(12) },
   // One chip per day, wrapping — the same picker the Library uses to add a
   // meal to a day, so "move" and "add" look like the same gesture.
   dayPicker: { display: 'flex', gap: rem(6), flexWrap: 'wrap', alignItems: 'center', width: '100%' },

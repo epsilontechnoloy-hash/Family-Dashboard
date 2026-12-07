@@ -144,7 +144,7 @@ export default function Pantry() {
     </div>;
   }
 
-  const { needs, skipped } = needsFromPlan({ days, library, pantry: items, shopping, fromDate, toDate });
+  const { needs, skipped, planned, checked } = needsFromPlan({ days, library, pantry: items, shopping, fromDate, toDate });
   const toBuy = needs.filter(need => !need.onList);
   const pantryItems = [...items].sort((a, b) => a.name.localeCompare(b.name));
   const notCovered = notCoveredText(skipped);
@@ -254,7 +254,13 @@ export default function Pantry() {
       </div>
 
       {needs.length === 0 ? (
-        <div style={s.empty}>Nothing to buy for the next few weeks.</div>
+        <div style={s.empty}>
+          {planned === 0
+            ? 'No meals planned for the next few weeks.'
+            : checked === 0
+              ? 'Nothing to buy yet — none of the planned meals has a recipe to check against.'
+              : 'Nothing to buy for the next few weeks.'}
+        </div>
       ) : (
         <div style={s.card}>
           {needs.map(need => {

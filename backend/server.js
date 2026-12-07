@@ -3479,7 +3479,8 @@ app.post('/api/meals/rate-weekly', (req, res) => {
   if (!mealsData.days[date]) mealsData.days[date] = { meals: [], mealData: {} };
   const day = mealsData.days[date];
   if (!day.mealData) day.mealData = {};
-  day.mealData[mealName] = { rated: true, stars: Number(stars) };
+  // Merge, so rating a night that's already marked noPantry keeps the flag.
+  day.mealData[mealName] = { ...(day.mealData[mealName] || {}), rated: true, stars: Number(stars) };
   writeJSON(FILES.meals, mealsData);
 
   res.json({ ok: true, meal });

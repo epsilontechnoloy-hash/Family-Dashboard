@@ -280,11 +280,12 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
 
   // Called before an edit with the days it will touch, so the snapshot is the
   // state the user is about to change (mealGroups hands back fresh arrays, so
-  // the later splice and save can't reach into it).
-  function rememberUndo(label, dates) {
+  // the later splice and save can't reach into it). `restore` is for edits
+  // that live outside a day — "Cooked" changes the pantry, not the plan.
+  function rememberUndo(label, dates, restore = null) {
     const before = {};
     for (const date of dates) before[date] = daySnapshot(date);
-    setUndo({ label, before });
+    setUndo({ label, before, restore });
     clearTimeout(undoTimerRef.current);
     undoTimerRef.current = setTimeout(() => setUndo(null), UNDO_WINDOW_MS);
   }
@@ -292,8 +293,9 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   function undoLast() {
     if (!undo) return;
     clearTimeout(undoTimerRef.current);
+    const { before, restore } = undo;
     setUndo(null);
-    for (const [date, snap] of Object.entries(undo.before)) {
+    for (const [date, snap] of Object.entries(before)) {
       setData(prev => ({
         days: {
           ...prev.days,
@@ -302,6 +304,8 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
       }));
       api.updateMeal(date, snap.meals, snap.mealSlots).catch(console.error);
     }
+    // Putting the pantry counts back is a server-side edit, not a snapshot.
+    if (restore) restore().catch(console.error);
   }
 
   function handleRated(date, mealName, stars) {
@@ -310,7 +314,9 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
         ...prev.days,
         [date]: {
           ...(prev.days[date] || { meals: [] }),
-          mealData: { ...(prev.days[date]?.mealData || {}), [mealName]: { rated: true, stars } },
+          // Merge, so rating a night that's already marked "Doesn't need
+          // shopping" doesn't drop the flag.
+          mealData: { ...(prev.days[date]?.mealData || {}), [mealName]: { ...(prev.days[date]?.mealData?.[mealName] || {}), rated: true, stars } },
         },
       },
     }));
@@ -601,6 +607,44 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     setDetailTarget(null);
   }
 
+  // Cooking takes one of each counted ingredient off the pantry and reports
+  // what moved; the day itself doesn't change. Undo sends the old counts back
+  // to add, and a supplied count wins, so the shelf ends up exactly as it was.
+  function handleCooked(date, mealName, res) {
+    const taken = res.taken || [];
+    const kept = res.kept || [];
+    setDetailTarget(null);
+    rememberUndo(
+      taken.length
+        ? `Took ${taken.length} off the pantry${kept.length ? ' · left the spices alone' : ''}`
+        : 'Nothing counted came off the pantry',
+      [],
+      taken.length
+        ? () => Promise.all(taken.map(item =>
+            api.addToPantry({ name: item.name, quantity: item.quantity, unit: item.unit })))
+        : null
+    );
+  }
+
+  // Per-night, not per-recipe: leftovers or a takeaway reuse a meal's name
+  // without its ingredients being shopped for.
+  function setNoPantry(date, mealName, noPantry) {
+    const day = data.days[date] || { meals: [], mealData: {} };
+    const mealData = { ...(day.mealData || {}) };
+    const entry = { ...(mealData[mealName] || {}) };
+    if (noPantry) entry.noPantry = true;
+    else delete entry.noPantry;
+    if (Object.keys(entry).length > 0) mealData[mealName] = entry;
+    else delete mealData[mealName];
+    setData(prev => ({ days: { ...prev.days, [date]: { ...day, mealData } } }));
+    return api.setMealNoPantry(date, mealName, noPantry).catch(err => {
+      // The switch in the modal is turned back by the caller; the planner's copy
+      // has to follow, or the next open would show the flag as saved.
+      setData(prev => ({ days: { ...prev.days, [date]: { ...day, mealData: day.mealData || {} } } }));
+      throw err;
+    });
+  }
+
   function moveToDay(fromDate, mealName, toDate) {
     const fromGroups = mealGroups(data.days[fromDate]);
     const group = fromGroups.find(g => g.meals.includes(mealName));
@@ -668,16 +712,23 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
           moveDays={detailTarget.isPast ? undefined : moveDays.filter(d => d.dateKey !== detailTarget.date)}
           onMove={detailTarget.isPast ? undefined : dateKey => moveToDay(detailTarget.date, detailTarget.mealName, dateKey)}
           onRemove={detailTarget.isPast ? undefined : () => removeFromDay(detailTarget.date, detailTarget.mealName)}
+          noPantry={Boolean(data.days[detailTarget.date]?.mealData?.[detailTarget.mealName]?.noPantry)}
+          onToggleNoPantry={detailTarget.isPast ? undefined : next => setNoPantry(detailTarget.date, detailTarget.mealName, next)}
+          onCooked={detailTarget.isPast ? undefined : res => handleCooked(detailTarget.date, detailTarget.mealName, res)}
         />
       )}
 
       {undo && (
         <div style={s.undoToast} role="status">
           <span style={s.undoToastText}>{undo.label}</span>
-          <button style={s.undoBtn} onClick={undoLast} aria-label={`Undo: ${undo.label}`}>
-            <Icon name="rotate-ccw" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: rem(4) }} />
-            Undo
-          </button>
+          {/* A "Cooked" that found nothing counted still reports, but there is
+              nothing to put back, so it offers no Undo. */}
+          {(undo.restore || Object.keys(undo.before).length > 0) && (
+            <button style={s.undoBtn} onClick={undoLast} aria-label={`Undo: ${undo.label}`}>
+              <Icon name="rotate-ccw" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: rem(4) }} />
+              Undo
+            </button>
+          )}
         </div>
       )}
 

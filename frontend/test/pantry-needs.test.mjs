@@ -107,7 +107,7 @@ test('a night marked as needing no shopping is left out without complaint', () =
 });
 
 test('meals that cannot be covered are reported by reason, not dropped', () => {
-  const { needs, skipped } = needsFromPlan({
+  const { needs, skipped, planned, checked } = needsFromPlan({
     days: { '2026-12-07': { meals: ['Pizza Night', 'Soup'] } },
     library: [{ name: 'Soup', ingredients: [] }],
     pantry: [],
@@ -120,6 +120,10 @@ test('meals that cannot be covered are reported by reason, not dropped', () => {
     { date: '2026-12-07', mealName: 'Pizza Night', reason: 'no-recipe' },
     { date: '2026-12-07', mealName: 'Soup', reason: 'no-ingredients' },
   ]);
+  // Both nights were looked at, neither had a recipe to compare, so the page
+  // must not report "nothing to buy" as if the cupboard had been checked.
+  assert.equal(planned, 2);
+  assert.equal(checked, 0);
 });
 
 test('only nights inside the window count', () => {
