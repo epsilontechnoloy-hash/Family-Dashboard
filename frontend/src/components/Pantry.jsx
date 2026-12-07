@@ -17,6 +17,27 @@ function nightLabel(date) {
   return `${parseDateStr(date).toLocaleDateString([], { weekday: 'short' })} ${parseDateStr(date).getDate()}`;
 }
 
+// "boxes" → "box": the pack line reads "0.2 kg each box", not "each boxes".
+function singularUnit(unit) {
+  const word = String(unit || '').trim();
+  if (!word) return '';
+  if (/ies$/i.test(word)) return `${word.slice(0, -3)}y`;
+  if (/(?:ch|sh|x|z)es$/i.test(word)) return word.slice(0, -2);
+  if (/s$/i.test(word) && !/(?:ss|us)$/i.test(word)) return word.slice(0, -1);
+  return word;
+}
+
+// "0.2 kg each box" — what one of the counted things holds. Rows without a
+// size keep just their unit, so "tins" still says what the count counts.
+function packLine(item) {
+  const size = String(item.size || '').trim();
+  if (size) {
+    const unit = singularUnit(item.unit);
+    return unit ? `${size} each ${unit}` : size;
+  }
+  return String(item.unit || '').trim();
+}
+
 // One short line for the meals the pantry can't cover, so the page never
 // promises a complete list it can't deliver.
 function notCoveredText(skipped) {
@@ -367,19 +388,23 @@ export default function Pantry() {
                 </div>
               );
             }
+            const pack = packLine(item);
             return (
               <div key={item.id} style={s.row}>
-                <button
-                  style={s.nameBtn}
-                  ref={el => {
-                    if (el) rowRefs.current.set(item.id, el);
-                    else rowRefs.current.delete(item.id);
-                  }}
-                  onClick={() => startEdit(item)}
-                  title={`Edit ${item.name}`}
-                >
-                  {item.name}
-                </button>
+                <div style={s.itemMain}>
+                  <button
+                    style={s.nameBtn}
+                    ref={el => {
+                      if (el) rowRefs.current.set(item.id, el);
+                      else rowRefs.current.delete(item.id);
+                    }}
+                    onClick={() => startEdit(item)}
+                    title={`Edit ${item.name}`}
+                  >
+                    {item.name}
+                  </button>
+                  {pack && <span style={s.packMeta}>{pack}</span>}
+                </div>
                 {counted ? (
                   <div style={s.stepper}>
                     <button
@@ -391,9 +416,7 @@ export default function Pantry() {
                       <Icon name="minus" size={14} />
                     </button>
                     <span style={s.countText}>
-                      {item.quantity <= 0
-                        ? 'none left'
-                        : `${item.quantity}${item.size ? ` × ${item.size}` : ''}${item.unit ? ` ${item.unit}` : ''}`}
+                      {item.quantity <= 0 ? 'none left' : item.quantity}
                     </span>
                     <button
                       style={s.stepBtn}
@@ -404,7 +427,7 @@ export default function Pantry() {
                     </button>
                   </div>
                 ) : (
-                  <span style={s.haveText}>have it{item.size ? ` (${item.size})` : ''}</span>
+                  <span style={s.haveText}>have it</span>
                 )}
                 <button
                   style={s.stepBtn}
@@ -444,27 +467,35 @@ export default function Pantry() {
           {needs.map(need => {
             const nights = [...new Set(need.meals.map(meal => meal.date))];
             const amount = [need.amount ?? '', need.unit || ''].filter(Boolean).join(' ');
+            const when = nights.length ? `for ${nights.map(nightLabel).join(', ')}` : '';
             return (
               <div key={need.name} style={s.row}>
                 <div style={s.needMain}>
                   <span style={s.needName}>{need.name}</span>
-                  <span style={s.needMeta}>
-                    {amount ? `${amount} · ` : ''}
-                    {need.packs ? `buy ${need.packs} × ${need.packSize} · ` : ''}
-                    {nights.length ? `for ${nights.map(nightLabel).join(' · ')}` : ''}
-                  </span>
+                  <span style={s.needMeta}>{[amount, when].filter(Boolean).join(' ')}</span>
                 </div>
-                {need.onList ? (
-                  <span style={s.onList}>On list</span>
-                ) : (
-                  <button
-                    style={s.addOneBtn}
-                    onClick={() => addToShopping([need])}
-                    disabled={addingToShopping}
-                  >
-                    + Shopping
-                  </button>
-                )}
+                <div style={s.rowEnd}>
+                  {need.packs ? (
+                    <div style={s.buyTag}>
+                      <span style={s.buyCap}>to buy</span>
+                      <span style={s.buyChip}>
+                        <span style={s.buyCount}>{need.packs}</span>
+                        <span style={s.buySize}>× {need.packSize}</span>
+                      </span>
+                    </div>
+                  ) : null}
+                  {need.onList ? (
+                    <span style={s.onList}>On list</span>
+                  ) : (
+                    <button
+                      style={s.addOneBtn}
+                      onClick={() => addToShopping([need])}
+                      disabled={addingToShopping}
+                    >
+                      + Shopping
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -533,7 +564,10 @@ const s = {
   row: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(10),
     padding: rem('8px 6px'), borderBottom: '0.5px solid var(--border)', minHeight: rem(36),
+    flexWrap: 'wrap', rowGap: rem(4),
   },
+  itemMain: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: rem(1) },
+  packMeta: { fontSize: rem(12), color: 'var(--text-3)' },
   // Wraps rather than truncates: a counted row leaves a narrow column beside
   // the stepper on a phone, and "Chopped to…" hides which tomatoes they are.
   nameBtn: {
@@ -547,12 +581,24 @@ const s = {
     borderRadius: 7, border: '0.5px solid var(--border)', background: 'var(--bg)',
     color: 'var(--text-1)', cursor: 'pointer', padding: 0, flexShrink: 0,
   },
-  countText: { fontSize: rem(14), color: 'var(--text-2)', minWidth: rem(52), textAlign: 'center' },
+  countText: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', minWidth: rem(24), textAlign: 'center' },
   haveText: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', flexShrink: 0 },
-  needMain: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: rem(2) },
+  // A long ingredient name keeps the row: the chip and button wrap under it
+  // instead of squeezing the name into three letters per line.
+  needMain: { flex: '1 1 200px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: rem(2) },
+  rowEnd: { display: 'flex', alignItems: 'center', gap: rem(12), flexShrink: 0, marginLeft: 'auto' },
   needName: { fontSize: rem(15), color: 'var(--text-1)', overflowWrap: 'break-word' },
   needMeta: { fontSize: rem(13), color: 'var(--text-3)' },
   onList: { fontSize: rem(13), color: 'var(--text-3)', flexShrink: 0 },
+  buyTag: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: rem(2), flexShrink: 0 },
+  buyCap: { fontSize: rem(10), color: 'var(--text-3)' },
+  buyChip: {
+    display: 'inline-flex', alignItems: 'baseline', gap: rem(4),
+    padding: rem('3px 8px'), borderRadius: 6, background: 'var(--surface2)',
+    border: '0.5px solid var(--border)',
+  },
+  buyCount: { fontSize: rem(14), fontWeight: 700, color: 'var(--text-1)' },
+  buySize: { fontSize: rem(13), color: 'var(--text-2)' },
   addOneBtn: {
     padding: rem('5px 10px'), borderRadius: 7, border: '0.5px solid var(--border)',
     background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(13), fontWeight: 600,

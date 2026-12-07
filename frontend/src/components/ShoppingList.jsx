@@ -3,7 +3,6 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
-import amountText from '../utils/amountText';
 import useEscapeToClear from '../hooks/useEscapeToClear';
 import Icon from './Icon';
 
@@ -260,13 +259,9 @@ export default function ShoppingList() {
                       />
                       <span style={{ ...s.itemName, ...(item.checked ? s.itemChecked : {}) }}>
                         {item.name}
-                        {amountText(item) && <span style={s.itemQty}> — {amountText(item)}</span>}
-                        {/* A prefilled size that repeats the amount is noise. */}
-                        {item.size && item.size !== amountText(item) && (
-                          <span style={s.itemQty}> ({item.size})</span>
-                        )}
                       </span>
                     </label>
+                    <span style={s.itemMeasure}>{measureText(item)}</span>
                     <button
                       style={s.editBtn}
                       ref={el => {
@@ -288,6 +283,17 @@ export default function ShoppingList() {
       </div>
     </div>
   );
+}
+
+// "1 × 0.2 kg", "500 ml" — the amount in the list's measure column. A pack
+// prefill stores the pack count with no unit, so that pair reads with an ×;
+// a recipe amount keeps its unit and shows the pack after it.
+function measureText(item) {
+  const amount = [item.amount ?? '', item.unit || ''].filter(Boolean).join(' ');
+  const size = String(item.size || '').trim();
+  if (!size || size === amount) return amount;
+  if (!amount) return size;
+  return item.unit ? `${amount} (${size})` : `${amount} × ${size}`;
 }
 
 function groupByMeal(items) {
@@ -360,7 +366,10 @@ const s = {
     fontSize: rem(15), background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
   },
   checkbox: { width: 19, height: 19, flexShrink: 0, cursor: 'pointer' },
-  itemName: { fontSize: rem(15), color: 'var(--text-1)' },
+  itemName: { fontSize: rem(15), color: 'var(--text-1)', overflowWrap: 'break-word' },
   itemChecked: { textDecoration: 'line-through', color: 'var(--text-3)' },
-  itemQty: { fontSize: rem(14), color: 'var(--text-3)' },
+  itemMeasure: {
+    width: rem(150), textAlign: 'right', fontSize: rem(14), color: 'var(--text-3)',
+    flexShrink: 0, lineHeight: 1.35,
+  },
 };
