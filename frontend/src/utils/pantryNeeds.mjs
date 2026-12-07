@@ -2,8 +2,9 @@
 //
 // Ingredients reach us as free text from two different scrapers: `amount` is
 // often null, `unit` is often blank, and the Mealie fallback sometimes puts a
-// whole line in `name`. So nothing here adds amounts up — the pantry answers
-// "do we have it?", and one recipe's amount is carried along only as a hint.
+// whole line in `name`. Two meals that ask for the same thing are added up only
+// when both write a measure we can read; otherwise the first amount is carried
+// as a hint and the pantry answers "do we have it?" by name.
 //
 // Matching ignores case, extra spaces and a plural ending. That covers
 // "Onions" / "onion", "tomatoes" / "tomato" and "berries" / "berry", and
@@ -36,28 +37,48 @@ const VOLUME = {
   cup: 236.588, pint: 473.176, quart: 946.353, gallon: 3785.41,
 };
 
-// "400 g", "1 L", "15 oz can" — the number and the first unit word. Anything
-// else ("1 1/2", "a pinch") returns null and leaves the old name-only answer.
+// "400 g", "1 L", "15 oz can" — the number and the first unit word. A bare
+// number is a count ("2 onions"). "1 1/2" and "1-2" are left unread, and an
+// unread measure leaves the old name-only answer.
 function parseMeasure(text) {
-  const match = String(text ?? '').trim().toLowerCase().match(/^(\d+(?:[.,]\d+)?)\s*([a-z]+)/);
+  const value = String(text ?? '').trim().toLowerCase();
+  const match = value.match(/^(\d+(?:[.,]\d+)?)\s*([a-z]*)/);
   if (!match) return null;
   const amount = Number(match[1].replace(',', '.'));
   if (!Number.isFinite(amount)) return null;
+  if (/^[\d/-]/.test(value.slice(match[0].length).trim())) return null;
   const unit = match[2].replace(/s$/, '');
-  if (MASS[unit]) return { family: 'mass', total: amount * MASS[unit] };
-  if (VOLUME[unit]) return { family: 'volume', total: amount * VOLUME[unit] };
-  return null;
+  if (!unit) return { family: 'count', total: amount, factor: 1 };
+  const factor = MASS[unit] || VOLUME[unit];
+  if (!factor) return null;
+  return { family: MASS[unit] ? 'mass' : 'volume', total: amount * factor, factor };
 }
 
-// Does what's on the shelf cover the amount this recipe asks for? Having the
-// item is still enough whenever either side doesn't parse: a size is a hint,
-// and a wrong "you have it" only means nothing extra gets bought.
-function coversNeed(item, ingredient) {
+function measureText(ingredient) {
+  return `${ingredient.amount ?? ''} ${ingredient.unit || ''}`;
+}
+
+// Add a second meal's amount to the total, shown in the first meal's unit. If
+// either side is not a measure we can read, the total is unknown and the
+// pantry answers by name alone.
+function addAmount(need, ingredient) {
+  const next = parseMeasure(measureText(ingredient));
+  if (!need.measure || !next || need.measure.family !== next.family) {
+    need.measure = null;
+    return;
+  }
+  need.measure.total += next.total;
+  need.amount = Math.round((need.measure.total / need.unitFactor) * 10) / 10;
+}
+
+// Does what's on the shelf cover everything the plan asks for? Having the item
+// is still enough whenever either side doesn't parse: a size is a hint, and a
+// wrong "you have it" only means nothing extra gets bought.
+function coversNeed(item, need) {
   const pack = parseMeasure(item.size);
-  const wanted = parseMeasure(`${ingredient.amount ?? ''} ${ingredient.unit || ''}`);
   // "have it" is stock without a count, so there is nothing to multiply.
-  if (!pack || !wanted || pack.family !== wanted.family || typeof item.quantity !== 'number') return true;
-  return item.quantity * pack.total >= wanted.total - 1e-9;
+  if (!pack || !need.measure || pack.family !== need.measure.family || typeof item.quantity !== 'number') return true;
+  return item.quantity * pack.total >= need.measure.total - 1e-9;
 }
 
 // Keep in step with pantryKey() in backend/server.js, which dedupes writes
@@ -118,7 +139,7 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
   const listed = new Set(
     (shopping || []).map(item => normalizeName(item.name)).filter(Boolean)
   );
-  const needs = new Map();
+  const wanted = new Map();
   const skipped = [];
   let planned = 0;
   let checked = 0;
@@ -151,17 +172,19 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
         const name = ingredientName(ingredient);
         const key = normalizeName(name);
         if (!key) continue;
-        const pantryItem = stock.get(key);
-        if (pantryItem && coversNeed(pantryItem, ingredient)) continue;
 
-        const existing = needs.get(key);
+        const existing = wanted.get(key);
         if (existing) {
           existing.meals.push({ date, mealName });
+          addAmount(existing, ingredient);
         } else {
-          needs.set(key, {
+          const measure = parseMeasure(measureText(ingredient));
+          wanted.set(key, {
             name,
             amount: ingredient.amount ?? null,
             unit: ingredient.unit || '',
+            measure,
+            unitFactor: measure?.factor ?? null,
             onList: listed.has(key),
             meals: [{ date, mealName }],
           });
@@ -170,10 +193,15 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
     }
   }
 
-  return {
-    needs: [...needs.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    skipped,
-    planned,
-    checked,
-  };
+  // Sizes only decide once every meal has been counted: 300 g + 200 g is one
+  // 500 g question, not two smaller ones.
+  const needs = [...wanted.values()]
+    .filter(need => {
+      const pantryItem = stock.get(normalizeName(need.name));
+      return !(pantryItem && coversNeed(pantryItem, need));
+    })
+    .map(({ name, amount, unit, onList, meals }) => ({ name, amount, unit, onList, meals }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return { needs, skipped, planned, checked };
 }

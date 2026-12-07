@@ -18,7 +18,7 @@ const chili = {
   ],
 };
 
-test('ingredients dedupe across meals, keeping one amount and naming both nights', () => {
+test('ingredients dedupe across meals, add their amounts up and name both nights', () => {
   const { needs, skipped } = needsFromPlan({
     days: {
       '2026-12-07': { meals: ['Tacos'] },
@@ -33,7 +33,7 @@ test('ingredients dedupe across meals, keeping one amount and naming both nights
   assert.deepEqual(needs.map(need => need.name), ['Beans', 'Beef', 'Onions']);
 
   const onions = needs.find(need => normalizeName(need.name) === 'onion');
-  assert.equal(onions.amount, 2, 'the first amount is a hint, never a sum');
+  assert.equal(onions.amount, 5, '2 + 3 onions across the two meals');
   assert.deepEqual(onions.meals, [
     { date: '2026-12-07', mealName: 'Tacos' },
     { date: '2026-12-09', mealName: 'Chili' },
@@ -108,6 +108,35 @@ test('a pack size is weighed against the amount the recipe asks for', () => {
   assert.deepEqual(needsFor([{ name: 'Spaghetti', quantity: 1, unit: 'box', size: '0.5 kg' }]), []);
   // An unreadable size keeps the old name-only answer.
   assert.deepEqual(needsFor([{ name: 'Spaghetti', quantity: 1, unit: 'box', size: '1 box' }]), []);
+});
+
+test('amounts for the same ingredient add up before the pantry is compared', () => {
+  const pasta = { name: 'Pasta', ingredients: [{ name: 'Spaghetti', amount: '300', unit: 'g' }] };
+  const bolognese = { name: 'Bolognese', ingredients: [{ name: 'Spaghetti', amount: '200', unit: 'g' }] };
+  const plan = (library, pantry) => needsFromPlan({
+    days: {
+      '2026-12-07': { meals: ['Pasta'] },
+      '2026-12-09': { meals: ['Bolognese'] },
+    },
+    library,
+    pantry,
+    fromDate: '2026-12-07',
+    toDate: '2026-12-13',
+  });
+
+  // One 400 g box covers either meal alone but not their 500 g total.
+  const short = plan([pasta, bolognese], [{ name: 'Spaghetti', quantity: 1, unit: 'box', size: '400 g' }]).needs;
+  assert.equal(short.length, 1);
+  assert.equal(short[0].amount, 500);
+  assert.deepEqual(short[0].meals.map(meal => meal.mealName), ['Pasta', 'Bolognese']);
+  assert.deepEqual(plan([pasta, bolognese], [{ name: 'Spaghetti', quantity: 2, unit: 'box', size: '400 g' }]).needs, []);
+
+  // Grams and kilograms in the same family add up in the first meal's unit.
+  const mixed = plan([
+    pasta,
+    { name: 'Bolognese', ingredients: [{ name: 'Spaghetti', amount: '0.2', unit: 'kg' }] },
+  ], []).needs;
+  assert.equal(mixed[0].amount, 500);
 });
 
 // "Have it" is stock without a count: a size on it must not be spent as if it
