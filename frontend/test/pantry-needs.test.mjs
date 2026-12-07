@@ -129,7 +129,14 @@ test('amounts for the same ingredient add up before the pantry is compared', () 
   assert.equal(short.length, 1);
   assert.equal(short[0].amount, 500);
   assert.deepEqual(short[0].meals.map(meal => meal.mealName), ['Pasta', 'Bolognese']);
+  // One more 400 g pack covers the 100 g the pantry is short.
+  assert.deepEqual([short[0].packs, short[0].packSize], [1, '400 g']);
   assert.deepEqual(plan([pasta, bolognese], [{ name: 'Spaghetti', quantity: 2, unit: 'box', size: '400 g' }]).needs, []);
+
+  // A pack size in another unit still counts: 200 g stocked of 600 g.
+  const kilos = plan([pasta, bolognese], [{ name: 'Spaghetti', quantity: 1, unit: 'box', size: '0.2 kg' }]).needs;
+  assert.deepEqual([kilos[0].packs, kilos[0].packSize], [2, '0.2 kg']);
+  assert.equal(plan([pasta, bolognese], []).needs[0].packs, undefined);
 
   // Grams and kilograms in the same family add up in the first meal's unit.
   const mixed = plan([

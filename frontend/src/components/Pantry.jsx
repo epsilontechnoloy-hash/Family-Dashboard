@@ -453,6 +453,7 @@ export default function Pantry() {
                   <span style={s.needName}>{need.name}</span>
                   <span style={s.needMeta}>
                     {amount ? `${amount} · ` : ''}
+                    {need.packs ? `buy ${need.packs} × ${need.packSize} · ` : ''}
                     {nights.length ? `for ${nights.map(nightLabel).join(' · ')}` : ''}
                   </span>
                 </div>

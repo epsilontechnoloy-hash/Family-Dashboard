@@ -197,7 +197,18 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
       const pantryItem = stock.get(normalizeName(need.name));
       return !(pantryItem && coversNeed(pantryItem, need));
     })
-    .map(({ name, amount, unit, onList, meals }) => ({ name, amount, unit, onList, meals }))
+    .map(({ name, amount, unit, measure, onList, meals }) => {
+      const need = { name, amount, unit, onList, meals };
+      // The shop's pack is what is still short: say how many of them to buy.
+      const item = stock.get(normalizeName(name));
+      const pack = parseMeasure(item?.size);
+      if (measure && pack && pack.family === measure.family) {
+        const short = measure.total - item.quantity * pack.total;
+        need.packs = Math.ceil((short - 1e-9) / pack.total);
+        need.packSize = String(item.size).trim();
+      }
+      return need;
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return { needs, skipped, planned, checked };
