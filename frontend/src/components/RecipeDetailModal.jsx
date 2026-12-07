@@ -1,6 +1,7 @@
 import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
+import { ingredientName } from '../utils/pantryNeeds.mjs';
 import Icon, { StarIcon } from './Icon';
 import Avatar from './Avatar';
 
@@ -67,7 +68,9 @@ export default function RecipeDetailModal({ date, mealName, onClose, onRated, st
   // Undo, once this modal closes.
   async function markCooked() {
     if (cooking) return;
-    const names = ingredients.map(ing => String(ing.name || '').trim()).filter(Boolean);
+    // The same cleanup the needs list uses: a Mealie line with no amount
+    // ("2 tbsp olive oil") has to become "olive oil" to match a pantry row.
+    const names = ingredients.map(ingredientName).filter(Boolean);
     if (!names.length) return;
     setCooking(true);
     setActionError('');
