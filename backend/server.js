@@ -31,6 +31,7 @@ const FILES = {
   icsFeeds: path.join(DATA_DIR, 'ics-feeds.json'),
   mealLibrary: path.join(DATA_DIR, 'meal-library.json'),
   shoppingList: path.join(DATA_DIR, 'shopping-list.json'),
+  pantry: path.join(DATA_DIR, 'pantry.json'),
   people: path.join(DATA_DIR, 'people.json'),
   tasks: path.join(DATA_DIR, 'tasks.json'),
   photosSettings: path.join(DATA_DIR, 'photos-settings.json'),
@@ -3440,6 +3441,25 @@ app.post('/api/meals/update', (req, res) => {
   res.json({ ok: true, meals: names, mealSlots: slots });
 });
 
+// Per-night flag: this dinner needs no shopping (leftovers, takeaway). It sits
+// on the night's mealData, not the library record, because it describes that
+// dinner — a name-only meal with no recipe can carry it too.
+app.post('/api/meals/no-pantry', (req, res) => {
+  const { date, mealName, noPantry } = req.body;
+  if (!date || !mealName) return res.status(400).json({ error: 'Missing date or mealName' });
+  const data = readJSON(FILES.meals, { days: {} });
+  const day = data.days[date];
+  if (!day) return res.status(404).json({ error: 'Day not found' });
+  if (!day.mealData) day.mealData = {};
+  const entry = day.mealData[mealName] || {};
+  if (noPantry) entry.noPantry = true;
+  else delete entry.noPantry;
+  if (Object.keys(entry).length > 0) day.mealData[mealName] = entry;
+  else delete day.mealData[mealName];
+  writeJSON(FILES.meals, data);
+  res.json({ ok: true, noPantry: !!noPantry });
+});
+
 app.post('/api/meals/rate-weekly', (req, res) => {
   const { date, mealName, stars, note, personId } = req.body;
   if (!mealName) return res.status(400).json({ error: 'Missing mealName' });
@@ -3935,6 +3955,143 @@ app.post('/api/shopping-list/clear', (req, res) => {
   data.items = data.items.filter(i => !i.checked);
   writeJSON(FILES.shoppingList, data);
   res.json({ ok: true });
+});
+
+// ── Pantry ───────────────────────────────────────────────────────────────────
+// What's already at home, so the plan can stop asking for it. A count is stored
+// only to tell "some left" from "none left": recipe amounts arrive from two
+// scrapers as free text, so adding them up would be a guess. Matching ignores
+// case, extra spaces and one trailing "s" — keep this in step with
+// normalizeName() in frontend/src/utils/pantryNeeds.mjs, which compares the
+// pantry against the plan.
+function pantryKey(name) {
+  let key = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (key.length > 3 && key.endsWith('oes')) key = key.slice(0, -2);                 // tomatoes → tomato
+  else if (key.length > 4 && key.endsWith('ies')) key = `${key.slice(0, -3)}y`;     // berries → berry
+  else if (key.length > 4 && /(?:ch|sh|x|z)es$/.test(key)) key = key.slice(0, -2);  // boxes, dishes
+  else if (key.length > 3 && key.endsWith('s') && !/(?:ss|us)$/.test(key)) key = key.slice(0, -1);
+  return key;
+}
+
+// Adds a name unless something matching is already there, so the same thing
+// bought twice doesn't become two entries. A count is optional per item:
+// "2 cans" for things that can be counted, nothing for spices and oils, where
+// there is no honest number to store. A supplied count always wins, because
+// the household is stating what's on the shelf now.
+function pantryAdd(data, entry) {
+  const given = typeof entry === 'string' ? { name: entry } : (entry || {});
+  const label = String(given.name || '').trim().replace(/\s+/g, ' ');
+  if (!label) return null;
+
+  const key = pantryKey(label);
+  const unit = String(given.unit || '').trim();
+  const rawCount = given.quantity;
+  const counted = rawCount !== null && rawCount !== undefined && rawCount !== '' && Number.isFinite(Number(rawCount));
+  const quantity = counted ? Math.max(0, Math.round(Number(rawCount))) : null;
+
+  const existing = data.items.find(item => pantryKey(item.name) === key);
+  if (existing) {
+    if (!counted) return { item: existing, created: false, updated: false };
+    const updated = existing.quantity !== quantity || !!(unit && existing.unit !== unit);
+    existing.quantity = quantity;
+    if (unit) existing.unit = unit;
+    return { item: existing, created: false, updated };
+  }
+
+  const item = { id: `p${Date.now()}${Math.random().toString(36).slice(2, 6)}`, name: label, quantity, unit, addedAt: toDateStr(new Date()) };
+  data.items.push(item);
+  return { item, created: true, updated: false };
+}
+
+app.get('/api/pantry', (req, res) => res.json(readJSON(FILES.pantry, { items: [] })));
+
+app.post('/api/pantry/add', (req, res) => {
+  const { names } = req.body;
+  // The single form is the whole body, so a count and unit sent with it survive.
+  const requested = Array.isArray(names) ? names : [req.body];
+  const data = readJSON(FILES.pantry, { items: [] });
+  const added = [];
+  const updated = [];
+  const skipped = [];
+  for (const candidate of requested) {
+    const result = pantryAdd(data, candidate);
+    if (!result) continue;
+    if (result.created) added.push(result.item);
+    else if (result.updated) updated.push(result.item);
+    else skipped.push(result.item.name);
+  }
+  writeJSON(FILES.pantry, data);
+  res.json({ ok: true, added, updated, skipped });
+});
+
+app.post('/api/pantry/remove', (req, res) => {
+  const { id } = req.body;
+  const data = readJSON(FILES.pantry, { items: [] });
+  const before = data.items.length;
+  data.items = data.items.filter(item => item.id !== id);
+  if (data.items.length === before) return res.status(404).json({ error: 'Item not found' });
+  writeJSON(FILES.pantry, data);
+  res.json({ ok: true });
+});
+
+// "Cooked": one of each counted ingredient comes off the pantry. Uncounted
+// items are left alone on purpose — cooking the chili uses cumin, it doesn't
+// finish the jar. `taken` carries the count each item had before, which is
+// what cook-undone needs to put it back.
+app.post('/api/pantry/consume', (req, res) => {
+  const requested = (Array.isArray(req.body.names) ? req.body.names : [])
+    .map(name => String(typeof name === 'string' ? name : (name && name.name) || '').trim())
+    .filter(Boolean);
+  const keys = new Set(requested.map(pantryKey));
+  const data = readJSON(FILES.pantry, { items: [] });
+  const taken = [];
+  const kept = [];
+  const stocked = new Set();
+  for (const item of data.items) {
+    if (!keys.has(pantryKey(item.name))) continue;
+    const count = item.quantity;
+    // A row already at zero is not stock, so it falls through to `missing`.
+    if (typeof count === 'number' && (!Number.isFinite(count) || count <= 0)) continue;
+    stocked.add(pantryKey(item.name));
+    // No count means "some in the cupboard" — cooking uses cumin, it doesn't
+    // finish the jar, so it stays.
+    if (typeof count !== 'number') {
+      kept.push(item.name);
+      continue;
+    }
+    taken.push({ name: item.name, quantity: count, unit: item.unit || '' });
+    item.quantity = count - 1;
+  }
+
+  // A recipe can list the same thing twice, so report each missing name once.
+  const missing = [];
+  for (const name of requested) {
+    const key = pantryKey(name);
+    if (stocked.has(key) || missing.some(seen => pantryKey(seen) === key)) continue;
+    missing.push(name);
+  }
+
+  writeJSON(FILES.pantry, data);
+  res.json({ ok: true, taken, kept, missing });
+});
+
+// Buy → pantry: checked shopping items become pantry stock and leave the list.
+app.post('/api/shopping-list/to-pantry', (req, res) => {
+  const list = readJSON(FILES.shoppingList, { items: [] });
+  const pantry = readJSON(FILES.pantry, { items: [] });
+  const moved = [];
+  const alreadyHad = [];
+  for (const entry of list.items.filter(item => item.checked)) {
+    // Bought items are stock, not a count: the list's amount is free text.
+    const result = pantryAdd(pantry, entry.name);
+    if (!result) continue;
+    if (result.created) moved.push(result.item.name);
+    else alreadyHad.push(result.item.name);
+  }
+  list.items = list.items.filter(item => !item.checked);
+  writeJSON(FILES.shoppingList, list);
+  writeJSON(FILES.pantry, pantry);
+  res.json({ ok: true, moved, alreadyHad, items: pantry.items });
 });
 
 // Tasks
