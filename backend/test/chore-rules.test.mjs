@@ -862,6 +862,54 @@ try {
     assert.deepEqual(names.map(list => list.filter(n => dealt.includes(n)).length), [3, 2, 0]);
   });
 
+  await test('randomize still evens the totals when a clash blocks the one-job repair', async () => {
+    const chore = (id, name, stars, randomPool = false) => ({
+      id, name, emoji: '🛏️', reset: 'daily', done: false, doneAt: null,
+      stars, periods: ['morning'], periodDone: {}, periodDoneAt: {}, randomPool,
+    });
+    // Fixed chores worth 2, 3 and 4 stars and three 1-star pool jobs of two
+    // kinds, so the only even day is 4 stars each: kid 1 takes two pool jobs of
+    // different kinds and kid 3 takes none. Some pool orders leave the kid who
+    // is behind holding a table job, so the extra table job cannot move down
+    // in one step and the repair has to go through a level move first.
+    const seed = () => fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', totalStars: 0, chores: [chore('k1a', 'Make bed', 2)] },
+        { id: 'kid2', totalStars: 0, chores: [chore('k2a', 'Brush teeth', 3)] },
+        { id: 'kid3', totalStars: 0, chores: [
+          chore('k3a', 'Practice violin', 4),
+          chore('p1', 'Set the table', 1, true),
+          chore('p2', 'Clean table', 1, true),
+          chore('p3', 'Sweep floor', 1, true),
+        ] },
+      ],
+      upForGrabs: [],
+    }));
+    fs.writeFileSync(path.join(dataDir, 'people.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', name: 'Kid 1', color: '#db2777', type: 'child' },
+        { id: 'kid2', name: 'Kid 2', color: '#2563eb', type: 'child' },
+        { id: 'kid3', name: 'Kid 3', color: '#16a34a', type: 'child' },
+      ],
+    }));
+
+    const token = await unlockPin();
+    for (let run = 0; run < 25; run++) {
+      seed();
+      assert.equal((await post('/api/chores/randomize', {}, token)).status, 200);
+      const people = (await get('/api/chores')).people;
+      const stars = people.map(p => (p.chores || []).reduce((sum, c) => sum + (Number(c.stars) || 1), 0));
+      const spread = Math.max(...stars) - Math.min(...stars);
+      const detail = JSON.stringify(people.map(p => ({ id: p.id, chores: p.chores.map(c => [c.name, c.stars]) })));
+      assert.ok(spread <= 1, `run ${run}: star totals ${stars.join('/')} are more than one star apart: ${detail}`);
+      // Rebalancing moves jobs around, so it must not lose or clone one.
+      const all = people.flatMap(p => p.chores || []);
+      assert.deepEqual(['p1', 'p2', 'p3'].map(id => all.filter(c => c.id === id).length), [1, 1, 1],
+        `run ${run}: a pool chore was dropped or duplicated: ${detail}`);
+      assert.equal(all.length, 6, `run ${run}: expected the 3 fixed and 3 pool chores: ${detail}`);
+    }
+  });
+
   await test('randomize spreads same-kind chores so table and floor jobs do not pile up', async () => {
     const chore = (id, name, randomPool = false, stars = 1) => ({
       id, name, emoji: '🧹', reset: 'daily', done: false, doneAt: null,

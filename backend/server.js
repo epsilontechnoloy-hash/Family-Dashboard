@@ -1584,35 +1584,70 @@ function dealPoolToKids(pool, kids) {
   }
 
   // A same-day clash can force a chore onto a kid who is already ahead, which
-  // would cost them the even star total. Hand those pool chores back downhill
-  // while that stays legal: the kid with the most stars gives the kid with the
-  // fewest one job that doesn't clash, and only while the gap actually narrows.
-  // Fixed chores never move, and removing one can't create a clash.
-  for (let move = 0; move < pool.length; move++) {
-    const rich = seats.slice().sort((a, b) => b.stars - a.stars)[0];
-    const poor = seats.slice().sort((a, b) => a.stars - b.stars)[0];
-    if (!rich || !poor || rich === poor) break;
-    const gap = rich.stars - poor.stars;
-    const mover = rich.dealt.find(chore => {
-      const value = Number(chore.stars) || 1;
-      return gap >= 2 * value
-        && !poor.held.some(existing => choresClash(existing, chore));
-    });
-    if (!mover) break;
+  // would cost them the even star total. One richest→poorest transfer fixes
+  // most of that, but the transfer it needs can be blocked by a clash: if the
+  // kid who is behind already has a table job, the extra table job can't go
+  // down — and the move that unlocks it can be a sideways one (the floor job
+  // moving from the middle kid to the poor one, leaving the totals level, after
+  // which the table job can go from the rich kid to the middle one). So this
+  // searches instead of making one pass: every dealt job to every kid it
+  // doesn't clash with, accepting moves that improve the split or leave it
+  // level, for a bounded number of steps. Cost is spread first, then the
+  // squared distance from the mean, so a level move only stands while it is
+  // making the arrangement more even by the second measure; no move is allowed
+  // to make the spread worse, so wherever this stops is no worse than the deal
+  // it started from. Fixed chores never move, and removing a dealt chore can't
+  // create a clash.
+  if (seats.length < 2) return;
+  const mean = seats.reduce((sum, seat) => sum + seat.stars, 0) / seats.length;
+  const costOf = values => {
+    const spread = Math.max(...values) - Math.min(...values);
+    const squares = values.reduce((sum, value) => sum + (value - mean) ** 2, 0);
+    return [spread, squares];
+  };
+  const better = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  const noWorse = (a, b) => better(a, b) || (a[0] === b[0] && a[1] === b[1]);
 
-    const value = Number(mover.stars) || 1;
-    const kind = choreKind(mover);
-    rich.kid.chores.splice(rich.kid.chores.indexOf(mover), 1);
-    rich.dealt.splice(rich.dealt.indexOf(mover), 1);
-    rich.stars -= value;
-    rich.count -= 1;
-    if (kind) rich.kinds.set(kind, (rich.kinds.get(kind) || 0) - 1);
-    poor.kid.chores.push(mover);
-    poor.dealt.push(mover);
-    poor.held.push(mover);
-    poor.stars += value;
-    poor.count += 1;
-    if (kind) poor.kinds.set(kind, (poor.kinds.get(kind) || 0) + 1);
+  let cost = costOf(seats.map(seat => seat.stars));
+  let sideways = 0;
+  const maxSteps = pool.length * seats.length * 2 + seats.length;
+  for (let step = 0; step < maxSteps && sideways <= seats.length * 2; step++) {
+    let best = null;
+    for (const from of seats) {
+      for (const chore of from.dealt) {
+        const value = Number(chore.stars) || 1;
+        for (const to of seats) {
+          if (to === from) continue;
+          if (to.held.some(existing => choresClash(existing, chore))) continue;
+          const projected = seats.map(seat => seat.stars);
+          projected[seats.indexOf(from)] -= value;
+          projected[seats.indexOf(to)] += value;
+          const next = costOf(projected);
+          if (!noWorse(next, cost)) continue;
+          if (!best || better(next, best.cost)) best = { chore, from, to, cost: next };
+        }
+      }
+    }
+    if (!best) break;
+
+    const { chore, from, to } = best;
+    const value = Number(chore.stars) || 1;
+    const kind = choreKind(chore);
+    from.kid.chores.splice(from.kid.chores.indexOf(chore), 1);
+    from.dealt.splice(from.dealt.indexOf(chore), 1);
+    from.held.splice(from.held.indexOf(chore), 1);
+    from.stars -= value;
+    from.count -= 1;
+    if (kind) from.kinds.set(kind, Math.max(0, (from.kinds.get(kind) || 0) - 1));
+    to.kid.chores.push(chore);
+    to.dealt.push(chore);
+    to.held.push(chore);
+    to.stars += value;
+    to.count += 1;
+    if (kind) to.kinds.set(kind, (to.kinds.get(kind) || 0) + 1);
+
+    sideways = better(best.cost, cost) ? 0 : sideways + 1;
+    cost = best.cost;
   }
 }
 
