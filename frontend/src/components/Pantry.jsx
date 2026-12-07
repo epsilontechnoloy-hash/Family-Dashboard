@@ -341,10 +341,12 @@ const s = {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(10),
     padding: rem('8px 6px'), borderBottom: '0.5px solid var(--border)', minHeight: rem(36),
   },
+  // Wraps rather than truncates: a counted row leaves a narrow column beside
+  // the stepper on a phone, and "Chopped to…" hides which tomatoes they are.
   nameBtn: {
     flex: 1, minWidth: 0, textAlign: 'left', background: 'transparent', border: 'none',
     padding: 0, fontSize: rem(15), color: 'var(--text-1)', cursor: 'pointer',
-    fontFamily: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+    fontFamily: 'inherit', overflowWrap: 'break-word',
   },
   stepper: { display: 'flex', alignItems: 'center', gap: rem(6), flexShrink: 0 },
   stepBtn: {
@@ -355,7 +357,7 @@ const s = {
   countText: { fontSize: rem(14), color: 'var(--text-2)', minWidth: rem(52), textAlign: 'center' },
   haveText: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', flexShrink: 0 },
   needMain: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: rem(2) },
-  needName: { fontSize: rem(15), color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  needName: { fontSize: rem(15), color: 'var(--text-1)', overflowWrap: 'break-word' },
   needMeta: { fontSize: rem(13), color: 'var(--text-3)' },
   onList: { fontSize: rem(13), color: 'var(--text-3)', flexShrink: 0 },
   addOneBtn: {
