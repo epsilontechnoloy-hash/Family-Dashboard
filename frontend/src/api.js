@@ -140,6 +140,7 @@ export const api = {
   getShoppingList: () => get('/shopping-list'),
   addToShoppingList: (ingredients, mealSource) => post('/shopping-list/add', { ingredients, mealSource }),
   toggleShoppingItem: (id) => post('/shopping-list/toggle', { id }),
+  removeShoppingItems: (ids) => post('/shopping-list/remove', { ids }),
   clearCheckedItems: () => post('/shopping-list/clear'),
   moveCheckedToPantry: () => post('/shopping-list/to-pantry'),
   getPantry: () => get('/pantry'),

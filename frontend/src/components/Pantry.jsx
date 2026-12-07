@@ -1,11 +1,14 @@
 import { rem } from '../ui/scale';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { needsFromPlan } from '../utils/pantryNeeds.mjs';
 import { toDateStr, getThreeWeekRanges, parseDateStr } from '../utils/weekDates';
 import Icon from './Icon';
 
 const EMPTY_DRAFT = { name: '', count: '', unit: '' };
+// Same window as the planner's toast: long enough to notice after looking back
+// at the row you just changed.
+const UNDO_WINDOW_MS = 8000;
 
 // "Sun 7" — the same shorthand the planner uses for a night.
 function nightLabel(date) {
@@ -34,6 +37,31 @@ export default function Pantry() {
   const [addingToShopping, setAddingToShopping] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  // The two one-tap actions here (removing a row, "Add all") both change
+  // something outside this page, so each leaves one Undo behind.
+  const [undo, setUndo] = useState(null); // { label, run }
+  const undoTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
+
+  function rememberUndo(label, run) {
+    clearTimeout(undoTimer.current);
+    setUndo({ label, run });
+    undoTimer.current = setTimeout(() => setUndo(null), UNDO_WINDOW_MS);
+  }
+
+  async function undoLast() {
+    if (!undo) return;
+    clearTimeout(undoTimer.current);
+    const { run } = undo;
+    setUndo(null);
+    setError('');
+    try {
+      await run();
+    } catch (err) {
+      report(err);
+    }
+  }
 
   const today = new Date();
   const weeks = getThreeWeekRanges(today, 4);
@@ -111,6 +139,11 @@ export default function Pantry() {
   async function removeItem(item) {
     setItems(prev => prev.filter(i => i.id !== item.id));
     setError('');
+    // Put back exactly what was there: the name, its count (or none) and unit.
+    rememberUndo(`Removed ${item.name}.`, async () => {
+      await api.addToPantry({ name: item.name, quantity: item.quantity, unit: item.unit });
+      await refreshPantry();
+    });
     try {
       await api.removePantryItem(item.id);
     } catch (err) {
@@ -124,13 +157,18 @@ export default function Pantry() {
     setAddingToShopping(true);
     setError('');
     try {
-      await api.addToShoppingList(
+      const res = await api.addToShoppingList(
         toAdd.map(need => ({ name: need.name, amount: need.amount, unit: need.unit })),
         'Meal plan'
       );
-      const res = await api.getShoppingList();
-      setShopping(res.items || []);
-      setNotice(`Added ${toAdd.length} item${toAdd.length === 1 ? '' : 's'} to the shopping list.`);
+      const addedIds = (res.items || []).map(item => item.id);
+      const list = await api.getShoppingList();
+      setShopping(list.items || []);
+      rememberUndo(`Added ${addedIds.length} item${addedIds.length === 1 ? '' : 's'} to the shopping list.`, async () => {
+        await api.removeShoppingItems(addedIds);
+        const back = await api.getShoppingList();
+        setShopping(back.items || []);
+      });
     } catch (err) {
       report(err);
     } finally {
@@ -292,6 +330,16 @@ export default function Pantry() {
         </div>
       )}
       {notCovered && <div style={s.skipped}>{notCovered}</div>}
+
+      {undo && (
+        <div style={s.toast} role="status">
+          <span style={s.toastText}>{undo.label}</span>
+          <button style={s.toastBtn} onClick={undoLast} aria-label={`Undo: ${undo.label}`}>
+            <Icon name="rotate-ccw" size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: rem(4) }} />
+            Undo
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -366,4 +414,18 @@ const s = {
     cursor: 'pointer', flexShrink: 0,
   },
   skipped: { fontSize: rem(13), color: 'var(--text-3)', marginTop: rem(10), maxWidth: 640 },
+  // Fixed to the viewport, like the planner's, so Undo stays reachable
+  // wherever the page was scrolled to when the row disappeared.
+  toast: {
+    position: 'fixed', left: '50%', bottom: rem(20), transform: 'translateX(-50%)', zIndex: 1100,
+    display: 'flex', alignItems: 'center', gap: rem(12), maxWidth: 'calc(100vw - 32px)',
+    padding: rem('9px 10px 9px 14px'), borderRadius: 12, background: 'var(--surface)',
+    border: '0.5px solid var(--border)', boxShadow: '0 10px 30px rgba(0,0,0,0.18)',
+  },
+  toastText: { fontSize: rem(14), fontWeight: 600, color: 'var(--text-1)', minWidth: 0 },
+  toastBtn: {
+    flexShrink: 0, display: 'inline-flex', alignItems: 'center', padding: rem('7px 12px'),
+    borderRadius: 8, border: 'none', background: 'var(--blue-fill)', color: 'var(--on-blue)',
+    fontSize: rem(14), fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+  },
 };

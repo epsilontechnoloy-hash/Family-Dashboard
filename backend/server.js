@@ -3962,6 +3962,19 @@ app.post('/api/shopping-list/clear', (req, res) => {
   res.json({ ok: true });
 });
 
+// Undo for "Add all": take back the rows that were just added, by id, so a
+// stray tap doesn't leave a dozen items on the list. Only those ids go — a row
+// added earlier, or ticked since, is left alone.
+app.post('/api/shopping-list/remove', (req, res) => {
+  const given = Array.isArray(req.body.ids) ? req.body.ids : [req.body.id];
+  const ids = new Set(given.filter(Boolean).map(String));
+  const data = readJSON(FILES.shoppingList, { items: [] });
+  const before = data.items.length;
+  data.items = data.items.filter(item => !ids.has(item.id));
+  writeJSON(FILES.shoppingList, data);
+  res.json({ ok: true, removed: before - data.items.length });
+});
+
 // ── Pantry ───────────────────────────────────────────────────────────────────
 // What's already at home, so the plan can stop asking for it. A count is stored
 // only to tell "some left" from "none left": recipe amounts arrive from two
