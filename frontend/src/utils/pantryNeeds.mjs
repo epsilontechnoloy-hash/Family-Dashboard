@@ -26,12 +26,11 @@ const LEADING_UNIT = /^(?:tablespoons?|teaspoons?|tbsp|tsp|cups?|grams?|kg|ml|oz
 // measure in the same family: grams against ounces, litres against cups. Units
 // are singular here; a trailing "s" comes off before lookup.
 const MASS = {
-  mg: 0.001, g: 1, gram: 1, kg: 1000, kilo: 1000,
+  g: 1, gram: 1, kg: 1000, kilo: 1000,
   oz: 28.3495, ounce: 28.3495, lb: 453.592, pound: 453.592,
 };
 const VOLUME = {
-  ml: 1, millilitre: 1, milliliter: 1,
-  l: 1000, litre: 1000, liter: 1000,
+  ml: 1, l: 1000, litre: 1000, liter: 1000,
   tsp: 4.92892, teaspoon: 4.92892,
   tbsp: 14.7868, tablespoon: 14.7868,
   cup: 236.588, pint: 473.176, quart: 946.353, gallon: 3785.41,
@@ -68,7 +67,7 @@ function addAmount(need, ingredient) {
     return;
   }
   need.measure.total += next.total;
-  need.amount = Math.round((need.measure.total / need.unitFactor) * 10) / 10;
+  need.amount = Math.round((need.measure.total / need.measure.factor) * 10) / 10;
 }
 
 // Does what's on the shelf cover everything the plan asks for? Having the item
@@ -178,13 +177,11 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
           existing.meals.push({ date, mealName });
           addAmount(existing, ingredient);
         } else {
-          const measure = parseMeasure(measureText(ingredient));
           wanted.set(key, {
             name,
             amount: ingredient.amount ?? null,
             unit: ingredient.unit || '',
-            measure,
-            unitFactor: measure?.factor ?? null,
+            measure: parseMeasure(measureText(ingredient)),
             onList: listed.has(key),
             meals: [{ date, mealName }],
           });
