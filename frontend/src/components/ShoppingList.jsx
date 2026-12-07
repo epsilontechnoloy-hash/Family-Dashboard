@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
+import amountText from '../utils/amountText';
+import useEscapeToClear from '../hooks/useEscapeToClear';
 import Icon from './Icon';
 
 export default function ShoppingList() {
@@ -22,20 +24,7 @@ export default function ShoppingList() {
     api.people().then(res => setPeople(res.people || [])).catch(console.error);
   }, []);
 
-  // Save goes disabled while it saves, which drops focus to the page — so a
-  // handler on the row stops hearing Escape. Watch the document while a row is
-  // open instead, so Escape cancels from anywhere.
-  useEffect(() => {
-    if (!editing) return;
-    function onKey(e) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setEditing(null);
-      }
-    }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [editing]);
+  useEscapeToClear(editing, setEditing);
 
   function refresh() {
     api.getShoppingList().then(setData).catch(console.error);
@@ -100,7 +89,7 @@ export default function ShoppingList() {
     setEditing({
       id: item.id,
       name: item.name,
-      amount: item.amount ?? '',
+      amount: item.amount == null ? '' : String(item.amount),
       unit: item.unit || '',
       size: item.size || '',
     });
@@ -129,7 +118,7 @@ export default function ShoppingList() {
     }
   }
 
-  // Enter in a field saves. Escape is watched on the document above.
+  // Enter in a field saves.
   function editKey(e) {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') saveEdit();
   }
@@ -254,12 +243,11 @@ export default function ShoppingList() {
                       />
                       <span style={{ ...s.itemName, ...(item.checked ? s.itemChecked : {}) }}>
                         {item.name}
-                        {(item.amount || item.unit) && (
-                          <span style={s.itemQty}>
-                            {' '}— {item.amount ?? ''} {item.unit || ''}
-                          </span>
+                        {amountText(item) && <span style={s.itemQty}> — {amountText(item)}</span>}
+                        {/* A prefilled size that repeats the amount is noise. */}
+                        {item.size && item.size !== amountText(item) && (
+                          <span style={s.itemQty}> ({item.size})</span>
                         )}
-                        {item.size && <span style={s.itemQty}> ({item.size})</span>}
                       </span>
                     </label>
                     <button

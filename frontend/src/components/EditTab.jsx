@@ -1,5 +1,6 @@
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
+import amountText from '../utils/amountText';
 import { rem } from '../ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
@@ -2312,7 +2313,13 @@ function MealsEditor({ isMobile, onGeneralSettingsSaved }) {
 
   async function confirmAddToShoppingList() {
     if (!shoppingPrompt) return;
-    await api.addToShoppingList(shoppingPrompt.ingredients, shoppingPrompt.title);
+    // The recipe amount is a first guess at the package size; the list lets it
+    // be changed to what the shop actually sells.
+    const ingredients = shoppingPrompt.ingredients.map(ing => ({
+      ...ing,
+      size: amountText(ing),
+    }));
+    await api.addToShoppingList(ingredients, shoppingPrompt.title);
     setShoppingPrompt(null);
   }
 

@@ -4004,7 +4004,7 @@ app.post('/api/shopping-list/add', (req, res) => {
     name: ing.name,
     amount: ing.amount ?? null,
     unit: ing.unit || '',
-    size: String(ing.size || '').trim(),
+    size: String(ing.size || '').trim().replace(/\s+/g, ' '),
     checked: false,
     mealSource: mealSource || 'General',
   }));

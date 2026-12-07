@@ -2,6 +2,8 @@ import { rem } from '../ui/scale';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { needsFromPlan } from '../utils/pantryNeeds.mjs';
+import amountText from '../utils/amountText';
+import useEscapeToClear from '../hooks/useEscapeToClear';
 import { toDateStr, getThreeWeekRanges, parseDateStr } from '../utils/weekDates';
 import Icon from './Icon';
 
@@ -47,20 +49,7 @@ export default function Pantry() {
 
   useEffect(() => () => clearTimeout(undoTimer.current), []);
 
-  // Save goes disabled while it saves, which drops focus to the page — so a
-  // handler on the row stops hearing Escape. Watch the document while a row is
-  // open instead, so Escape cancels from anywhere.
-  useEffect(() => {
-    if (!editing) return;
-    function onKey(e) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setEditing(null);
-      }
-    }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [editing]);
+  useEscapeToClear(editing, setEditing);
 
   function rememberUndo(label, run) {
     clearTimeout(undoTimer.current);
@@ -179,7 +168,7 @@ export default function Pantry() {
   }
 
   // Enter in a field saves; on the buttons it is their own click, not a second
-  // save. Escape is watched on the document above.
+  // save.
   function editKey(e) {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') saveEdit();
   }
@@ -221,7 +210,14 @@ export default function Pantry() {
     setError('');
     try {
       const res = await api.addToShoppingList(
-        toAdd.map(need => ({ name: need.name, amount: need.amount, unit: need.unit })),
+        toAdd.map(need => ({
+          name: need.name,
+          amount: need.amount,
+          unit: need.unit,
+          // The recipe amount is a first guess at the package size; it can be
+          // changed to what the shop sells once the row is on the list.
+          size: amountText(need),
+        })),
         'Meal plan'
       );
       const addedIds = (res.items || []).map(item => item.id);
@@ -312,6 +308,7 @@ export default function Pantry() {
         <div style={s.card}>
           {pantryItems.map(item => {
             const counted = typeof item.quantity === 'number';
+            const sizeText = item.size ? ` (${item.size})` : '';
             if (editing && editing.id === item.id) {
               return (
                 <div key={item.id} style={s.editRow} role="group" aria-label={`Edit ${item.name}`} onKeyDown={editKey}>
@@ -379,7 +376,7 @@ export default function Pantry() {
                     </button>
                     <span style={s.countText}>
                       {item.quantity <= 0 ? 'none left' : `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`}
-                      {item.size ? ` (${item.size})` : ''}
+                      {sizeText}
                     </span>
                     <button
                       style={s.stepBtn}
@@ -390,7 +387,7 @@ export default function Pantry() {
                     </button>
                   </div>
                 ) : (
-                  <span style={s.haveText}>have it{item.size ? ` (${item.size})` : ''}</span>
+                  <span style={s.haveText}>have it{sizeText}</span>
                 )}
                 <button
                   style={s.stepBtn}
