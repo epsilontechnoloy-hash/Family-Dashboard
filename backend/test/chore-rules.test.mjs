@@ -907,6 +907,72 @@ try {
       assert.deepEqual(['p1', 'p2', 'p3'].map(id => all.filter(c => c.id === id).length), [1, 1, 1],
         `run ${run}: a pool chore was dropped or duplicated: ${detail}`);
       assert.equal(all.length, 6, `run ${run}: expected the 3 fixed and 3 pool chores: ${detail}`);
+      // 2, 3 and 4 fixed stars plus three one-star jobs can always reach 4/4/4
+      // without a clash, so the last-resort pass must not fire here: the two
+      // table jobs never land on the same kid.
+      const tableHolders = people.filter(p => (p.chores || []).some(c => c.id === 'p1' || c.id === 'p2'));
+      assert.equal(tableHolders.length, 2, `run ${run}: a duplicate table job appeared: ${detail}`);
+    }
+  });
+
+  await test('randomize allows a duplicate kind only as a last resort for eight jobs a day', async () => {
+    const chore = (id, name, randomPool = false) => ({
+      id, name, emoji: '🧹', reset: 'daily', done: false, doneAt: null,
+      stars: 1, periods: ['morning'], periodDone: {}, periodDoneAt: {}, randomPool,
+    });
+    fs.writeFileSync(path.join(dataDir, 'people.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', name: 'Kid 1', color: '#db2777', type: 'child' },
+        { id: 'kid2', name: 'Kid 2', color: '#2563eb', type: 'child' },
+        { id: 'kid3', name: 'Kid 3', color: '#16a34a', type: 'child' },
+      ],
+    }));
+    // Four morning jobs of each of the six kinds the app knows: 24 one-star
+    // jobs, so an even day is eight each. Six kinds can only fill six
+    // clash-free morning slots a kid, so every even day here needs two
+    // duplicate kinds and only the last-resort pass can reach it.
+    const names = [
+      ['Set the table', 'Clean table', 'Wipe table', 'Clear the table'],
+      ['Sweep floor', 'Mop floor', 'Vacuum floor', 'Scrub floor'],
+      ['Wash dishes', 'Dry dishes', 'Load dishwasher', 'Empty dishwasher'],
+      ['Fold laundry', 'Hang laundry', 'Sort laundry', 'Iron laundry'],
+      ['Take out trash', 'Sort rubbish', 'Empty the bins', 'Wash the bin'],
+      ['Wipe counter', 'Spray counter', 'Clear counter', 'Scrub counter'],
+    ];
+    const pool = names.flat().map((name, i) => chore(`p${i + 1}`, name, true));
+    const kindOf = new Map(pool.map((c, i) => [c.id, Math.floor(i / 4)]));
+    const seed = () => fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify({
+      people: [
+        { id: 'kid1', totalStars: 0, chores: pool.map(c => ({ ...c })) },
+        { id: 'kid2', totalStars: 0, chores: [] },
+        { id: 'kid3', totalStars: 0, chores: [] },
+      ],
+      upForGrabs: [],
+    }));
+
+    const token = await unlockPin();
+    for (let run = 0; run < 30; run++) {
+      seed();
+      assert.equal((await post('/api/chores/randomize', {}, token)).status, 200);
+      const people = (await get('/api/chores')).people;
+      const counts = people.map(p => (p.chores || []).length);
+      const detail = JSON.stringify(people.map(p => ({ id: p.id, chores: p.chores.map(c => c.name) })));
+      assert.deepEqual(counts, [8, 8, 8], `run ${run}: 24 jobs over three kids is 8 each, got ${counts.join('/')}: ${detail}`);
+
+      const all = people.flatMap(p => p.chores || []);
+      assert.deepEqual(pool.map(c => all.filter(job => job.id === c.id).length), pool.map(() => 1),
+        `run ${run}: a pool chore was dropped or duplicated: ${detail}`);
+
+      // Eight jobs over six kinds has to repeat a kind on every kid, so a day
+      // that is now even proves the duplicate was allowed for a reason.
+      for (const person of people) {
+        const perKind = new Map();
+        for (const job of person.chores || []) {
+          const kind = kindOf.get(job.id);
+          perKind.set(kind, (perKind.get(kind) || 0) + 1);
+        }
+        assert.ok([...perKind.values()].some(n => n > 1), `run ${run}: ${person.id} has no duplicate kind: ${detail}`);
+      }
     }
   });
 

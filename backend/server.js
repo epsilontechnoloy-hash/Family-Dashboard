@@ -1531,8 +1531,10 @@ function choresClash(a, b) {
 // Deal the pool so each kid ends up with the same star total once their own
 // fixed chores (teeth, bed, instrument…) are counted, and so a kid doesn't end
 // up with two jobs of the same kind (two table jobs, say) at the same time of
-// day while another kid has room. Big chores go out first so the greedy can't
-// leave one kid holding the expensive ones.
+// day while another kid has room. When the pool outgrows the kinds — eight
+// morning jobs but only six kinds — a duplicate is the only way to an even day,
+// so the rebalance at the end allows one as a last resort. Big chores go out
+// first so the greedy can't leave one kid holding the expensive ones.
 function dealPoolToKids(pool, kids) {
   const seats = kids.map(kid => {
     const fixed = kid.chores || [];
@@ -1598,6 +1600,15 @@ function dealPoolToKids(pool, kids) {
   // to make the spread worse, so wherever this stops is no worse than the deal
   // it started from. Fixed chores never move, and removing a dealt chore can't
   // create a clash.
+  //
+  // A pool can also be bigger than the kinds can hold — eight morning jobs over
+  // six kinds — and then no clash-free even split exists at all. So a second
+  // pass runs afterwards that may hand a kid a duplicate kind, but only for a
+  // move that strictly narrows the spread; it takes no level move and no move
+  // that widens the gap. The clash-free pass gets first say and wins ties, so a
+  // duplicate is only chosen where it evens the day out. If even that pass
+  // can't get the totals to within a star, it is undone: a duplicate kind is
+  // not worth buying a day that is still lopsided.
   if (seats.length < 2) return;
   const mean = seats.reduce((sum, seat) => sum + seat.stars, 0) / seats.length;
   const costOf = values => {
@@ -1606,49 +1617,71 @@ function dealPoolToKids(pool, kids) {
     return [spread, squares];
   };
   const better = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-  const noWorse = (a, b) => better(a, b) || (a[0] === b[0] && a[1] === b[1]);
+  const noWorse = (a, b) => !better(b, a);
+  // Only the seats' star totals and their chore lists matter once the greedy is
+  // done: `kinds` and `count` steered the deal and are never read again.
+  const snapshot = () => seats.map(seat => ({
+    chores: seat.kid.chores.slice(),
+    held: seat.held.slice(),
+    dealt: seat.dealt.slice(),
+    stars: seat.stars,
+  }));
+  const restore = snap => snap.forEach((saved, i) => {
+    const seat = seats[i];
+    seat.kid.chores = saved.chores;
+    seat.held = saved.held;
+    seat.dealt = saved.dealt;
+    seat.stars = saved.stars;
+  });
 
-  let cost = costOf(seats.map(seat => seat.stars));
-  let sideways = 0;
-  const maxSteps = pool.length * seats.length * 2 + seats.length;
-  for (let step = 0; step < maxSteps && sideways <= seats.length * 2; step++) {
-    let best = null;
-    for (const from of seats) {
-      for (const chore of from.dealt) {
-        const value = Number(chore.stars) || 1;
-        for (const to of seats) {
-          if (to === from) continue;
-          if (to.held.some(existing => choresClash(existing, chore))) continue;
-          const projected = seats.map(seat => seat.stars);
-          projected[seats.indexOf(from)] -= value;
-          projected[seats.indexOf(to)] += value;
-          const next = costOf(projected);
-          if (!noWorse(next, cost)) continue;
-          if (!best || better(next, best.cost)) best = { chore, from, to, cost: next };
+  const rebalance = allowDuplicateKind => {
+    let cost = costOf(seats.map(seat => seat.stars));
+    let sideways = 0;
+    const maxSteps = pool.length * seats.length * 2 + seats.length;
+    for (let step = 0; step < maxSteps && sideways <= seats.length * 2; step++) {
+      let best = null;
+      for (const from of seats) {
+        for (const chore of from.dealt) {
+          const value = Number(chore.stars) || 1;
+          for (const to of seats) {
+            if (to === from) continue;
+            const clash = to.held.some(existing => choresClash(existing, chore));
+            if (clash && !allowDuplicateKind) continue;
+            const projected = seats.map(seat => seat.stars);
+            projected[seats.indexOf(from)] -= value;
+            projected[seats.indexOf(to)] += value;
+            const next = costOf(projected);
+            if (allowDuplicateKind ? next[0] >= cost[0] : !noWorse(next, cost)) continue;
+            const tied = best && next[0] === best.cost[0] && next[1] === best.cost[1];
+            if (!best || better(next, best.cost) || (tied && best.clash && !clash)) {
+              best = { chore, from, to, cost: next, clash };
+            }
+          }
         }
       }
+      if (!best) break;
+
+      const { chore, from, to } = best;
+      const value = Number(chore.stars) || 1;
+      from.kid.chores.splice(from.kid.chores.indexOf(chore), 1);
+      from.dealt.splice(from.dealt.indexOf(chore), 1);
+      from.held.splice(from.held.indexOf(chore), 1);
+      from.stars -= value;
+      to.kid.chores.push(chore);
+      to.dealt.push(chore);
+      to.held.push(chore);
+      to.stars += value;
+
+      sideways = better(best.cost, cost) ? 0 : sideways + 1;
+      cost = best.cost;
     }
-    if (!best) break;
+  };
 
-    const { chore, from, to } = best;
-    const value = Number(chore.stars) || 1;
-    const kind = choreKind(chore);
-    from.kid.chores.splice(from.kid.chores.indexOf(chore), 1);
-    from.dealt.splice(from.dealt.indexOf(chore), 1);
-    from.held.splice(from.held.indexOf(chore), 1);
-    from.stars -= value;
-    from.count -= 1;
-    if (kind) from.kinds.set(kind, Math.max(0, (from.kinds.get(kind) || 0) - 1));
-    to.kid.chores.push(chore);
-    to.dealt.push(chore);
-    to.held.push(chore);
-    to.stars += value;
-    to.count += 1;
-    if (kind) to.kinds.set(kind, (to.kinds.get(kind) || 0) + 1);
-
-    sideways = better(best.cost, cost) ? 0 : sideways + 1;
-    cost = best.cost;
-  }
+  rebalance(false);
+  const clashFree = snapshot();
+  rebalance(true);
+  const finalStars = seats.map(seat => seat.stars);
+  if (Math.max(...finalStars) - Math.min(...finalStars) > 1) restore(clashFree);
 }
 
 function randomizeWeeklyChores({ force = false } = {}) {
