@@ -5,7 +5,7 @@ import { needsFromPlan } from '../utils/pantryNeeds.mjs';
 import { toDateStr, getThreeWeekRanges, parseDateStr } from '../utils/weekDates';
 import Icon from './Icon';
 
-const EMPTY_DRAFT = { name: '', count: '', unit: '' };
+const EMPTY_DRAFT = { name: '', count: '', unit: '', size: '' };
 // Same window as the planner's toast: long enough to notice after looking back
 // at the row you just changed.
 const UNDO_WINDOW_MS = 8000;
@@ -46,6 +46,21 @@ export default function Pantry() {
   const undoTimer = useRef(null);
 
   useEffect(() => () => clearTimeout(undoTimer.current), []);
+
+  // Save goes disabled while it saves, which drops focus to the page — so a
+  // handler on the row stops hearing Escape. Watch the document while a row is
+  // open instead, so Escape cancels from anywhere.
+  useEffect(() => {
+    if (!editing) return;
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setEditing(null);
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [editing]);
 
   function rememberUndo(label, run) {
     clearTimeout(undoTimer.current);
@@ -107,6 +122,7 @@ export default function Pantry() {
         name,
         quantity: draft.count === '' ? null : draft.count,
         unit: draft.unit.trim(),
+        size: draft.size.trim(),
       });
       await refreshPantry();
       setDraft(EMPTY_DRAFT);
@@ -132,6 +148,7 @@ export default function Pantry() {
       name: item.name,
       count: typeof item.quantity === 'number' ? String(item.quantity) : '',
       unit: item.unit || '',
+      size: item.size || '',
     });
     setError('');
     setNotice('');
@@ -149,6 +166,7 @@ export default function Pantry() {
         name,
         quantity: editing.count === '' ? null : editing.count,
         unit: editing.unit.trim(),
+        size: editing.size.trim(),
       });
       await refreshPantry();
       setEditing(null);
@@ -160,9 +178,10 @@ export default function Pantry() {
     }
   }
 
+  // Enter in a field saves; on the buttons it is their own click, not a second
+  // save. Escape is watched on the document above.
   function editKey(e) {
-    if (e.key === 'Enter') saveEdit();
-    else if (e.key === 'Escape') setEditing(null);
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') saveEdit();
   }
 
   // A count is a shelf level, so stepping it is the whole edit: the row moves
@@ -267,6 +286,14 @@ export default function Pantry() {
           onChange={e => setDraft(prev => ({ ...prev, unit: e.target.value }))}
           onKeyDown={e => { if (e.key === 'Enter') addItem(); }}
         />
+        <input
+          style={s.addSmallInput}
+          type="text"
+          placeholder="Size (12 oz)"
+          value={draft.size}
+          onChange={e => setDraft(prev => ({ ...prev, size: e.target.value }))}
+          onKeyDown={e => { if (e.key === 'Enter') addItem(); }}
+        />
         <button style={s.addBtn} onClick={addItem} disabled={saving || !draft.name.trim()}>
           {saving ? 'Adding…' : 'Add'}
         </button>
@@ -287,7 +314,7 @@ export default function Pantry() {
             const counted = typeof item.quantity === 'number';
             if (editing && editing.id === item.id) {
               return (
-                <div key={item.id} style={s.editRow} role="group" aria-label={`Edit ${item.name}`}>
+                <div key={item.id} style={s.editRow} role="group" aria-label={`Edit ${item.name}`} onKeyDown={editKey}>
                   <input
                     style={s.addNameInput}
                     type="text"
@@ -295,7 +322,6 @@ export default function Pantry() {
                     value={editing.name}
                     autoFocus
                     onChange={e => setEditing(prev => ({ ...prev, name: e.target.value }))}
-                    onKeyDown={editKey}
                   />
                   <input
                     style={s.addSmallInput}
@@ -306,7 +332,6 @@ export default function Pantry() {
                     aria-label="Count"
                     value={editing.count}
                     onChange={e => setEditing(prev => ({ ...prev, count: e.target.value }))}
-                    onKeyDown={editKey}
                   />
                   <input
                     style={s.addSmallInput}
@@ -315,7 +340,14 @@ export default function Pantry() {
                     aria-label="Unit"
                     value={editing.unit}
                     onChange={e => setEditing(prev => ({ ...prev, unit: e.target.value }))}
-                    onKeyDown={editKey}
+                  />
+                  <input
+                    style={s.addSmallInput}
+                    type="text"
+                    placeholder="Size (12 oz)"
+                    aria-label="Size"
+                    value={editing.size}
+                    onChange={e => setEditing(prev => ({ ...prev, size: e.target.value }))}
                   />
                   <button style={s.addBtn} onClick={saveEdit} disabled={savingEdit || !editing.name.trim()}>
                     {savingEdit ? 'Saving…' : 'Save'}
@@ -347,6 +379,7 @@ export default function Pantry() {
                     </button>
                     <span style={s.countText}>
                       {item.quantity <= 0 ? 'none left' : `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`}
+                      {item.size ? ` (${item.size})` : ''}
                     </span>
                     <button
                       style={s.stepBtn}
@@ -357,7 +390,7 @@ export default function Pantry() {
                     </button>
                   </div>
                 ) : (
-                  <span style={s.haveText}>have it</span>
+                  <span style={s.haveText}>have it{item.size ? ` (${item.size})` : ''}</span>
                 )}
                 <button
                   style={s.stepBtn}

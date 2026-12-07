@@ -1430,16 +1430,19 @@ try {
       ],
     }));
 
-    const renamed = await post('/api/pantry/update', { id: 'p1', name: 'Chopped tomatoes', quantity: 2, unit: 'tins' });
+    const renamed = await post('/api/pantry/update', { id: 'p1', name: 'Chopped tomatoes', quantity: 2, unit: 'tins', size: '400 g' });
     assert.equal(renamed.status, 200);
-    assert.deepEqual((await get('/api/pantry')).items.map(i => [i.id, i.name, i.quantity, i.unit]), [
-      ['p1', 'Chopped tomatoes', 2, 'tins'],
-      ['p2', 'Cumin', null, ''],
+    assert.deepEqual((await get('/api/pantry')).items.map(i => [i.id, i.name, i.quantity, i.unit, i.size]), [
+      ['p1', 'Chopped tomatoes', 2, 'tins', '400 g'],
+      ['p2', 'Cumin', null, '', undefined],
     ], 'only the edited row changes');
 
-    // A cleared count means "some in the cupboard", not "none left".
-    assert.equal((await post('/api/pantry/update', { id: 'p1', name: 'Chopped tomatoes', quantity: '', unit: '' })).status, 200);
-    assert.equal((await get('/api/pantry')).items.find(i => i.id === 'p1').quantity, null);
+    // A cleared count means "some in the cupboard", not "none left", and the
+    // package size survives it.
+    assert.equal((await post('/api/pantry/update', { id: 'p1', name: 'Chopped tomatoes', quantity: '', unit: '', size: '400 g' })).status, 200);
+    const kept = (await get('/api/pantry')).items.find(i => i.id === 'p1');
+    assert.equal(kept.quantity, null);
+    assert.equal(kept.size, '400 g');
 
     // A name that already exists is refused instead of merging the two rows.
     assert.equal((await post('/api/pantry/update', { id: 'p1', name: 'cumin', quantity: 1, unit: '' })).status, 409);
@@ -1448,10 +1451,40 @@ try {
     assert.equal((await post('/api/pantry/update', { id: 'missing', name: 'Salt', quantity: 1, unit: '' })).status, 404);
     assert.equal((await post('/api/pantry/update', { id: 'p1', name: '  ', quantity: 1, unit: '' })).status, 400);
 
-    // A new row normalizes its count through the same helper.
-    const added = await post('/api/pantry/add', { name: 'Beans', quantity: '4', unit: 'cans' });
+    // A new row normalizes its count through the same helper, and keeps its size.
+    const added = await post('/api/pantry/add', { name: 'Beans', quantity: '4', unit: 'cans', size: '400 g' });
     assert.equal(added.status, 200);
     assert.equal(added.body.added[0].quantity, 4);
+    assert.equal(added.body.added[0].size, '400 g');
+  });
+
+  await test('editing a shopping-list row changes its name, amount, unit and size', async () => {
+    fs.writeFileSync(path.join(dataDir, 'shopping-list.json'), JSON.stringify({ items: [
+      { id: 's1', name: 'Milk', amount: '2', unit: 'bottles', size: '', checked: false, mealSource: 'General' },
+      { id: 's2', name: 'Bread', amount: null, unit: '', checked: false, mealSource: 'General' },
+    ] }));
+
+    const edited = await post('/api/shopping-list/update', { id: 's1', name: 'Oat milk', amount: '3', unit: 'cartons', size: '1 L' });
+    assert.equal(edited.status, 200);
+    assert.deepEqual((await get('/api/shopping-list')).items.map(i => [i.id, i.name, i.amount, i.unit, i.size]), [
+      ['s1', 'Oat milk', '3', 'cartons', '1 L'],
+      ['s2', 'Bread', null, '', undefined],
+    ], 'only the edited row changes');
+
+    // Blank fields clear rather than keeping the old text.
+    assert.equal((await post('/api/shopping-list/update', { id: 's1', name: 'Oat milk', amount: '', unit: '', size: '' })).status, 200);
+    const cleared = (await get('/api/shopping-list')).items.find(i => i.id === 's1');
+    assert.deepEqual([cleared.amount, cleared.unit, cleared.size], [null, '', '']);
+    assert.equal((await post('/api/shopping-list/update', { id: 'missing', name: 'X' })).status, 404);
+    assert.equal((await post('/api/shopping-list/update', { id: 's1', name: ' ' })).status, 400);
+
+    // Buying a sized item keeps that size on the pantry row.
+    fs.writeFileSync(path.join(dataDir, 'pantry.json'), JSON.stringify({ items: [] }));
+    fs.writeFileSync(path.join(dataDir, 'shopping-list.json'), JSON.stringify({ items: [
+      { id: 's3', name: 'Chopped tomatoes', amount: '2', unit: 'cans', size: '400 g', checked: true, mealSource: 'General' },
+    ] }));
+    assert.equal((await post('/api/shopping-list/to-pantry', {})).status, 200);
+    assert.equal((await get('/api/pantry')).items.find(i => i.name === 'Chopped tomatoes').size, '400 g');
   });
 } finally {
   child.kill('SIGTERM');

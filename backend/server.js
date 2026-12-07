@@ -4004,6 +4004,7 @@ app.post('/api/shopping-list/add', (req, res) => {
     name: ing.name,
     amount: ing.amount ?? null,
     unit: ing.unit || '',
+    size: String(ing.size || '').trim(),
     checked: false,
     mealSource: mealSource || 'General',
   }));
@@ -4011,6 +4012,26 @@ app.post('/api/shopping-list/add', (req, res) => {
   data.items.push(...added);
   writeJSON(FILES.shoppingList, data);
   res.json({ ok: true, items: added });
+});
+
+// A list row is free text all the way down: name, how many, the unit and the
+// package size a recipe is likely calling for ("12 oz"). Blank fields clear.
+app.post('/api/shopping-list/update', (req, res) => {
+  const { id, name, amount, unit, size } = req.body;
+  const data = readJSON(FILES.shoppingList, { items: [] });
+  const item = data.items.find(i => i.id === id);
+  if (!item) return res.status(404).json({ error: 'Item not found' });
+
+  const label = String(name || '').trim().replace(/\s+/g, ' ');
+  if (!label) return res.status(400).json({ error: 'Give the item a name.' });
+
+  const trimmedAmount = amount === null || amount === undefined ? '' : String(amount).trim();
+  item.name = label;
+  item.amount = trimmedAmount || null;
+  item.unit = String(unit || '').trim();
+  item.size = String(size || '').trim().replace(/\s+/g, ' ');
+  writeJSON(FILES.shoppingList, data);
+  res.json({ ok: true, item });
 });
 
 app.post('/api/shopping-list/toggle', (req, res) => {
@@ -4077,18 +4098,24 @@ function pantryAdd(data, entry) {
 
   const key = pantryKey(label);
   const unit = String(given.unit || '').trim();
+  // How big one package is ("12 oz", "1 L"), so a later shop can compare it
+  // with what a recipe asks for. Free text for the same reason amounts are.
+  const size = String(given.size || '').trim().replace(/\s+/g, ' ');
   const quantity = pantryQuantity(given.quantity);
 
   const existing = data.items.find(item => pantryKey(item.name) === key);
   if (existing) {
     if (quantity === null) return { item: existing, created: false, updated: false };
-    const updated = existing.quantity !== quantity || !!(unit && existing.unit !== unit);
+    const updated = existing.quantity !== quantity
+      || !!(unit && existing.unit !== unit)
+      || !!(size && existing.size !== size);
     existing.quantity = quantity;
     if (unit) existing.unit = unit;
+    if (size) existing.size = size;
     return { item: existing, created: false, updated };
   }
 
-  const item = { id: `p${Date.now()}${Math.random().toString(36).slice(2, 6)}`, name: label, quantity, unit, addedAt: toDateStr(new Date()) };
+  const item = { id: `p${Date.now()}${Math.random().toString(36).slice(2, 6)}`, name: label, quantity, unit, size, addedAt: toDateStr(new Date()) };
   data.items.push(item);
   return { item, created: true, updated: false };
 }
@@ -4118,7 +4145,7 @@ app.post('/api/pantry/add', (req, res) => {
 // and a name that is already there is a mistake worth saying out loud rather
 // than silently merging the two rows.
 app.post('/api/pantry/update', (req, res) => {
-  const { id, name, quantity, unit } = req.body;
+  const { id, name, quantity, unit, size } = req.body;
   const data = readJSON(FILES.pantry, { items: [] });
   const item = data.items.find(entry => entry.id === id);
   if (!item) return res.status(404).json({ error: 'Item not found' });
@@ -4134,6 +4161,7 @@ app.post('/api/pantry/update', (req, res) => {
   item.name = label;
   item.quantity = pantryQuantity(quantity);
   item.unit = String(unit || '').trim();
+  item.size = String(size || '').trim().replace(/\s+/g, ' ');
   writeJSON(FILES.pantry, data);
   res.json({ ok: true, item });
 });
@@ -4196,8 +4224,9 @@ app.post('/api/shopping-list/to-pantry', (req, res) => {
   const moved = [];
   const alreadyHad = [];
   for (const entry of list.items.filter(item => item.checked)) {
-    // Bought items are stock, not a count: the list's amount is free text.
-    const result = pantryAdd(pantry, entry.name);
+    // Bought items are stock, not a count: the list's amount is free text. The
+    // package size is worth keeping, though — that is what the shelf holds.
+    const result = pantryAdd(pantry, { name: entry.name, size: entry.size });
     if (!result) continue;
     if (result.created) moved.push(result.item.name);
     else alreadyHad.push(result.item.name);

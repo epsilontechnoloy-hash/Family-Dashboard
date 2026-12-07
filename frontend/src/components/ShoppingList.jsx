@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
+import Icon from './Icon';
 
 export default function ShoppingList() {
   const isDark = useIsDarkTheme();
@@ -10,13 +11,31 @@ export default function ShoppingList() {
   const [people, setPeople] = useState([]);
   const [newItemName, setNewItemName] = useState('');
   const [newItemAmount, setNewItemAmount] = useState('');
+  const [newItemSize, setNewItemSize] = useState('');
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(null); // { id, name, amount, unit, size }
+  const [savingEdit, setSavingEdit] = useState(false);
   const [notice, setNotice] = useState('');
 
   useEffect(() => { refresh(); }, []);
   useEffect(() => {
     api.people().then(res => setPeople(res.people || [])).catch(console.error);
   }, []);
+
+  // Save goes disabled while it saves, which drops focus to the page — so a
+  // handler on the row stops hearing Escape. Watch the document while a row is
+  // open instead, so Escape cancels from anywhere.
+  useEffect(() => {
+    if (!editing) return;
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setEditing(null);
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [editing]);
 
   function refresh() {
     api.getShoppingList().then(setData).catch(console.error);
@@ -63,15 +82,56 @@ export default function ShoppingList() {
     setAdding(true);
     try {
       await api.addToShoppingList(
-        [{ name: newItemName.trim(), amount: newItemAmount.trim() || '', unit: '' }],
+        [{ name: newItemName.trim(), amount: newItemAmount.trim() || '', unit: '', size: newItemSize.trim() }],
         'General'
       );
       setNewItemName('');
       setNewItemAmount('');
+      setNewItemSize('');
       refresh();
     } finally {
       setAdding(false);
     }
+  }
+
+  // A row's pencil opens it in place. Escape cancels from anywhere in the row,
+  // including the Save button after a failed save.
+  function startEdit(item) {
+    setEditing({
+      id: item.id,
+      name: item.name,
+      amount: item.amount ?? '',
+      unit: item.unit || '',
+      size: item.size || '',
+    });
+    setNotice('');
+  }
+
+  async function saveEdit() {
+    if (!editing || savingEdit) return;
+    const name = editing.name.trim();
+    if (!name) return;
+    setSavingEdit(true);
+    try {
+      await api.updateShoppingItem({
+        id: editing.id,
+        name,
+        amount: editing.amount.trim(),
+        unit: editing.unit.trim(),
+        size: editing.size.trim(),
+      });
+      setEditing(null);
+      refresh();
+    } catch (err) {
+      setNotice(err.message || 'That did not save.');
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  // Enter in a field saves. Escape is watched on the document above.
+  function editKey(e) {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') saveEdit();
   }
 
   if (!data) return <div style={s.empty}>Loading shopping list…</div>;
@@ -115,6 +175,14 @@ export default function ShoppingList() {
           onChange={e => setNewItemAmount(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') addManualItem(); }}
         />
+        <input
+          style={s.addAmountInput}
+          type="text"
+          placeholder="Size (12 oz)"
+          value={newItemSize}
+          onChange={e => setNewItemSize(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') addManualItem(); }}
+        />
         <button style={s.addBtn} onClick={addManualItem} disabled={adding || !newItemName.trim()}>
           {adding ? 'Adding…' : 'Add'}
         </button>
@@ -134,23 +202,75 @@ export default function ShoppingList() {
                 {mealSource || 'Other'}
               </div>
               <div style={s.itemList}>
-                {items.map(item => (
-                  <label key={item.id} style={s.item}>
+                {items.map(item => editing && editing.id === item.id ? (
+                  <div key={item.id} style={s.editRow} role="group" aria-label={`Edit ${item.name}`} onKeyDown={editKey}>
                     <input
-                      type="checkbox"
-                      checked={item.checked}
-                      onChange={() => toggle(item.id)}
-                      style={{ ...s.checkbox, ...(personColor ? { accentColor: personColor } : {}) }}
+                      style={s.addNameInput}
+                      type="text"
+                      aria-label="Item name"
+                      value={editing.name}
+                      autoFocus
+                      onChange={e => setEditing(prev => ({ ...prev, name: e.target.value }))}
                     />
-                    <span style={{ ...s.itemName, ...(item.checked ? s.itemChecked : {}) }}>
-                      {item.name}
-                      {(item.amount || item.unit) && (
-                        <span style={s.itemQty}>
-                          {' '}— {item.amount ?? ''} {item.unit || ''}
-                        </span>
-                      )}
-                    </span>
-                  </label>
+                    <input
+                      style={s.addAmountInput}
+                      type="text"
+                      placeholder="Qty"
+                      aria-label="Qty"
+                      value={editing.amount}
+                      onChange={e => setEditing(prev => ({ ...prev, amount: e.target.value }))}
+                    />
+                    <input
+                      style={s.smallInput}
+                      type="text"
+                      placeholder="Unit"
+                      aria-label="Unit"
+                      value={editing.unit}
+                      onChange={e => setEditing(prev => ({ ...prev, unit: e.target.value }))}
+                    />
+                    <input
+                      style={s.smallInput}
+                      type="text"
+                      placeholder="Size (12 oz)"
+                      aria-label="Size"
+                      value={editing.size}
+                      onChange={e => setEditing(prev => ({ ...prev, size: e.target.value }))}
+                    />
+                    <button style={s.addBtn} onClick={saveEdit} disabled={savingEdit || !editing.name.trim()}>
+                      {savingEdit ? 'Saving…' : 'Save'}
+                    </button>
+                    <button style={s.clearBtn} onClick={() => setEditing(null)} disabled={savingEdit}>
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <div key={item.id} style={s.item}>
+                    <label style={s.itemLabel}>
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={() => toggle(item.id)}
+                        style={{ ...s.checkbox, ...(personColor ? { accentColor: personColor } : {}) }}
+                      />
+                      <span style={{ ...s.itemName, ...(item.checked ? s.itemChecked : {}) }}>
+                        {item.name}
+                        {(item.amount || item.unit) && (
+                          <span style={s.itemQty}>
+                            {' '}— {item.amount ?? ''} {item.unit || ''}
+                          </span>
+                        )}
+                        {item.size && <span style={s.itemQty}> ({item.size})</span>}
+                      </span>
+                    </label>
+                    <button
+                      style={s.editBtn}
+                      onClick={() => startEdit(item)}
+                      title={`Edit ${item.name}`}
+                      aria-label={`Edit ${item.name}`}
+                    >
+                      <Icon name="pencil" size={14} />
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -213,8 +333,22 @@ const s = {
   },
   itemList: { display: 'flex', flexDirection: 'column', gap: rem(4) },
   item: {
-    display: 'flex', alignItems: 'center', gap: rem(10), padding: rem('7px 4px'),
-    cursor: 'pointer', borderRadius: 6,
+    display: 'flex', alignItems: 'center', gap: rem(6), padding: rem('7px 4px'), borderRadius: 6,
+  },
+  itemLabel: {
+    display: 'flex', alignItems: 'center', gap: rem(10), cursor: 'pointer', flex: 1, minWidth: 0,
+  },
+  editBtn: {
+    width: rem(26), height: rem(26), display: 'flex', alignItems: 'center', justifyContent: 'center',
+    borderRadius: 7, border: '0.5px solid var(--border)', background: 'var(--bg)',
+    color: 'var(--text-2)', cursor: 'pointer', padding: 0, flexShrink: 0,
+  },
+  editRow: {
+    display: 'flex', gap: rem(8), flexWrap: 'wrap', alignItems: 'center', padding: rem('7px 4px'),
+  },
+  smallInput: {
+    width: 100, padding: rem('9px 12px'), borderRadius: 8, border: '1px solid var(--border-md)',
+    fontSize: rem(15), background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
   },
   checkbox: { width: 19, height: 19, flexShrink: 0, cursor: 'pointer' },
   itemName: { fontSize: rem(15), color: 'var(--text-1)' },
