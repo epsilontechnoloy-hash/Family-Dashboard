@@ -225,15 +225,12 @@ export default function Pantry() {
     setAddingToShopping(true);
     setError('');
     try {
+      // A known shop pack sets both the quantity and the size; otherwise the
+      // recipe amount is a first guess at the pack.
       const res = await api.addToShoppingList(
-        toAdd.map(need => ({
-          name: need.name,
-          amount: need.amount,
-          unit: need.unit,
-          // The recipe amount is a first guess at the package size; it can be
-          // changed to what the shop sells once the row is on the list.
-          size: amountText(need),
-        })),
+        toAdd.map(need => need.packs
+          ? { name: need.name, amount: need.packs, unit: '', size: need.packSize }
+          : { name: need.name, amount: need.amount, unit: need.unit, size: amountText(need) }),
         'Meal plan'
       );
       const addedIds = (res.items || []).map(item => item.id);

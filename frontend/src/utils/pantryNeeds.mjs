@@ -192,24 +192,22 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
 
   // Sizes only decide once every meal has been counted: 300 g + 200 g is one
   // 500 g question, not two smaller ones.
-  const needs = [...wanted.values()]
-    .filter(need => {
-      const pantryItem = stock.get(normalizeName(need.name));
-      return !(pantryItem && coversNeed(pantryItem, need));
-    })
-    .map(({ name, amount, unit, measure, onList, meals }) => {
-      const need = { name, amount, unit, onList, meals };
-      // The shop's pack is what is still short: say how many of them to buy.
-      const item = stock.get(normalizeName(name));
-      const pack = parseMeasure(item?.size);
-      if (measure && pack && pack.family === measure.family) {
-        const short = measure.total - item.quantity * pack.total;
-        need.packs = Math.ceil((short - 1e-9) / pack.total);
-        need.packSize = String(item.size).trim();
-      }
-      return need;
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const needs = [];
+  for (const need of wanted.values()) {
+    const item = stock.get(normalizeName(need.name));
+    if (item && coversNeed(item, need)) continue;
+
+    const entry = { name: need.name, amount: need.amount, unit: need.unit, onList: need.onList, meals: need.meals };
+    // The shop's pack is what is still short: say how many of them to buy.
+    const pack = parseMeasure(item?.size);
+    if (need.measure && pack && pack.family === need.measure.family && typeof item.quantity === 'number') {
+      const short = need.measure.total - item.quantity * pack.total;
+      entry.packs = Math.ceil((short - 1e-9) / pack.total);
+      entry.packSize = String(item.size).trim();
+    }
+    needs.push(entry);
+  }
+  needs.sort((a, b) => a.name.localeCompare(b.name));
 
   return { needs, skipped, planned, checked };
 }
