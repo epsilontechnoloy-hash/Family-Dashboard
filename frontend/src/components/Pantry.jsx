@@ -258,7 +258,7 @@ export default function Pantry() {
           {planned === 0
             ? 'No meals planned for the next few weeks.'
             : checked === 0
-              ? 'Nothing to buy yet — none of the planned meals has a recipe to check against.'
+              ? 'Nothing to buy yet — no planned meal needs checking against the pantry.'
               : 'Nothing to buy for the next few weeks.'}
         </div>
       ) : (

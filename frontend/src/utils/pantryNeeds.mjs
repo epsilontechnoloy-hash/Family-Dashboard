@@ -32,8 +32,8 @@ export function normalizeName(name) {
 // Returns the ingredients still to buy, each naming the nights that want it,
 // plus the meals that couldn't be covered at all so the page can say so
 // instead of quietly promising a complete list. `planned` and `checked` count
-// the nights that were looked at and the nights that had a recipe to compare,
-// so an empty list can say why it's empty rather than "nothing to buy".
+// the meals on the plan and the ones that had a recipe to compare, so an empty
+// list can say why it's empty rather than "nothing to buy".
 export function needsFromPlan({ days, library = [], pantry = [], shopping = [], fromDate, toDate }) {
   const recipes = new Map(
     (library || []).map(meal => [String(meal.name || '').trim().toLowerCase(), meal])
@@ -62,10 +62,10 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
   for (const date of dates) {
     const day = days[date] || {};
     for (const mealName of day.meals || []) {
+      planned += 1;
       // Leftovers or takeaway: nothing was cooked from a recipe, so nothing
       // is asked for — and it isn't "uncovered" either, it was a choice.
       if (day.mealData && day.mealData[mealName] && day.mealData[mealName].noPantry) continue;
-      planned += 1;
 
       const recipe = recipes.get(String(mealName || '').trim().toLowerCase());
       if (!recipe) {

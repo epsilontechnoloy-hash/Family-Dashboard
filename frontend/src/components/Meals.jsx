@@ -610,7 +610,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   // Cooking takes one of each counted ingredient off the pantry and reports
   // what moved; the day itself doesn't change. Undo sends the old counts back
   // to add, and a supplied count wins, so the shelf ends up exactly as it was.
-  function handleCooked(date, mealName, res) {
+  function handleCooked(res) {
     const taken = res.taken || [];
     const kept = res.kept || [];
     setDetailTarget(null);
@@ -714,7 +714,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
           onRemove={detailTarget.isPast ? undefined : () => removeFromDay(detailTarget.date, detailTarget.mealName)}
           noPantry={Boolean(data.days[detailTarget.date]?.mealData?.[detailTarget.mealName]?.noPantry)}
           onToggleNoPantry={detailTarget.isPast ? undefined : next => setNoPantry(detailTarget.date, detailTarget.mealName, next)}
-          onCooked={detailTarget.isPast ? undefined : res => handleCooked(detailTarget.date, detailTarget.mealName, res)}
+          onCooked={detailTarget.isPast ? undefined : handleCooked}
         />
       )}
 

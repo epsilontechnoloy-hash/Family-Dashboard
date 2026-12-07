@@ -17,7 +17,7 @@ function formatNoteDate(dateStr) {
 // meal belongs to a specific day. The Library opens the same modal without a
 // day in context, so those actions stay hidden there — as do `onCooked` and
 // `onToggleNoPantry`, which change this dinner's pantry rather than a recipe.
-export default function RecipeDetailModal({ date, mealName, onClose, onRated, startExpanded = false, hideSourceLink = false, moveDays, onMove, onRemove, noPantry = false, onToggleNoPantry, onCooked }) {
+export default function RecipeDetailModal({ date, mealName, onClose, onRated, startExpanded = false, hideSourceLink = false, moveDays, onMove, onRemove, noPantry, onToggleNoPantry, onCooked }) {
   const [full, setFull] = useState(undefined); // undefined = loading, null = not found
   const [stars, setStars] = useState(0);
   const [note, setNote] = useState('');
