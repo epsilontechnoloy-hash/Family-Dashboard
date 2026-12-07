@@ -38,7 +38,8 @@ export default function Pantry() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   // The two one-tap actions here (removing a row, "Add all") both change
-  // something outside this page, so each leaves one Undo behind.
+  // something outside this page, so each leaves one Undo behind — the newest
+  // replaces the one before, as in the planner.
   const [undo, setUndo] = useState(null); // { label, run }
   const undoTimer = useRef(null);
 

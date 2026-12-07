@@ -246,8 +246,9 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   // lands on the neighbouring day, a slot nudged by the wrong arrow key, a
   // meal removed from a day — so the days a gesture touched are kept as they
   // were and one Undo puts them back. Only the newest gesture is kept.
-  const [undo, setUndo] = useState(null); // { label, before: { date: { meals, mealSlots } } }
+  const [undo, setUndo] = useState(null); // { label, before: { date: { meals, mealSlots } }, restore, missing }
   const undoTimerRef = useRef(null);
+  const [addingMissing, setAddingMissing] = useState(false);
 
   useEffect(() => () => {
     if (autoScrollRef.current.raf) cancelAnimationFrame(autoScrollRef.current.raf);
@@ -632,9 +633,11 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
   }
 
   // Skipping what is already on the list keeps the same rule the pantry page
-  // uses, so cooking the same dinner twice doesn't double the row.
+  // uses, so cooking the same dinner twice doesn't double the row. The add
+  // route appends, so a double tap would otherwise add everything twice.
   async function addMissingToList() {
-    if (!undo || !undo.missing || !undo.missing.length) return;
+    if (!undo || !undo.missing || !undo.missing.length || addingMissing) return;
+    setAddingMissing(true);
     try {
       const list = await api.getShoppingList();
       const listed = new Set((list.items || []).map(item => normalizeName(item.name)));
@@ -648,6 +651,8 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
       setUndo(prev => (prev ? { ...prev, missingAdded: true } : prev));
     } catch (err) {
       console.error(err);
+    } finally {
+      setAddingMissing(false);
     }
   }
 
@@ -758,7 +763,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
             undo.missingAdded ? (
               <span style={s.undoToastDone}>On the shopping list</span>
             ) : (
-              <button style={s.undoToastAlt} onClick={addMissingToList}>
+              <button style={s.undoToastAlt} onClick={addMissingToList} disabled={addingMissing}>
                 Add {undo.missing.length} to list
               </button>
             )

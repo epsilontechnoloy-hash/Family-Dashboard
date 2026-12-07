@@ -3964,10 +3964,9 @@ app.post('/api/shopping-list/clear', (req, res) => {
 
 // Undo for "Add all": take back the rows that were just added, by id, so a
 // stray tap doesn't leave a dozen items on the list. Only those ids go — a row
-// added earlier, or ticked since, is left alone.
+// added earlier was never in the set.
 app.post('/api/shopping-list/remove', (req, res) => {
-  const given = Array.isArray(req.body.ids) ? req.body.ids : [req.body.id];
-  const ids = new Set(given.filter(Boolean).map(String));
+  const ids = new Set((Array.isArray(req.body.ids) ? req.body.ids : []).filter(Boolean).map(String));
   const data = readJSON(FILES.shoppingList, { items: [] });
   const before = data.items.length;
   data.items = data.items.filter(item => !ids.has(item.id));
