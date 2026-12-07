@@ -823,17 +823,24 @@ try {
         { id: 'kid3', name: 'Kid 3', color: '#16a34a', type: 'child' },
       ],
     }));
-    // Fixed chores are worth 2, 3 and 4 stars; the pool is three 1-star jobs, so
-    // an even day is 4 stars each (and kid 3 needs none of the pool).
+    // Fixed chores are worth 1, 2 and 4 stars; the pool is five 1-star jobs, so
+    // an even day is 4 stars each: kid 1 takes three of the pool, kid 2 two and
+    // kid 3 none. The pool names match no chore kind, so a same-kind clash can
+    // never override the star order, and stars or chore count decide every
+    // placement — the random tie-break only ever sees two identical seats. That
+    // keeps this run the same every time; the 30-run test below is where the
+    // kind rules and the clash fallback get exercised.
     fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify({
       people: [
-        { id: 'kid1', totalStars: 0, chores: [chore('k1a', 'Make bed', 2)] },
-        { id: 'kid2', totalStars: 0, chores: [chore('k2a', 'Brush teeth', 3)] },
+        { id: 'kid1', totalStars: 0, chores: [chore('k1a', 'Make bed', 1)] },
+        { id: 'kid2', totalStars: 0, chores: [chore('k2a', 'Brush teeth', 2)] },
         { id: 'kid3', totalStars: 0, chores: [
           chore('k3a', 'Practice violin', 4),
-          chore('p1', 'Set the table', 1, true),
-          chore('p2', 'Clean table', 1, true),
-          chore('p3', 'Sweep floor', 1, true),
+          chore('p1', 'Water plants', 1, true),
+          chore('p2', 'Feed the cat', 1, true),
+          chore('p3', 'Dust shelves', 1, true),
+          chore('p4', 'Sort the mail', 1, true),
+          chore('p5', 'Water the garden', 1, true),
         ] },
       ],
       upForGrabs: [],
@@ -850,7 +857,9 @@ try {
     assert.ok(names[0].includes('Make bed'));
     assert.ok(names[1].includes('Brush teeth'));
     assert.ok(names[2].includes('Practice violin'));
-    assert.equal(names.flat().filter(n => ['Set the table', 'Clean table', 'Sweep floor'].includes(n)).length, 3);
+    // The kid with the fewest fixed stars carries most of the pool.
+    const dealt = ['Water plants', 'Feed the cat', 'Dust shelves', 'Sort the mail', 'Water the garden'];
+    assert.deepEqual(names.map(list => list.filter(n => dealt.includes(n)).length), [3, 2, 0]);
   });
 
   await test('randomize spreads same-kind chores so table and floor jobs do not pile up', async () => {
