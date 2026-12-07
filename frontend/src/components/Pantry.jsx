@@ -46,10 +46,20 @@ export default function Pantry() {
   // replaces the one before, as in the planner.
   const [undo, setUndo] = useState(null); // { label, run }
   const undoTimer = useRef(null);
+  const [focusId, setFocusId] = useState(null);
+  const rowRefs = useRef(new Map());
 
   useEffect(() => () => clearTimeout(undoTimer.current), []);
 
-  useEscapeToClear(editing, setEditing);
+  // Save and Escape both take focus off the row; put it back on the name so
+  // another edit can start without tabbing from the top of the page.
+  useEffect(() => {
+    if (editing || !focusId) return;
+    rowRefs.current.get(focusId)?.focus();
+    setFocusId(null);
+  }, [editing, focusId]);
+
+  useEscapeToClear(editing, () => closeEditor(editing?.id));
 
   function rememberUndo(label, run) {
     clearTimeout(undoTimer.current);
@@ -129,6 +139,11 @@ export default function Pantry() {
     }
   }
 
+  function closeEditor(id) {
+    setFocusId(id);
+    setEditing(null);
+  }
+
   // The row's name opens the editor. A blank count means "some in the cupboard"
   // rather than zero, the same rule the add form uses.
   function startEdit(item) {
@@ -158,7 +173,7 @@ export default function Pantry() {
         size: editing.size.trim(),
       });
       await refreshPantry();
-      setEditing(null);
+      closeEditor(editing.id);
       setNotice(`${name} updated.`);
     } catch (err) {
       report(err);
@@ -285,7 +300,7 @@ export default function Pantry() {
         <input
           style={s.addSmallInput}
           type="text"
-          placeholder="Size (12 oz)"
+          placeholder="Size per pack (12 oz)"
           value={draft.size}
           onChange={e => setDraft(prev => ({ ...prev, size: e.target.value }))}
           onKeyDown={e => { if (e.key === 'Enter') addItem(); }}
@@ -341,15 +356,15 @@ export default function Pantry() {
                   <input
                     style={s.addSmallInput}
                     type="text"
-                    placeholder="Size (12 oz)"
-                    aria-label="Size"
+                    placeholder="Size per pack (12 oz)"
+                    aria-label="Size per pack"
                     value={editing.size}
                     onChange={e => setEditing(prev => ({ ...prev, size: e.target.value }))}
                   />
                   <button style={s.addBtn} onClick={saveEdit} disabled={savingEdit || !editing.name.trim()}>
                     {savingEdit ? 'Saving…' : 'Save'}
                   </button>
-                  <button style={s.addAllBtn} onClick={() => setEditing(null)} disabled={savingEdit}>
+                  <button style={s.addAllBtn} onClick={() => closeEditor(editing.id)} disabled={savingEdit}>
                     Cancel
                   </button>
                 </div>
@@ -359,6 +374,10 @@ export default function Pantry() {
               <div key={item.id} style={s.row}>
                 <button
                   style={s.nameBtn}
+                  ref={el => {
+                    if (el) rowRefs.current.set(item.id, el);
+                    else rowRefs.current.delete(item.id);
+                  }}
                   onClick={() => startEdit(item)}
                   title={`Edit ${item.name}`}
                 >
@@ -375,8 +394,11 @@ export default function Pantry() {
                       <Icon name="minus" size={14} />
                     </button>
                     <span style={s.countText}>
-                      {item.quantity <= 0 ? 'none left' : `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`}
-                      {sizeText}
+                      {item.quantity <= 0
+                        ? 'none left'
+                        : item.size
+                          ? `${item.quantity} × ${item.size}${item.unit ? ` ${item.unit}` : ''}`
+                          : `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`}
                     </span>
                     <button
                       style={s.stepBtn}

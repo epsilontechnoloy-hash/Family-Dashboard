@@ -1,5 +1,5 @@
 import { rem } from '../ui/scale';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
@@ -17,6 +17,8 @@ export default function ShoppingList() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null); // { id, name, amount, unit, size }
   const [savingEdit, setSavingEdit] = useState(false);
+  const [focusId, setFocusId] = useState(null);
+  const rowRefs = useRef(new Map());
   const [notice, setNotice] = useState('');
 
   useEffect(() => { refresh(); }, []);
@@ -24,7 +26,17 @@ export default function ShoppingList() {
     api.people().then(res => setPeople(res.people || [])).catch(console.error);
   }, []);
 
-  useEscapeToClear(editing, setEditing);
+  // Save and Escape both take focus off the row; put it back on the pencil so
+  // another edit can start without tabbing from the top of the page.
+  useEffect(() => {
+    if (editing || !focusId) return;
+    rowRefs.current.get(focusId)?.focus();
+    setFocusId(null);
+  }, [editing, focusId]);
+
+  useEscapeToClear(editing, () => {
+    if (editing) closeEditor(editing.id);
+  });
 
   function refresh() {
     api.getShoppingList().then(setData).catch(console.error);
@@ -83,6 +95,11 @@ export default function ShoppingList() {
     }
   }
 
+  function closeEditor(id) {
+    setFocusId(id);
+    setEditing(null);
+  }
+
   // A row's pencil opens it in place. Escape cancels from anywhere in the row,
   // including the Save button after a failed save.
   function startEdit(item) {
@@ -109,7 +126,7 @@ export default function ShoppingList() {
         unit: editing.unit.trim(),
         size: editing.size.trim(),
       });
-      setEditing(null);
+      closeEditor(editing.id);
       refresh();
     } catch (err) {
       setNotice(err.message || 'That did not save.');
@@ -167,7 +184,7 @@ export default function ShoppingList() {
         <input
           style={s.addAmountInput}
           type="text"
-          placeholder="Size (12 oz)"
+          placeholder="Size per pack (12 oz)"
           value={newItemSize}
           onChange={e => setNewItemSize(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') addManualItem(); }}
@@ -220,15 +237,15 @@ export default function ShoppingList() {
                     <input
                       style={s.smallInput}
                       type="text"
-                      placeholder="Size (12 oz)"
-                      aria-label="Size"
+                      placeholder="Size per pack (12 oz)"
+                      aria-label="Size per pack"
                       value={editing.size}
                       onChange={e => setEditing(prev => ({ ...prev, size: e.target.value }))}
                     />
                     <button style={s.addBtn} onClick={saveEdit} disabled={savingEdit || !editing.name.trim()}>
                       {savingEdit ? 'Saving…' : 'Save'}
                     </button>
-                    <button style={s.clearBtn} onClick={() => setEditing(null)} disabled={savingEdit}>
+                    <button style={s.clearBtn} onClick={() => closeEditor(editing.id)} disabled={savingEdit}>
                       Cancel
                     </button>
                   </div>
@@ -252,6 +269,10 @@ export default function ShoppingList() {
                     </label>
                     <button
                       style={s.editBtn}
+                      ref={el => {
+                        if (el) rowRefs.current.set(item.id, el);
+                        else rowRefs.current.delete(item.id);
+                      }}
                       onClick={() => startEdit(item)}
                       title={`Edit ${item.name}`}
                       aria-label={`Edit ${item.name}`}

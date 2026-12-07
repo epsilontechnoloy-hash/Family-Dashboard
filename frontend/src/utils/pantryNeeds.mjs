@@ -21,6 +21,47 @@ const LEADING_QUANTITY = /^\s*\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?(?:\s*[-–]\s*\d+(
 const MULTIPLIER = /^[x×]\s+/i;
 const LEADING_UNIT = /^(?:tablespoons?|teaspoons?|tbsp|tsp|cups?|grams?|kg|ml|oz|lbs?|pounds?|ounces?|litres?|liters?|cans?|tins?|cloves?|pinch(?:es)?|slices?|sprigs?|stalks?|bunch(?:es)?|handfuls?|pieces?|bags?|jars?|bottles?|packets?|packs?|pkg|sticks?|dash(?:es)?|dozens?|heads?|g|l)\.?\s+/i;
 
+// A package size and a recipe amount only compare when both read as a real
+// measure in the same family: grams against ounces, litres against cups.
+const MASS = {
+  mg: 0.001, g: 1, gram: 1, grams: 1, kg: 1000, kilo: 1000, kilos: 1000,
+  oz: 28.3495, ounce: 28.3495, ounces: 28.3495,
+  lb: 453.592, lbs: 453.592, pound: 453.592, pounds: 453.592,
+};
+const VOLUME = {
+  ml: 1, millilitre: 1, milliliter: 1, millilitres: 1, milliliters: 1,
+  l: 1000, litre: 1000, liter: 1000, litres: 1000, liters: 1000,
+  tsp: 4.92892, teaspoon: 4.92892, teaspoons: 4.92892,
+  tbsp: 14.7868, tablespoon: 14.7868, tablespoons: 14.7868,
+  cup: 236.588, cups: 236.588,
+  pint: 473.176, pints: 473.176, quart: 946.353, quarts: 946.353,
+  gallon: 3785.41, gallons: 3785.41,
+};
+
+// "400 g", "1 L", "15 oz can" — the number and the first unit word. Anything
+// else ("1 1/2", "a pinch") returns null and leaves the old name-only answer.
+function parseMeasure(text) {
+  const match = String(text ?? '').trim().toLowerCase().match(/^(\d+(?:[.,]\d+)?)\s*([a-z]+)/);
+  if (!match) return null;
+  const amount = Number(match[1].replace(',', '.'));
+  if (!Number.isFinite(amount)) return null;
+  const unit = match[2];
+  if (MASS[unit]) return { family: 'mass', total: amount * MASS[unit] };
+  if (VOLUME[unit]) return { family: 'volume', total: amount * VOLUME[unit] };
+  return null;
+}
+
+// Does what's on the shelf cover the amount this recipe asks for? Having the
+// item is still enough whenever either side doesn't parse: a size is a hint,
+// and a wrong "you have it" only means nothing extra gets bought.
+function coversNeed(item, ingredient) {
+  const pack = parseMeasure(item.size);
+  const wanted = parseMeasure(`${ingredient.amount ?? ''} ${ingredient.unit || ''}`);
+  if (!pack || !wanted || pack.family !== wanted.family) return true;
+  if (typeof item.quantity !== 'number') return true; // "have it": no count to spend
+  return item.quantity * pack.total >= wanted.total - 1e-9;
+}
+
 // Keep in step with pantryKey() in backend/server.js, which dedupes writes
 // with the same rule.
 export function normalizeName(name) {
@@ -66,12 +107,14 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
     (library || []).map(meal => [String(meal.name || '').trim().toLowerCase(), meal])
   );
   // A row at zero ("none left") still shows on the pantry page, but it must not
-  // hide the ingredient from the things to buy.
-  const have = new Set(
-    (pantry || [])
-      .filter(item => !(typeof item.quantity === 'number' && item.quantity <= 0))
-      .map(item => normalizeName(item.name))
-  );
+  // hide the ingredient from the things to buy. Rows with a readable size are
+  // asked how much they hold; everything else still answers by name alone.
+  const stock = new Map();
+  for (const item of pantry || []) {
+    if (typeof item.quantity === 'number' && item.quantity <= 0) continue;
+    const key = normalizeName(item.name);
+    if (key && !stock.has(key)) stock.set(key, item);
+  }
   // Matched whether or not the item is checked: a checked row still sits on
   // the list until it's cleared, and adding a second copy would double it.
   const listed = new Set(
@@ -109,7 +152,9 @@ export function needsFromPlan({ days, library = [], pantry = [], shopping = [], 
       for (const ingredient of ingredients) {
         const name = ingredientName(ingredient);
         const key = normalizeName(name);
-        if (!key || have.has(key)) continue;
+        if (!key) continue;
+        const pantryItem = stock.get(key);
+        if (pantryItem && coversNeed(pantryItem, ingredient)) continue;
 
         const existing = needs.get(key);
         if (existing) {

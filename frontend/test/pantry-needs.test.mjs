@@ -88,6 +88,42 @@ test('a counted row with none left is asked for again', () => {
   assert.deepEqual(needs.map(need => need.name), ['Onions']);
 });
 
+test('a pack size is weighed against the amount the recipe asks for', () => {
+  const pasta = { name: 'Pasta', ingredients: [{ name: 'Spaghetti', amount: '300', unit: 'g' }] };
+  const needsFor = pantry => needsFromPlan({
+    days: { '2026-12-07': { meals: ['Pasta'] } },
+    library: [pasta],
+    pantry,
+    fromDate: '2026-12-07',
+    toDate: '2026-12-07',
+  }).needs;
+
+  // Two 200 g boxes hold enough; one does not.
+  assert.deepEqual(needsFor([{ name: 'Spaghetti', quantity: 2, unit: 'boxes', size: '200 g' }]), []);
+  assert.deepEqual(
+    needsFor([{ name: 'Spaghetti', quantity: 1, unit: 'box', size: '200 g' }]).map(need => need.name),
+    ['Spaghetti']
+  );
+  // A size in another unit of the same family converts.
+  assert.deepEqual(needsFor([{ name: 'Spaghetti', quantity: 1, unit: 'box', size: '0.5 kg' }]), []);
+  // An unreadable size keeps the old name-only answer.
+  assert.deepEqual(needsFor([{ name: 'Spaghetti', quantity: 1, unit: 'box', size: '1 box' }]), []);
+});
+
+// "Have it" is stock without a count: a size on it must not be spent as if it
+// were one package.
+test('a "have it" row with a size still covers the ingredient', () => {
+  const pasta = { name: 'Pasta', ingredients: [{ name: 'Spaghetti', amount: '300', unit: 'g' }] };
+  const { needs } = needsFromPlan({
+    days: { '2026-12-07': { meals: ['Pasta'] } },
+    library: [pasta],
+    pantry: [{ name: 'Spaghetti', quantity: null, size: '200 g' }],
+    fromDate: '2026-12-07',
+    toDate: '2026-12-07',
+  });
+  assert.deepEqual(needs, []);
+});
+
 test('a night marked as needing no shopping is left out without complaint', () => {
   const { needs, skipped } = needsFromPlan({
     days: {
