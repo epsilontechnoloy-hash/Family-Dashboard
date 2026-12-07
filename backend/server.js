@@ -4105,10 +4105,17 @@ function pantryAdd(data, entry) {
 
   const existing = data.items.find(item => pantryKey(item.name) === key);
   if (existing) {
-    if (quantity === null) return { item: existing, created: false, updated: false };
+    const sizeChanged = !!(size && existing.size !== size);
+    // Nothing counted: the row still only knows "some", but the pack size the
+    // shop just recorded (or the household typed) is new information.
+    if (quantity === null) {
+      if (!sizeChanged) return { item: existing, created: false, updated: false };
+      existing.size = size;
+      return { item: existing, created: false, updated: true };
+    }
     const updated = existing.quantity !== quantity
       || !!(unit && existing.unit !== unit)
-      || !!(size && existing.size !== size);
+      || sizeChanged;
     existing.quantity = quantity;
     if (unit) existing.unit = unit;
     if (size) existing.size = size;

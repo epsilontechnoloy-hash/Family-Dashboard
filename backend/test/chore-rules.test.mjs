@@ -1486,6 +1486,41 @@ try {
     assert.equal((await post('/api/shopping-list/to-pantry', {})).status, 200);
     assert.equal((await get('/api/pantry')).items.find(i => i.name === 'Chopped tomatoes').size, '400 g');
   });
+
+  await test('a bought pack size replaces the pantry row\'s old one', async () => {
+    fs.writeFileSync(path.join(dataDir, 'pantry.json'), JSON.stringify({ items: [
+      { id: 'p1', name: 'Chopped tomatoes', quantity: 2, unit: 'tins', size: '400 g', addedAt: '2026-01-01' },
+      { id: 'p2', name: 'Cumin', quantity: null, unit: '', size: '50 g', addedAt: '2026-01-01' },
+    ] }));
+    fs.writeFileSync(path.join(dataDir, 'shopping-list.json'), JSON.stringify({ items: [
+      { id: 's1', name: 'Chopped tomatoes', amount: '2', unit: 'tins', size: '800 g', checked: true, mealSource: 'General' },
+      { id: 's2', name: 'Cumin', amount: '', unit: '', size: '100 g', checked: true, mealSource: 'General' },
+    ] }));
+
+    assert.equal((await post('/api/shopping-list/to-pantry', {})).status, 200);
+    const rows = (await get('/api/pantry')).items;
+    const tomato = rows.find(i => i.id === 'p1');
+    const cumin = rows.find(i => i.id === 'p2');
+    // The count is left alone; the pack on the shelf is the one just bought.
+    assert.deepEqual([tomato.quantity, tomato.size], [2, '800 g']);
+    assert.deepEqual([cumin.quantity, cumin.size], [null, '100 g']);
+  });
+
+  await test('adding an existing "have it" row records its size', async () => {
+    fs.writeFileSync(path.join(dataDir, 'pantry.json'), JSON.stringify({ items: [
+      { id: 'p1', name: 'Cumin', quantity: null, unit: '', size: '50 g', addedAt: '2026-01-01' },
+    ] }));
+
+    const res = await post('/api/pantry/add', { name: 'Cumin', size: '100 g' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.updated.length, 1);
+    assert.equal(res.body.updated[0].quantity, null);
+    assert.equal(res.body.updated[0].size, '100 g');
+
+    // Nothing new to record leaves the old size alone.
+    assert.equal((await post('/api/pantry/add', { name: 'Cumin' })).body.skipped.length, 1);
+    assert.equal((await get('/api/pantry')).items[0].size, '100 g');
+  });
 } finally {
   child.kill('SIGTERM');
   await Promise.race([

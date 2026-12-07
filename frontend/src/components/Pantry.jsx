@@ -125,13 +125,14 @@ export default function Pantry() {
       });
       await refreshPantry();
       setDraft(EMPTY_DRAFT);
-      setNotice(
-        res.added.length
-          ? `${res.added[0].name} added.`
-          : res.updated.length
-            ? `${res.updated[0].name} set to ${res.updated[0].quantity}.`
-            : `${name} is already in the pantry.`
-      );
+      if (res.added.length) {
+        setNotice(`${res.added[0].name} added.`);
+      } else if (res.updated.length) {
+        const item = res.updated[0];
+        setNotice(item.quantity === null ? `${item.name} updated.` : `${item.name} set to ${item.quantity}.`);
+      } else {
+        setNotice(`${name} is already in the pantry.`);
+      }
     } catch (err) {
       report(err);
     } finally {
