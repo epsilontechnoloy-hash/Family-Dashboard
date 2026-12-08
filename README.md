@@ -94,27 +94,13 @@ curl -X POST http://<server>:3001/api/calendars \
 
 ## Customizing tabs
 
-The sidebar's tab list lives in `frontend/src/navTabs.js` (the `TABS` array) with each tab's content wired up in `frontend/src/App.jsx`. A few tabs worth knowing about:
+The sidebar's tab list lives in `frontend/src/navTabs.js` (the `TABS` array) with each tab's content wired up in `frontend/src/App.jsx`. Order in the array is display order, and `TOGGLEABLE_TAB_IDS` in the same file lists the nav items a household can hide from Manage → General; anything not listed there always shows. A few tabs worth knowing about:
 
-**Workouts** — the `Workouts.jsx` component exists in the repo but isn't wired into the sidebar by default. To turn it on:
+**Workouts** — on by default: `navTabs.js` carries the tab entry and `App.jsx` already imports and renders `Workouts`. If you don't need it, remove it the same way as the tabs below:
 
-1. In `frontend/src/navTabs.js`, add an entry to `TABS` (anywhere in the array — order here is display order):
-   ```js
-   { id: 'workouts', icon: 'dumbbell', label: 'Workouts' },
-   ```
-2. In `frontend/src/App.jsx`, import the component near the other tab imports:
-   ```js
-   import Workouts from './components/Workouts';
-   ```
-3. Then add a render block alongside the other `{tab === '...' && (...)}` blocks (e.g. right after the `timer` block):
-   ```jsx
-   {tab === 'workouts' && (
-     <div style={{ ...s.paneLayout, ...(isMobile ? s.paneLayoutMobile : {}) }}>
-       <Workouts />
-     </div>
-   )}
-   ```
-4. Rebuild the frontend (`docker compose up -d --build frontend`, or `npm run dev` locally).
+1. In `frontend/src/navTabs.js`, delete the `{ id: 'workouts', ... }` line from `TABS`.
+2. In `frontend/src/App.jsx`, remove the `import Workouts from './components/Workouts';` line and the `{tab === 'workouts' && (...)}` render block.
+3. Rebuild the frontend (`docker compose up -d --build frontend`, or `npm run dev` locally).
 
 The `dumbbell` icon is already defined in `Icon.jsx`, and the backend's `/api/exercise-library` and `/api/workouts` routes are always active — no backend changes needed.
 
@@ -142,6 +128,7 @@ backend/
 frontend/
   src/
     App.jsx           Tab navigation shell
+    navTabs.js        Sidebar tab registry (TABS, TOGGLEABLE_TAB_IDS)
     components/       One component per dashboard tab/widget
     hooks/            Screen-size and day/night detection
     utils/            Date helpers
