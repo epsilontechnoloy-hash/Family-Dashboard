@@ -6,6 +6,7 @@ import amountText from '../utils/amountText';
 import useEscapeToClear from '../hooks/useEscapeToClear';
 import { toDateStr, getThreeWeekRanges, parseDateStr } from '../utils/weekDates';
 import Icon from './Icon';
+import ScreenHeader from './ScreenHeader';
 
 const EMPTY_DRAFT = { name: '', count: '', unit: '', size: '' };
 // Same window as the planner's toast: long enough to notice after looking back
@@ -282,12 +283,12 @@ export default function Pantry() {
 
   return (
     <div style={s.wrap}>
-      <div style={s.header}>
-        <div style={s.headerLeft}>
-          <div style={s.title}>Pantry</div>
-          <div style={s.countBadge}>{items.length} item{items.length === 1 ? '' : 's'}</div>
-        </div>
-      </div>
+      <ScreenHeader
+        title="Pantry"
+        subtitle="What you have, and what the plan still needs."
+        badge={`${items.length} item${items.length === 1 ? '' : 's'}`}
+        spaceAfter
+      />
 
       <div style={s.addRow}>
         <input
@@ -519,13 +520,6 @@ export default function Pantry() {
 const s = {
   wrap: { padding: rem(20), overflowY: 'auto', height: '100%' },
   empty: { padding: rem(20), color: 'var(--text-3)', maxWidth: 640 },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(8), flexWrap: 'wrap', marginBottom: rem(18) },
-  headerLeft: { display: 'flex', alignItems: 'center', gap: rem(10) },
-  title: { fontSize: rem(21), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)', whiteSpace: 'nowrap' },
-  countBadge: {
-    fontSize: rem(13), fontWeight: 700, padding: rem('3px 9px'), borderRadius: 20,
-    background: 'var(--bg)', border: '0.5px solid var(--border)', color: 'var(--text-2)',
-  },
   addRow: { display: 'flex', gap: rem(8), flexWrap: 'wrap', maxWidth: 640 },
   addNameInput: {
     flex: '1 1 180px', padding: rem('9px 12px'), borderRadius: 8, border: '1px solid var(--border-md)',

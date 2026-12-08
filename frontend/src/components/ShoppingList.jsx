@@ -5,6 +5,7 @@ import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
 import useEscapeToClear from '../hooks/useEscapeToClear';
 import Icon from './Icon';
+import ScreenHeader from './ScreenHeader';
 
 export default function ShoppingList() {
   const isDark = useIsDarkTheme();
@@ -146,20 +147,19 @@ export default function ShoppingList() {
 
   return (
     <div style={s.wrap}>
-      <div style={s.header}>
-        <div style={s.headerLeft}>
-          <div style={s.title}>Shopping list</div>
-          <div style={s.countBadge}>{data.items.length} item{data.items.length === 1 ? '' : 's'}</div>
-        </div>
-        <div style={s.headerActions}>
-          <button style={s.clearBtn} onClick={moveCheckedToPantry} disabled={checkedCount === 0}>
-            → Pantry {checkedCount > 0 ? `(${checkedCount})` : ''}
-          </button>
-          <button style={s.clearBtn} onClick={clearChecked} disabled={checkedCount === 0}>
-            Clear checked {checkedCount > 0 ? `(${checkedCount})` : ''}
-          </button>
-        </div>
-      </div>
+      <ScreenHeader
+        title="Shopping list"
+        subtitle="What's going in the basket this week."
+        badge={`${data.items.length} item${data.items.length === 1 ? '' : 's'}`}
+        spaceAfter
+      >
+        <button style={s.clearBtn} onClick={moveCheckedToPantry} disabled={checkedCount === 0}>
+          → Pantry {checkedCount > 0 ? `(${checkedCount})` : ''}
+        </button>
+        <button style={s.clearBtn} onClick={clearChecked} disabled={checkedCount === 0}>
+          Clear checked {checkedCount > 0 ? `(${checkedCount})` : ''}
+        </button>
+      </ScreenHeader>
 
       {notice && <div style={s.notice}>{notice}</div>}
 
@@ -309,14 +309,7 @@ function groupByMeal(items) {
 const s = {
   wrap: { padding: rem(20), overflowY: 'auto', height: '100%' },
   empty: { padding: rem(20), color: 'var(--text-3)' },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: rem(8), flexWrap: 'wrap', marginBottom: rem(18) },
-  headerLeft: { display: 'flex', alignItems: 'center', gap: rem(10) },
-  title: { fontSize: rem(21), fontWeight: 700, color: 'var(--text-1)', fontFamily: 'var(--font-heading)', whiteSpace: 'nowrap' },
-  countBadge: {
-    fontSize: rem(13), fontWeight: 700, padding: rem('3px 9px'), borderRadius: 20,
-    background: 'var(--bg)', border: '0.5px solid var(--border)', color: 'var(--text-2)',
-  },
-  headerActions: { display: 'flex', alignItems: 'center', gap: rem(8), flexWrap: 'wrap' },
+
   notice: { fontSize: rem(14), color: 'var(--text-2)', marginBottom: rem(14), maxWidth: 640 },
   clearBtn: {
     padding: rem('8px 14px'), borderRadius: 8, border: '0.5px solid var(--border)',

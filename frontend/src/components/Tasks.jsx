@@ -4,6 +4,7 @@ import { accentText } from '../utils/accentColor';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import Icon from './Icon';
+import ScreenHeader from './ScreenHeader';
 
 const LIST_COLORS = ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2'];
 
@@ -108,6 +109,7 @@ export default function Tasks({ compact = false }) {
 
   return (
     <div style={s.wrap}>
+      <ScreenHeader title="Tasks" subtitle="Lists for the household." />
       <div style={s.addListRow}>
         <input
           style={s.addListInput}

@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import { addDays, toDateStr, parseDateStr, isSameDate, formatDateRange, getForwardThreeWeekRanges } from '../utils/weekDates';
 import Icon from './Icon';
+import ScreenHeader from './ScreenHeader';
 import Avatar from './Avatar';
 import HomeschoolTemplateModal from './HomeschoolTemplateModal';
 
@@ -204,8 +205,7 @@ export default function Homeschool() {
 
   return (
     <div style={s.wrap}>
-      <div style={s.header}>
-        <div style={s.title}><Icon name="graduation-cap" size={24} /> Homeschool</div>
+      <ScreenHeader title="Homeschool" subtitle="Plans for the school week.">
         <button
           className="hs-no-print"
           style={s.templateBtn}
@@ -214,7 +214,7 @@ export default function Homeschool() {
         >
           <Icon name="clipboard-list" size={16} /> Typical week
         </button>
-      </div>
+      </ScreenHeader>
 
       <div className="hs-no-print" style={s.tabs}>
         {people.map(p => {
@@ -541,12 +541,6 @@ const s = {
   },
   empty: { padding: rem(20), color: 'var(--text-3)', fontSize: rem(15) },
 
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 },
-  title: {
-    fontSize: rem(22), fontWeight: 700, color: 'var(--text-1)',
-    fontFamily: 'var(--font-heading)',
-    display: 'flex', alignItems: 'center', gap: rem(9),
-  },
   tabs: { display: 'flex', gap: rem(8), flexWrap: 'wrap', flexShrink: 0 },
   tab: {
     display: 'flex', alignItems: 'center', gap: rem(8), padding: rem('6px 14px 6px 6px'),
@@ -626,7 +620,6 @@ const s = {
   },
 
   dayBody: { flex: 1, overflowY: 'visible', padding: rem(10), display: 'flex', flexDirection: 'column', gap: rem(10) },
-  nothing: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', padding: rem('4px 0') },
   weekEmpty: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', marginBottom: rem(10) },
 
   group: { display: 'flex', flexDirection: 'column', gap: rem(5) },
