@@ -9,6 +9,7 @@ const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto
 const { google } = require('googleapis');
 const { loadEventPalette, eventColor } = require('./google-event-colors');
 const { toDateStr, parseDateStr, getWeekBounds, weekStartFromDateKey } = require('./weekDates');
+const { readJSON, writeJSON } = require('./jsonStore');
 
 const app = express();
 app.use(cors());
@@ -513,18 +514,8 @@ function getSpoonacularApiKey() {
   return fileCfg.apiKey || process.env.SPOONACULAR_API_KEY || '';
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function readJSON(file, fallback) {
-  try {
-    if (!fs.existsSync(file)) return fallback;
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch { return fallback; }
-}
-
-function writeJSON(file, data) {
-  fs.writeFileSync(file, JSON.stringify(data, null, 2));
-}
+// JSON file helpers (atomic write, damaged-file preservation) live in
+// ./jsonStore.js so they can be unit-tested without booting the server.
 
 // ── Mealie (self-hosted recipe manager) fallback ───────────────────────────────
 // Used when Spoonacular's search/scrape can't find a recipe. Configured via the

@@ -1,0 +1,81 @@
+// The data files are the only copy of the household's chores, stars and meals,
+// so these cases pin the two ways a crash used to be able to lose them:
+// a write dying part-way through, and a damaged file being reported as "absent"
+// and then overwritten with defaults.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import jsonStore from '../jsonStore.js';
+
+const { readJSON, writeJSON } = jsonStore;
+
+function scratch() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'json-store-'));
+  return { dir, file: path.join(dir, 'chores.json') };
+}
+
+function tempLeftovers(dir) {
+  return fs.readdirSync(dir).filter((name) => name.endsWith('.tmp'));
+}
+
+test('writeJSON replaces the file and leaves no temp file behind', () => {
+  const { dir, file } = scratch();
+
+  writeJSON(file, { chores: ['feed cat'] });
+  writeJSON(file, { chores: ['feed cat', 'water plants'] });
+
+  assert.deepEqual(readJSON(file, null), { chores: ['feed cat', 'water plants'] });
+  assert.equal(fs.readFileSync(file, 'utf8'), JSON.stringify({ chores: ['feed cat', 'water plants'] }, null, 2));
+  assert.deepEqual(tempLeftovers(dir), []);
+});
+
+test('a write that dies part-way keeps the last good file', () => {
+  const { dir, file } = scratch();
+  const good = { chores: ['feed cat', 'water plants'], stars: { ada: 12 } };
+  writeJSON(file, good);
+  const before = fs.readFileSync(file, 'utf8');
+
+  // Simulate the process dying after writing part of the payload.
+  const realWriteFileSync = fs.writeFileSync;
+  fs.writeFileSync = (target, payload, ...rest) => {
+    realWriteFileSync(target, typeof payload === 'string' ? payload.slice(0, 6) : payload, ...rest);
+    const err = new Error('simulated crash mid-write');
+    err.code = 'EIO';
+    throw err;
+  };
+  try {
+    assert.throws(() => writeJSON(file, { chores: [], stars: {} }), /simulated crash mid-write/);
+  } finally {
+    fs.writeFileSync = realWriteFileSync;
+  }
+
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'the old file must be untouched');
+  assert.deepEqual(readJSON(file, null), good);
+  assert.deepEqual(tempLeftovers(dir), [], 'the half-written temp file must be cleaned up');
+});
+
+test('readJSON keeps a damaged file instead of reporting it as missing', () => {
+  const { dir, file } = scratch();
+  const damaged = '[{"name":"feed cat"'; // what a crash between write and rename used to leave
+  fs.writeFileSync(file, damaged);
+
+  assert.deepEqual(readJSON(file, { chores: [] }), { chores: [] });
+  assert.equal(fs.existsSync(file), false, 'the damaged file is moved aside');
+
+  const kept = fs.readdirSync(dir).filter((name) => name.startsWith('chores.json.corrupt-'));
+  assert.equal(kept.length, 1);
+  const keptPath = path.join(dir, kept[0]);
+  assert.equal(fs.readFileSync(keptPath, 'utf8'), damaged);
+
+  // Later activity writes a clean file and must not touch the kept copy.
+  writeJSON(file, { chores: ['new start'] });
+  assert.deepEqual(readJSON(file, null), { chores: ['new start'] });
+  assert.equal(fs.readFileSync(keptPath, 'utf8'), damaged);
+});
+
+test('readJSON returns the fallback only when the file really is absent', () => {
+  const { file } = scratch();
+  assert.deepEqual(readJSON(file, { chore: 'default' }), { chore: 'default' });
+});
