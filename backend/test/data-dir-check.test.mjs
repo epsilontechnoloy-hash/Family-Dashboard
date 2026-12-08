@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import dataDirCheck from '../data-dir-check.js';
 
-const { checkDataDirWritable } = dataDirCheck;
+const { probeDataDir, checkDataDirWritable } = dataDirCheck;
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'family-data-check-'));
@@ -24,6 +24,27 @@ test('accepts a writable data folder and leaves no probe file behind', () => {
     assert.equal(checkDataDirWritable(dir, { log }), true);
     assert.deepEqual(log.lines, []);
     assert.deepEqual(fs.readdirSync(dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the shared probe reports a refused write and stays quiet', () => {
+  const dir = makeTempDir();
+  const denied = () => {
+    const err = new Error('EACCES: permission denied, open probe');
+    err.code = 'EACCES';
+    throw err;
+  };
+  const removed = [];
+  try {
+    const result = probeDataDir(dir, {
+      fsModule: { mkdirSync: () => {}, writeFileSync: denied, unlinkSync: file => removed.push(file) },
+    });
+    assert.equal(result.writable, false);
+    assert.match(result.error.message, /EACCES/);
+    assert.equal(removed.length, 1, 'the failed probe is removed');
+    assert.match(removed[0], /\.write-check-/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

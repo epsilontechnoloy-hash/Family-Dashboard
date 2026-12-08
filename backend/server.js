@@ -9,7 +9,7 @@ const multer = require('multer');
 const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto');
 const { google } = require('googleapis');
 const { loadEventPalette, eventColor } = require('./google-event-colors');
-const { checkDataDirWritable } = require('./data-dir-check');
+const { probeDataDir, checkDataDirWritable } = require('./data-dir-check');
 const { toDateStr, parseDateStr, getWeekBounds, weekStartFromDateKey } = require('./weekDates');
 const { readJSON, readJSONSafe, listCorruptCopies, writeJSON } = require('./jsonStore');
 
@@ -2012,21 +2012,6 @@ function parseSchemaInstructions(value) {
 // up shows as unhealthy instead of as chores that stop saving), how much room is
 // left on that disk, and when the newest archive in BACKUP_DIR was written — the
 // failure you would otherwise notice only when you needed the backup.
-function dataDirWritable() {
-  const probe = path.join(DATA_DIR, `.health-${process.pid}`);
-  try {
-    fs.writeFileSync(probe, '');
-    return true;
-  } catch {
-    return false;
-  } finally {
-    try {
-      fs.unlinkSync(probe);
-    } catch {
-      // the write failed, so there is nothing to remove
-    }
-  }
-}
 
 function diskFreeMb(dir) {
   try {
@@ -2038,7 +2023,7 @@ function diskFreeMb(dir) {
 }
 
 app.get('/api/health', (req, res) => {
-  const dataWritable = dataDirWritable();
+  const { writable: dataWritable } = probeDataDir(DATA_DIR);
   const newest = listBackups()[0]; // newest daily archive, [] when none exist yet
   res.json({
     ok: dataWritable,

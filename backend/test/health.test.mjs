@@ -98,9 +98,9 @@ test('reports a writable data folder, the free space and the newest backup', asy
   );
   assert.equal(body.lastBackupAt, BACKUP_MTIME.toISOString(), 'dated from the newest archive on disk');
   assert.deepEqual(
-    fs.readdirSync(dataDir).filter((name) => name.startsWith('.health-')),
+    fs.readdirSync(dataDir).filter((name) => name.startsWith('.write-check-')),
     [],
-    'the write probe must not leave a file behind',
+    'the shared write probe must not leave a file behind',
   );
 });
 
