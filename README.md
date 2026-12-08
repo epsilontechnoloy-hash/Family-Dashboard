@@ -151,7 +151,8 @@ The `.bak` copies, the daily snapshots and `restore` all live inside `./data`, o
 
 - one archive per calendar day, named `data-YYYY-MM-DD_HH-MM-SS.tar.gz` from the local clock, so the names sort;
 - checked hourly in the background, so a container that was down at the scheduled minute still gets that day's copy;
-- the newest **30** are kept (`BACKUP_KEEP` in `.env`), and each pruned name is logged as it is deleted.
+- the newest **30** are kept (`BACKUP_KEEP` in `.env`), and each pruned name is logged as it is deleted;
+- the archive runs as a child process, so the dashboard keeps answering while `./data` is compressed, and a backup is not lost because a save landed while it was being read.
 
 ```bash
 docker compose exec backend npm run backup -- --list   # what is there, newest first

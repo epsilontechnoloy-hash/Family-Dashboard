@@ -21,11 +21,15 @@
 // down at the scheduled minute still gets that day's copy. Only the newest
 // `BACKUP_KEEP` archives (default 30) are kept; older ones are deleted once a
 // new archive has been written successfully.
+//
+// tar runs as a child process and is awaited, never `spawnSync`: archiving the
+// photos can take seconds, and a synchronous child would stall every API
+// request in the backend for that whole time.
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawn } = require('child_process');
 
 const DATA_DIR = process.env.DATA_DIR || '/app/data';
 const BACKUP_DIR = process.env.BACKUP_DIR || '/app/backups';
@@ -51,14 +55,29 @@ function localStamp(date) {
 
 // `tar` is in the alpine base image, and inside the container it is the only
 // thing that ever writes the archive — the JSON store stays the only writer of
-// the data files themselves.
+// the data files themselves. Async on purpose: the server keeps answering while
+// a large folder is compressed.
 function runTar(args) {
-  const result = spawnSync('tar', args, { encoding: 'utf8' });
-  if (result.error) throw new Error(`could not run tar: ${result.error.message}`);
-  if (result.status !== 0) {
-    throw new Error(`tar ${args.join(' ')} failed: ${(result.stderr || '').trim()}`);
-  }
-  return result.stdout;
+  return new Promise((resolve, reject) => {
+    const child = spawn('tar', args);
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', (err) => reject(new Error(`could not run tar: ${err.message}`)));
+    child.on('close', (code) => {
+      if (code === 0) resolve(stdout);
+      else {
+        const err = new Error(`tar ${args.join(' ')} failed: ${stderr.trim()}`);
+        err.exitCode = code; // 1 is "a file changed while reading", 2 is fatal
+        reject(err);
+      }
+    });
+  });
 }
 
 // A backup inside the folder it archives is a growing tarball inside itself,
@@ -113,7 +132,7 @@ function pruneBackups(backupDir = BACKUP_DIR, keep = BACKUP_KEEP) {
   return removed;
 }
 
-function createBackup({
+async function createBackup({
   dataDir = DATA_DIR,
   backupDir = BACKUP_DIR,
   keep = BACKUP_KEEP,
@@ -134,15 +153,39 @@ function createBackup({
   try {
     // `-C <parent> <basename>` puts the files in the archive as `data/...`, so a
     // restore lands in the same shape wherever the folder is.
-    runTar(['-czf', partial, '-C', path.dirname(path.resolve(dataDir)), path.basename(path.resolve(dataDir))]);
+    await runTar([
+      '-czf',
+      partial,
+      '-C',
+      path.dirname(path.resolve(dataDir)),
+      path.basename(path.resolve(dataDir)),
+    ]);
     fs.renameSync(partial, target); // only a complete archive gets the final name
   } catch (err) {
-    try {
-      fs.unlinkSync(partial);
-    } catch {
-      /* nothing to clean up */
+    // tar exits 1 when a file changed while it was read — a save arriving during
+    // the archive, which is normal here. The archive itself is complete, so keep
+    // it if it lists; a fatal error (exit 2, no tar, empty archive) removes the
+    // partial file and fails properly. A backup that only works on a quiet day
+    // is not a backup.
+    let salvaged = false;
+    if (err.exitCode === 1 && fs.existsSync(partial)) {
+      try {
+        const listed = await runTar(['-tzf', partial]);
+        salvaged = listed.trim().length > 0;
+      } catch {
+        salvaged = false;
+      }
     }
-    throw err;
+    if (!salvaged) {
+      try {
+        fs.unlinkSync(partial);
+      } catch {
+        /* nothing to clean up */
+      }
+      throw err;
+    }
+    console.error('[backup] a data file changed while it was being read; kept the archive because it is complete');
+    fs.renameSync(partial, target);
   }
 
   const removed = base.startsWith('data-pre-restore-') ? [] : pruneBackups(backupDir, keep);
@@ -150,7 +193,7 @@ function createBackup({
 }
 
 // At most one daily archive: if today's exists, today is done.
-function backupIfDue({ dataDir = DATA_DIR, backupDir = BACKUP_DIR, keep = BACKUP_KEEP, now = new Date() } = {}) {
+async function backupIfDue({ dataDir = DATA_DIR, backupDir = BACKUP_DIR, keep = BACKUP_KEEP, now = new Date() } = {}) {
   const today = `${BACKUP_PREFIX}${localDate(now)}_`;
   if (listBackups(backupDir).some((backup) => backup.name.startsWith(today))) return null;
   return createBackup({ dataDir, backupDir, keep, now });
@@ -158,8 +201,9 @@ function backupIfDue({ dataDir = DATA_DIR, backupDir = BACKUP_DIR, keep = BACKUP
 
 // Every entry has to stay under `data/`, so an archive cannot write outside the
 // data folder when it is unpacked.
-function archiveEntries(archive) {
-  const entries = runTar(['-tzf', archive]).split('\n').map((line) => line.trim()).filter(Boolean);
+async function archiveEntries(archive) {
+  const listed = await runTar(['-tzf', archive]);
+  const entries = listed.split('\n').map((line) => line.trim()).filter(Boolean);
   if (!entries.length) throw new Error(`${archive} is empty.`);
   const outside = entries
     .map((entry) => entry.replace(/^\.\//, ''))
@@ -198,14 +242,14 @@ function copyTree(from, to) {
 // Put an archive back. The current data is archived first as
 // `data-pre-restore-<stamp>.tar.gz`, so the one command that overwrites the
 // household's data cannot be the thing that loses it.
-function restoreBackup(archive, { dataDir = DATA_DIR, backupDir = BACKUP_DIR, keep = BACKUP_KEEP, now = new Date() } = {}) {
+async function restoreBackup(archive, { dataDir = DATA_DIR, backupDir = BACKUP_DIR, keep = BACKUP_KEEP, now = new Date() } = {}) {
   if (!archive) throw new Error('Name the archive to restore, e.g. --restore /app/backups/data-2026-12-08_03-15-00.tar.gz');
   if (!fs.existsSync(archive)) throw new Error(`${archive} does not exist. Run --list to see the archives.`);
-  archiveEntries(archive);
+  await archiveEntries(archive);
 
   let safety = null;
   if (fs.existsSync(dataDir)) {
-    safety = createBackup({
+    safety = await createBackup({
       dataDir,
       backupDir,
       keep,
@@ -217,7 +261,7 @@ function restoreBackup(archive, { dataDir = DATA_DIR, backupDir = BACKUP_DIR, ke
   const unpacked = fs.mkdtempSync(path.join(os.tmpdir(), 'data-restore-'));
   let files = 0;
   try {
-    runTar(['-xzf', archive, '-C', unpacked]);
+    await runTar(['-xzf', archive, '-C', unpacked]);
     fs.mkdirSync(dataDir, { recursive: true });
     files = copyTree(path.join(unpacked, 'data'), dataDir);
   } finally {
@@ -227,7 +271,7 @@ function restoreBackup(archive, { dataDir = DATA_DIR, backupDir = BACKUP_DIR, ke
   return { files, safety: safety ? safety.path : null };
 }
 
-function main(argv) {
+async function main(argv) {
   const options = { list: false, restore: null };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -252,24 +296,22 @@ function main(argv) {
   }
 
   if (options.restore) {
-    const { files, safety } = restoreBackup(options.restore, { now: new Date() });
+    const { files, safety } = await restoreBackup(options.restore, { now: new Date() });
     console.log(`Restored ${files} file(s) into ${DATA_DIR} from ${path.basename(options.restore)}.`);
     if (safety) console.log(`What was there before is kept at ${safety}.`);
     console.log('Restart the backend so it reads the restored files: docker compose restart backend');
     return;
   }
 
-  const made = createBackup({ now: new Date() });
+  const made = await createBackup({ now: new Date() });
   console.log(`Backed up ${DATA_DIR} to ${made.path} (${made.bytes} bytes).`);
 }
 
 if (require.main === module) {
-  try {
-    main(process.argv.slice(2));
-  } catch (err) {
+  main(process.argv.slice(2)).catch((err) => {
     console.error(`backup: ${err.message}`);
     process.exitCode = 1;
-  }
+  });
 }
 
 module.exports = {

@@ -1711,12 +1711,19 @@ cron.schedule('0 * * * *', resetRoutines);
 // scheduled minute still gets that day's copy. Only set in docker-compose.yml,
 // which keeps `npm test` and a bare `node server.js` from writing backups.
 if (process.env.BACKUP_DIR) {
-  const runDailyBackup = () => {
+  // Not awaited on purpose: tar runs as a child process, so the API keeps
+  // answering while a large photos folder is compressed.
+  let backingUp = false;
+  const runDailyBackup = async () => {
+    if (backingUp) return; // an archive can outlast the hourly tick
+    backingUp = true;
     try {
-      const made = backupIfDue();
+      const made = await backupIfDue();
       if (made) console.log(`[backup] wrote ${made.path} (${made.bytes} bytes)`);
     } catch (err) {
       console.error(`[backup] failed: ${err.message}`);
+    } finally {
+      backingUp = false;
     }
   };
   runDailyBackup();
