@@ -15,11 +15,14 @@ const STORE_MODULES = new Set(['jsonStore.js', 'restore.js']);
 
 const WRITE_CALL = /\bfs\.(writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream|openSync)\s*\(/;
 
-// The only direct writes allowed: uploaded image bytes, not household data.
-// Both are one-line calls, which is what lets this stay a line scan.
+// The only direct writes allowed: uploaded image bytes, and the empty file
+// /api/health creates in the data folder to prove it can still save. None of
+// them is household data, and each is a one-line call, which is what lets this
+// stay a line scan.
 const ALLOWED_WRITES = [
   /fs\.writeFileSync\(path\.join\(PEOPLE_PHOTOS_DIR,/,
   /fs\.writeFileSync\(path\.join\(PHOTOS_DIR,/,
+  /fs\.writeFileSync\(probe, ''\)/,
 ];
 
 function backendSources() {
@@ -50,7 +53,7 @@ test('every direct fs write in the backend is an upload, not JSON', () => {
     [],
     'write household data through writeJSON, so it gets the atomic swap and the .bak copy',
   );
-  assert.equal(allowed, 2, 'the two uploaded-image writes are the only direct ones allowed');
+  assert.equal(allowed, 3, 'two uploaded images and the health probe are the only direct writes allowed');
 });
 
 test('every path in FILES is a .json file, so writeJSON and its backup cover it', () => {

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const fetch = require('node-fetch');
 const cron = require('node-cron');
-const { backupIfDue } = require('./backup');
+const { backupIfDue, listBackups } = require('./backup');
 const multer = require('multer');
 const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto');
 const { google } = require('googleapis');
@@ -1972,7 +1972,47 @@ function parseSchemaInstructions(value) {
 // ── Routes ────────────────────────────────────────────────────────────────────
 
 // Health
-app.get('/api/health', (req, res) => res.json({ ok: true }));
+// `ok: true` proves the process answers, which is what Docker's healthcheck
+// needs, but not that it can still save anything. So the payload also says
+// whether the data folder takes a write (a volume that went read-only or filled
+// up shows as unhealthy instead of as chores that stop saving), how much room is
+// left on that disk, and when the newest archive in BACKUP_DIR was written — the
+// failure you would otherwise notice only when you needed the backup.
+function dataDirWritable() {
+  const probe = path.join(DATA_DIR, `.health-${process.pid}`);
+  try {
+    fs.writeFileSync(probe, '');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    try {
+      fs.unlinkSync(probe);
+    } catch {
+      // the write failed, so there is nothing to remove
+    }
+  }
+}
+
+function diskFreeMb(dir) {
+  try {
+    const stats = fs.statfsSync(dir);
+    return Math.floor((stats.bavail * stats.bsize) / (1024 * 1024));
+  } catch {
+    return null; // folder not created yet, or a platform without statfs
+  }
+}
+
+app.get('/api/health', (req, res) => {
+  const dataWritable = dataDirWritable();
+  const newest = listBackups()[0]; // newest daily archive, [] when none exist yet
+  res.json({
+    ok: dataWritable,
+    dataWritable,
+    diskFreeMb: diskFreeMb(DATA_DIR),
+    lastBackupAt: newest ? new Date(newest.mtimeMs).toISOString() : null,
+  });
+});
 
 // Calendar events
 app.get('/api/events', async (req, res) => {
