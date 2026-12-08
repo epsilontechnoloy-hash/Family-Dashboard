@@ -155,6 +155,9 @@ html, body, #root {
   height: 100%;
   overflow: hidden;
   font-family: 'Inter', system-ui, sans-serif;
+  /* One numeric treatment everywhere: every figure gets the same advance
+     width, so counts, temperatures and times line up in their columns. */
+  font-variant-numeric: tabular-nums;
   background: var(--bg);
   color: var(--text-1);
   -webkit-font-smoothing: antialiased;

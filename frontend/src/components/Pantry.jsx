@@ -561,7 +561,7 @@ const s = {
     flexWrap: 'wrap', rowGap: rem(4),
   },
   itemMain: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: rem(1) },
-  packMeta: { fontSize: rem(12), color: 'var(--text-3)' },
+  packMeta: { fontSize: rem(12), color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' },
   // Wraps rather than truncates: a counted row leaves a narrow column beside
   // the stepper on a phone, and "Chopped to…" hides which tomatoes they are.
   nameBtn: {
@@ -571,11 +571,14 @@ const s = {
   },
   stepper: { display: 'flex', alignItems: 'center', gap: rem(6), flexShrink: 0 },
   stepBtn: {
-    width: rem(26), height: rem(26), display: 'flex', alignItems: 'center', justifyContent: 'center',
-    borderRadius: 7, border: '0.5px solid var(--border)', background: 'var(--bg)',
+    width: rem(40), height: rem(40), display: 'flex', alignItems: 'center', justifyContent: 'center',
+    borderRadius: 9, border: '0.5px solid var(--border)', background: 'var(--bg)',
     color: 'var(--text-1)', cursor: 'pointer', padding: 0, flexShrink: 0,
   },
-  countText: { fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', minWidth: rem(24), textAlign: 'center' },
+  countText: {
+    fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', minWidth: rem(24),
+    textAlign: 'center', fontVariantNumeric: 'tabular-nums',
+  },
   haveText: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', flexShrink: 0 },
   // A long ingredient name keeps the row: the chip and button wrap under it
   // instead of squeezing the name into three letters per line.
@@ -591,8 +594,8 @@ const s = {
     padding: rem('3px 8px'), borderRadius: 6, background: 'var(--surface2)',
     border: '0.5px solid var(--border)',
   },
-  buyCount: { fontSize: rem(14), fontWeight: 700, color: 'var(--text-1)' },
-  buySize: { fontSize: rem(13), color: 'var(--text-2)' },
+  buyCount: { fontSize: rem(14), fontWeight: 700, color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' },
+  buySize: { fontSize: rem(13), color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' },
   addOneBtn: {
     padding: rem('5px 10px'), borderRadius: 7, border: '0.5px solid var(--border)',
     background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(13), fontWeight: 600,

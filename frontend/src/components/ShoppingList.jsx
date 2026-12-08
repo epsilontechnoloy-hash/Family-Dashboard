@@ -251,12 +251,14 @@ export default function ShoppingList() {
                 ) : (
                   <div key={item.id} style={s.item}>
                     <label style={s.itemLabel}>
-                      <input
-                        type="checkbox"
-                        checked={item.checked}
-                        onChange={() => toggle(item.id)}
-                        style={{ ...s.checkbox, ...(personColor ? { accentColor: personColor } : {}) }}
-                      />
+                      <span style={s.checkHit}>
+                        <input
+                          type="checkbox"
+                          checked={item.checked}
+                          onChange={() => toggle(item.id)}
+                          style={{ ...s.checkbox, ...(personColor ? { accentColor: personColor } : {}) }}
+                        />
+                      </span>
                       <span style={{ ...s.itemName, ...(item.checked ? s.itemChecked : {}) }}>
                         {item.name}
                       </span>
@@ -285,15 +287,14 @@ export default function ShoppingList() {
   );
 }
 
-// "1 × 0.2 kg", "500 ml" — the amount in the list's measure column. A pack
-// prefill stores the pack count with no unit, so that pair reads with an ×;
-// a recipe amount keeps its unit and shows the pack after it.
+// "1 × 0.2 kg", "500 ml", "1 bottle × 500 ml" — every amount and pack pair
+// in the list uses the same × form, whether the amount carries a unit or not.
 function measureText(item) {
   const amount = [item.amount ?? '', item.unit || ''].filter(Boolean).join(' ');
   const size = String(item.size || '').trim();
   if (!size || size === amount) return amount;
   if (!amount) return size;
-  return item.unit ? `${amount} (${size})` : `${amount} × ${size}`;
+  return `${amount} × ${size}`;
 }
 
 function groupByMeal(items) {
@@ -347,8 +348,8 @@ const s = {
     display: 'flex', alignItems: 'center', gap: rem(10), cursor: 'pointer', flex: 1, minWidth: 0,
   },
   editBtn: {
-    width: rem(26), height: rem(26), display: 'flex', alignItems: 'center', justifyContent: 'center',
-    borderRadius: 7, border: '0.5px solid var(--border)', background: 'var(--bg)',
+    width: rem(40), height: rem(40), display: 'flex', alignItems: 'center', justifyContent: 'center',
+    borderRadius: 9, border: '0.5px solid var(--border)', background: 'var(--bg)',
     color: 'var(--text-2)', cursor: 'pointer', padding: 0, flexShrink: 0,
   },
   editRow: {
@@ -358,11 +359,15 @@ const s = {
     width: 100, padding: rem('9px 12px'), borderRadius: 8, border: '1px solid var(--border-md)',
     fontSize: rem(15), background: 'var(--bg)', color: 'var(--text-1)', minWidth: 0,
   },
+  checkHit: {
+    width: rem(40), height: rem(40), display: 'flex', alignItems: 'center',
+    justifyContent: 'center', flexShrink: 0,
+  },
   checkbox: { width: 19, height: 19, flexShrink: 0, cursor: 'pointer' },
   itemName: { fontSize: rem(15), color: 'var(--text-1)', overflowWrap: 'break-word' },
   itemChecked: { textDecoration: 'line-through', color: 'var(--text-3)' },
   itemMeasure: {
     width: rem(150), textAlign: 'right', fontSize: rem(14), color: 'var(--text-3)',
-    flexShrink: 0, lineHeight: 1.35,
+    flexShrink: 0, lineHeight: 1.35, fontVariantNumeric: 'tabular-nums',
   },
 };
