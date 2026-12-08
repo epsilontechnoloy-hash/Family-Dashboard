@@ -94,11 +94,11 @@ curl -X POST http://<server>:3001/api/calendars \
 
 ## Customizing tabs
 
-The sidebar's tab list lives in `frontend/src/components/Sidebar.jsx` (the `TABS` array) with each tab's content wired up in `frontend/src/App.jsx`. A few tabs worth knowing about:
+The sidebar's tab list lives in `frontend/src/navTabs.js` (the `TABS` array) with each tab's content wired up in `frontend/src/App.jsx`. A few tabs worth knowing about:
 
 **Workouts** — the `Workouts.jsx` component exists in the repo but isn't wired into the sidebar by default. To turn it on:
 
-1. In `frontend/src/components/Sidebar.jsx`, add an entry to `TABS` (anywhere in the array — order here is display order):
+1. In `frontend/src/navTabs.js`, add an entry to `TABS` (anywhere in the array — order here is display order):
    ```js
    { id: 'workouts', icon: 'dumbbell', label: 'Workouts' },
    ```
@@ -120,7 +120,7 @@ The `dumbbell` icon is already defined in `Icon.jsx`, and the backend's `/api/ex
 
 **Beach / tides** — on by default, backed by NOAA tide predictions (see `TIDE_BEACHES` in `.env.example`). If it's not useful to you, remove it:
 
-1. In `frontend/src/components/Sidebar.jsx`, delete the `{ id: 'beach', ... }` line from `TABS`.
+1. In `frontend/src/navTabs.js`, delete the `{ id: 'beach', ... }` line from `TABS`.
 2. In `frontend/src/App.jsx`, remove the `import Beach from './components/Beach';` line and the `{tab === 'beach' && (...)}` render block.
 3. Rebuild the frontend.
 
@@ -128,7 +128,7 @@ Leaving the backend's `/api/tides` route in place is harmless (it just won't be 
 
 **Homeschool** — also on by default. If you don't need it, remove it the same way:
 
-1. In `frontend/src/components/Sidebar.jsx`, delete the `{ id: 'homeschool', ... }` line from `TABS`.
+1. In `frontend/src/navTabs.js`, delete the `{ id: 'homeschool', ... }` line from `TABS`.
 2. In `frontend/src/App.jsx`, remove the `import Homeschool from './components/Homeschool';` line and the `{tab === 'homeschool' && (...)}` render block.
 3. Rebuild the frontend.
 
