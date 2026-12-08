@@ -28,39 +28,59 @@ function freePort() {
   });
 }
 
-let child;
-let base;
-let serverLog = '';
+// The public URL the dashboard is opened on, with a path because DASHBOARD_URL is
+// also the Google OAuth redirect base, and behind a proxy it is the only thing
+// left that names the page's origin once Host has been rewritten.
+const PUBLIC_URL = 'https://home.example.net/dashboard/';
+const PUBLIC_ORIGIN = 'https://home.example.net';
+// A second public name, unrelated to DASHBOARD_URL, so the X-Forwarded-Host case
+// can only pass through that header.
+const PROXIED_ORIGIN = 'http://nas.lan';
 
-before(async () => {
+const started = [];
+
+async function startServer(env) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'family-cors-'));
-  base = `http://127.0.0.1:${await freePort()}`;
-  child = spawn(process.execPath, ['server.js'], {
+  const url = `http://127.0.0.1:${await freePort()}`;
+  const proc = spawn(process.execPath, ['server.js'], {
     cwd: BACKEND_DIR,
-    env: { ...process.env, TZ: 'UTC', DATA_DIR: dataDir, PORT: new URL(base).port, CORS_ORIGINS: LISTED },
+    env: { ...process.env, TZ: 'UTC', DATA_DIR: dataDir, PORT: new URL(url).port, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  child.stdout.on('data', (chunk) => {
-    serverLog += chunk;
+  let log = '';
+  proc.stdout.on('data', (chunk) => {
+    log += chunk;
   });
-  child.stderr.on('data', (chunk) => {
-    serverLog += chunk;
+  proc.stderr.on('data', (chunk) => {
+    log += chunk;
   });
+  started.push(proc);
 
   const deadline = Date.now() + 20000;
   for (;;) {
     try {
-      if ((await fetch(`${base}/api/health`)).ok) return;
+      if ((await fetch(`${url}/api/health`)).ok) return url;
     } catch {
       // not listening yet
     }
-    if (Date.now() > deadline) throw new Error(`server did not start\n${serverLog}`);
+    if (Date.now() > deadline) throw new Error(`server did not start\n${log}`);
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
+}
+
+// Two servers because the env that allows an origin differs: one knows the
+// origin through CORS_ORIGINS, the other only through DASHBOARD_URL. Each blanks
+// the other's variable so the case under test is the one that answers.
+let base;
+let dashboard;
+
+before(async () => {
+  base = await startServer({ CORS_ORIGINS: LISTED, DASHBOARD_URL: '' });
+  dashboard = await startServer({ CORS_ORIGINS: '', DASHBOARD_URL: PUBLIC_URL });
 });
 
 after(() => {
-  if (child) child.kill();
+  for (const proc of started) proc.kill();
 });
 
 test('a request with no Origin is served, so curl and the healthcheck keep working', async () => {
@@ -124,4 +144,50 @@ test('a preflight from another site is refused, and one from this host answered'
   const allowed = await preflight(base);
   assert.equal(allowed.status, 204);
   assert.equal(allowed.headers.get('access-control-allow-origin'), base);
+});
+
+test('DASHBOARD_URL stands in for the page origin when a proxy rewrites Host', async () => {
+  const res = await fetch(`${dashboard}/api/settings/general`, { headers: { origin: PUBLIC_ORIGIN } });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('access-control-allow-origin'), PUBLIC_ORIGIN);
+
+  // A write reaches the handler and fails on the empty scratch data (no such
+  // person) rather than at the gate — the point is that it was not refused.
+  const write = await fetch(`${dashboard}/api/chores/add`, {
+    method: 'POST',
+    headers: { origin: PUBLIC_ORIGIN, 'content-type': 'application/json' },
+    body: JSON.stringify({ personId: 'nobody', name: 'from the dashboard URL' }),
+  });
+  assert.equal(write.status, 404, 'the write reached the handler, it was not a CORS refusal');
+  assert.equal((await write.json()).error, 'Person not found');
+});
+
+test('X-Forwarded-Host keeps the dashboard served when Host becomes the backend', async () => {
+  // Host here is 127.0.0.1:port, the way it is backend:3001 behind nginx: only
+  // the proxy header says which page the browser is actually on.
+  const proxied = await fetch(`${base}/api/settings/general`, {
+    headers: { origin: PROXIED_ORIGIN, 'x-forwarded-host': 'nas.lan:8080' },
+  });
+  assert.equal(proxied.status, 200);
+  assert.equal(proxied.headers.get('access-control-allow-origin'), PROXIED_ORIGIN);
+
+  const chained = await fetch(`${base}/api/settings/general`, {
+    headers: { origin: PROXIED_ORIGIN, 'x-forwarded-host': 'nas.lan, proxy.internal' },
+  });
+  assert.equal(chained.status, 200, 'the first hop is the client-facing host');
+
+  const preflight = await fetch(`${base}/api/chores/add`, {
+    method: 'OPTIONS',
+    headers: {
+      origin: PROXIED_ORIGIN,
+      'x-forwarded-host': 'nas.lan:8080',
+      'access-control-request-method': 'POST',
+      'access-control-request-headers': 'content-type',
+    },
+  });
+  assert.equal(preflight.status, 204, 'a JSON write is allowed through the proxy');
+
+  const withoutHeader = await fetch(`${base}/api/settings/general`, { headers: { origin: PROXIED_ORIGIN } });
+  assert.equal(withoutHeader.status, 403, 'the header is what allows it, not a blanket rule');
 });
