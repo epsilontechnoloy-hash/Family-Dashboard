@@ -1719,7 +1719,10 @@ if (process.env.BACKUP_DIR) {
     backingUp = true;
     try {
       const made = await backupIfDue();
-      if (made) console.log(`[backup] wrote ${made.path} (${made.bytes} bytes)`);
+      if (made) {
+        console.log(`[backup] wrote ${made.path} (${made.bytes} bytes)`);
+        if (made.pushed) console.log(`[backup] mirrored the archives to ${made.pushed}`);
+      }
     } catch (err) {
       console.error(`[backup] failed: ${err.message}`);
     } finally {

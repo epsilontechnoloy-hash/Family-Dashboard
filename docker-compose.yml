@@ -12,6 +12,10 @@ services:
       - ./data:/app/data
       # Backups live on the host, not in the container's filesystem.
       - ./backups:/app/backups
+      # To push archives to a NAS over SSH, mount the key read-only and set
+      # BACKUP_SSH_KEY=/app/ssh/id_backup in .env. The key must be 0600 and owned
+      # by uid 1000 on the host (see README).
+      # - ./ssh/id_backup:/app/ssh/id_backup:ro
     environment:
       - NODE_ENV=production
       - TZ=America/Phoenix
@@ -32,6 +36,9 @@ services:
       - PORT=3001
       - BACKUP_DIR=/app/backups
       - BACKUP_KEEP=${BACKUP_KEEP:-30}
+      - BACKUP_REMOTE=${BACKUP_REMOTE:-}
+      - BACKUP_SSH_KEY=${BACKUP_SSH_KEY:-}
+      - BACKUP_SSH_PORT=${BACKUP_SSH_PORT:-}
     # Shows up in `docker compose ps` and lets a supervisor act on a wedged
     # backend. Uses Node's own fetch, so the image needs no curl or wget.
     healthcheck:

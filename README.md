@@ -133,7 +133,7 @@ backend/
   server.js          Express app — all API routes, CalDAV/Google/weather/tide fetchers, JSON persistence
   jsonStore.js       Atomic JSON writes, `.bak` last-good copies, daily snapshots, quarantine
   restore.js         `npm run restore` — put a `.bak`, a snapshot or a damaged copy back
-  backup.js          `npm run backup` — timestamped tarballs of `./data`, kept outside the container
+  backup.js          `npm run backup` — timestamped tarballs of `./data`, kept outside the container, mirrored to `BACKUP_REMOTE`
   weekDates.js       Week/date helpers shared by the routes and their tests
   grown-up-routes.js The Manage saves the grown-up PIN gates
   google-event-colors.js  Google Calendar event colour ids
@@ -165,7 +165,30 @@ docker compose exec backend npm run backup -- --list   # what is there, newest f
 docker compose exec backend npm run backup             # take one now
 ```
 
-`./backups` is still on the same disk as `./data`. For a copy that survives the disk, point `BACKUP_DIR` at another mounted disk, or copy `./backups` off the box with rsync or a NAS — the archives are plain `tar.gz`, so nothing here has to be running to read one.
+`./backups` is still on the same disk as `./data`, so on its own it dies with the box. Set `BACKUP_REMOTE` in `.env` and every run that writes an archive also mirrors the archives off the box:
+
+```ini
+# over SSH to a NAS
+BACKUP_REMOTE=parent@nas.local:/volume1/backups/family-dashboard
+# or an rsync daemon
+# BACKUP_REMOTE=nas::backup/family-dashboard
+# or a folder already mounted on the host
+# BACKUP_REMOTE=/mnt/nas/family-dashboard
+```
+
+- it is an rsync destination, so the NAS only needs rsync and ssh (or an rsync module); the image ships both;
+- over SSH (or a daemon) is the safer of the three for a NAS: when a mounted NAS folder is offline, the mountpoint is just an empty directory on the container's own disk, so the copy would land there and vanish with the container — over the network the push fails loudly and the hourly check retries it;
+- only `data-*.tar.gz` is copied, and the same `--delete` pass drops our archives there once local retention has dropped them, so the NAS holds the same 30 and no more. Other files in that folder are left alone, but point it at a folder of its own anyway;
+- over SSH it uses your key, never a prompt (`BatchMode`), so mount one:
+
+  ```ini
+  BACKUP_SSH_KEY=/app/ssh/id_backup
+  # BACKUP_SSH_PORT=2222
+  ```
+
+  adding the volume to `docker-compose.yml` (the line is already there, commented out), and on the host `chown 1000:1000 ssh/id_backup && chmod 600 ssh/id_backup` — ssh refuses a key anyone else can read. The first connection trusts the NAS's host key (`StrictHostKeyChecking=accept-new`) and remembers it;
+- a failed push fails loudly and leaves the archive on this disk; the hourly check retries the mirror without writing a second archive for the day, so a NAS that was off overnight catches up when it comes back;
+- with `BACKUP_REMOTE` empty nothing leaves the box.
 
 To restore, name the archive:
 
@@ -174,6 +197,12 @@ docker compose exec backend npm run backup -- --restore /app/backups/data-2026-1
 ```
 
 It archives the current `./data` to `data-pre-restore-<timestamp>.tar.gz` first, then puts every file in the archive back in place; files added since the archive are left alone. Restart the backend afterwards (`docker compose restart backend`) so it stops serving what it read before the restore.
+
+**From the remote copy**, on a fresh box whose `./backups` is empty, the same command takes the archive where it lives and fetches it first — one step:
+
+```bash
+docker compose exec backend npm run backup -- --restore nas.local:/volume1/backups/family-dashboard/data-2026-12-08_03-15-00.tar.gz
+```
 
 ### Restoring a damaged data file
 

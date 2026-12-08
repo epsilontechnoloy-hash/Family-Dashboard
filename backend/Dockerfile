@@ -1,6 +1,12 @@
 FROM node:20-alpine
 WORKDIR /app
 
+# rsync plus an ssh client are what push each archive to BACKUP_REMOTE (see the
+# README); the base image has neither. ssh keeps known_hosts in the node user's
+# home, which has to exist and be writable by that user.
+RUN apk add --no-cache rsync openssh-client \
+  && mkdir -p /home/node/.ssh && chown -R node:node /home/node
+
 # npm ci installs exactly what package-lock.json pins — the same tree CI tested —
 # instead of re-resolving version ranges on every build.
 COPY package*.json ./

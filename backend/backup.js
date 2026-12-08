@@ -22,6 +22,13 @@
 // `BACKUP_KEEP` archives (default 30) are kept; older ones are deleted once a
 // new archive has been written successfully.
 //
+// `./backups` still shares a disk with `./data`, so with `BACKUP_REMOTE` set the
+// same run also mirrors those archives to an rsync destination — a NAS over SSH,
+// an rsync daemon, or a mounted NAS folder — and `--restore` can name an archive
+// on that remote, which it fetches first. The mirror deletes only our own
+// `data-*.tar.gz` beyond the local retention; everything else in the destination
+// is left alone.
+//
 // tar runs as a child process and is awaited, never `spawnSync`: archiving the
 // photos can take seconds, and a synchronous child would stall every API
 // request in the backend for that whole time.
@@ -34,6 +41,11 @@ const { spawn } = require('child_process');
 const DATA_DIR = process.env.DATA_DIR || '/app/data';
 const BACKUP_DIR = process.env.BACKUP_DIR || '/app/backups';
 const BACKUP_KEEP = Number(process.env.BACKUP_KEEP) || 30;
+// Empty means no off-box copy: a bare `node server.js` writes nothing anywhere
+// but BACKUP_DIR, the same way it did before the remote existed.
+const BACKUP_REMOTE = (process.env.BACKUP_REMOTE || '').trim();
+const BACKUP_SSH_KEY = (process.env.BACKUP_SSH_KEY || '').trim();
+const BACKUP_SSH_PORT = (process.env.BACKUP_SSH_PORT || '').trim();
 
 const BACKUP_PREFIX = 'data-';
 const BACKUP_EXT = '.tar.gz';
@@ -53,13 +65,11 @@ function localStamp(date) {
   return `${localDate(date)}_${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
 }
 
-// `tar` is in the alpine base image, and inside the container it is the only
-// thing that ever writes the archive — the JSON store stays the only writer of
-// the data files themselves. Async on purpose: the server keeps answering while
-// a large folder is compressed.
-function runTar(args) {
+// Async on purpose, like tar below: the server keeps answering while a large
+// folder is compressed or a slow NAS is written to.
+function runCommand(command, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn('tar', args);
+    const child = spawn(command, args);
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => {
@@ -68,16 +78,75 @@ function runTar(args) {
     child.stderr.on('data', (chunk) => {
       stderr += chunk;
     });
-    child.on('error', (err) => reject(new Error(`could not run tar: ${err.message}`)));
+    child.on('error', (err) => reject(new Error(`could not run ${command}: ${err.message}`)));
     child.on('close', (code) => {
       if (code === 0) resolve(stdout);
       else {
-        const err = new Error(`tar ${args.join(' ')} failed: ${stderr.trim()}`);
-        err.exitCode = code; // 1 is "a file changed while reading", 2 is fatal
+        const err = new Error(`${command} ${args.join(' ')} failed: ${stderr.trim()}`);
+        err.exitCode = code; // for tar, 1 is "a file changed while reading", 2 is fatal
         reject(err);
       }
     });
   });
+}
+
+// `tar` is in the alpine base image, and inside the container it is the only
+// thing that ever writes the archive — the JSON store stays the only writer of
+// the data files themselves.
+function runTar(args) {
+  return runCommand('tar', args);
+}
+
+// `user@nas:/volume1/backups` needs ssh; `nas::backup/family` is an rsync
+// daemon, and a plain `/mnt/nas/...` is a mounted folder — no ssh involved.
+function usesSsh(spec) {
+  return spec.includes(':') && !spec.includes('::') && !spec.startsWith('/');
+}
+
+// BatchMode=yes so a missing or passphrase-protected key fails the run instead
+// of waiting on a prompt nobody can answer from a cron tick. accept-new trusts a
+// host the first time and remembers it, so a NAS rebuild is a warning, not a
+// hang.
+function sshCommand() {
+  const parts = ['ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new'];
+  if (BACKUP_SSH_KEY) parts.push('-i', BACKUP_SSH_KEY);
+  if (BACKUP_SSH_PORT) parts.push('-p', BACKUP_SSH_PORT);
+  return parts.join(' ');
+}
+
+// Mirror the archives, not the folder: `data-*.tar.gz` in, everything else in
+// the destination excluded, and `--delete` then removes only our own archives
+// that local retention has dropped. Excluded files are protected from --delete,
+// so a folder shared with other backups is not emptied.
+async function pushBackups({ backupDir = BACKUP_DIR, remote = BACKUP_REMOTE } = {}) {
+  if (!remote) return null;
+  // A mounted path that is the local backup folder would mirror the archives
+  // onto the disk they are already on and look like a success.
+  if (!remote.includes(':') && path.resolve(remote) === path.resolve(backupDir)) {
+    throw new Error(
+      `BACKUP_REMOTE (${remote}) is the folder the archives are already written to; point it at the NAS.`,
+    );
+  }
+  const destination = remote.endsWith('/') ? remote : `${remote}/`;
+  const args = ['-a', '--timeout=120', '--include=data-*.tar.gz', '--exclude=*', '--delete'];
+  if (usesSsh(remote)) args.push('-e', sshCommand());
+  args.push(`${path.resolve(backupDir)}/`, destination);
+  await runCommand('rsync', args);
+  return destination;
+}
+
+// On a fresh box `./backups` is empty and the only copy is on the NAS, so the
+// restore command can name the archive where it lives and this pulls it back
+// before the usual restore runs.
+async function fetchArchive(source, { backupDir = BACKUP_DIR } = {}) {
+  fs.mkdirSync(backupDir, { recursive: true });
+  const args = ['-a', '--timeout=120'];
+  if (usesSsh(source)) args.push('-e', sshCommand());
+  args.push(source, `${path.resolve(backupDir)}/`);
+  await runCommand('rsync', args);
+  const local = path.join(backupDir, path.basename(source));
+  if (!fs.existsSync(local)) throw new Error(`rsync ran but ${path.basename(source)} did not arrive in ${backupDir}.`);
+  return local;
 }
 
 // A backup inside the folder it archives is a growing tarball inside itself,
@@ -138,6 +207,7 @@ async function createBackup({
   keep = BACKUP_KEEP,
   now = new Date(),
   name = null,
+  remote = BACKUP_REMOTE,
 } = {}) {
   if (!fs.existsSync(dataDir)) throw new Error(`Nothing to back up: ${dataDir} does not exist.`);
   assertOutside(backupDir, dataDir);
@@ -189,14 +259,28 @@ async function createBackup({
   }
 
   const removed = base.startsWith('data-pre-restore-') ? [] : pruneBackups(backupDir, keep);
-  return { name: path.basename(target), path: target, bytes: fs.statSync(target).size, removed };
+  let pushed = null;
+  try {
+    pushed = await pushBackups({ backupDir, remote });
+  } catch (err) {
+    // The archive on this disk is good; only the off-box copy is missing. Keep
+    // it, say so plainly, and let the next hourly check retry the mirror.
+    err.message = `${err.message}\n${target} is kept; the next hourly run retries the push to ${remote}.`;
+    throw err;
+  }
+  return { name: path.basename(target), path: target, bytes: fs.statSync(target).size, removed, pushed };
 }
 
-// At most one daily archive: if today's exists, today is done.
-async function backupIfDue({ dataDir = DATA_DIR, backupDir = BACKUP_DIR, keep = BACKUP_KEEP, now = new Date() } = {}) {
+// At most one daily archive: if today's exists, today is done. The mirror is
+// retried on every check either way, so a NAS that was off overnight catches up
+// without a second archive being written.
+async function backupIfDue({ dataDir = DATA_DIR, backupDir = BACKUP_DIR, keep = BACKUP_KEEP, now = new Date(), remote = BACKUP_REMOTE } = {}) {
   const today = `${BACKUP_PREFIX}${localDate(now)}_`;
-  if (listBackups(backupDir).some((backup) => backup.name.startsWith(today))) return null;
-  return createBackup({ dataDir, backupDir, keep, now });
+  if (listBackups(backupDir).some((backup) => backup.name.startsWith(today))) {
+    if (remote) await pushBackups({ backupDir, remote });
+    return null;
+  }
+  return createBackup({ dataDir, backupDir, keep, now, remote });
 }
 
 // Every entry has to stay under `data/`, so an archive cannot write outside the
@@ -244,8 +328,23 @@ function copyTree(from, to) {
 // household's data cannot be the thing that loses it.
 async function restoreBackup(archive, { dataDir = DATA_DIR, backupDir = BACKUP_DIR, keep = BACKUP_KEEP, now = new Date() } = {}) {
   if (!archive) throw new Error('Name the archive to restore, e.g. --restore /app/backups/data-2026-12-08_03-15-00.tar.gz');
-  if (!fs.existsSync(archive)) throw new Error(`${archive} does not exist. Run --list to see the archives.`);
-  await archiveEntries(archive);
+  // A remote the restore has to fetch from is named in the same argument, so the
+  // one command works on a fresh box whose ./backups is empty.
+  let source = archive;
+  if (!fs.existsSync(archive) && usesSsh(archive)) {
+    try {
+      source = await fetchArchive(archive, { backupDir });
+    } catch (err) {
+      throw new Error(
+        `${err.message}\nCould not fetch ${archive}. Check the NAS is reachable and BACKUP_SSH_KEY is mounted, ` +
+          `or copy the archive into ${backupDir} yourself.`,
+      );
+    }
+  }
+  if (!fs.existsSync(source)) {
+    throw new Error(`${archive} does not exist. Run --list to see the archives, or name the copy on the remote (nas:/path/${path.basename(archive)}).`);
+  }
+  await archiveEntries(source);
 
   let safety = null;
   if (fs.existsSync(dataDir)) {
@@ -255,20 +354,21 @@ async function restoreBackup(archive, { dataDir = DATA_DIR, backupDir = BACKUP_D
       keep,
       now,
       name: `data-pre-restore-${localStamp(now)}`,
+      remote: null, // a restore must not depend on the NAS being reachable
     });
   }
 
   const unpacked = fs.mkdtempSync(path.join(os.tmpdir(), 'data-restore-'));
   let files = 0;
   try {
-    await runTar(['-xzf', archive, '-C', unpacked]);
+    await runTar(['-xzf', source, '-C', unpacked]);
     fs.mkdirSync(dataDir, { recursive: true });
     files = copyTree(path.join(unpacked, 'data'), dataDir);
   } finally {
     fs.rmSync(unpacked, { recursive: true, force: true });
   }
 
-  return { files, safety: safety ? safety.path : null };
+  return { files, safety: safety ? safety.path : null, archive: source };
 }
 
 async function main(argv) {
@@ -296,8 +396,8 @@ async function main(argv) {
   }
 
   if (options.restore) {
-    const { files, safety } = await restoreBackup(options.restore, { now: new Date() });
-    console.log(`Restored ${files} file(s) into ${DATA_DIR} from ${path.basename(options.restore)}.`);
+    const { files, safety, archive } = await restoreBackup(options.restore, { now: new Date() });
+    console.log(`Restored ${files} file(s) into ${DATA_DIR} from ${path.basename(archive)}.`);
     if (safety) console.log(`What was there before is kept at ${safety}.`);
     console.log('Restart the backend so it reads the restored files: docker compose restart backend');
     return;
@@ -305,6 +405,7 @@ async function main(argv) {
 
   const made = await createBackup({ now: new Date() });
   console.log(`Backed up ${DATA_DIR} to ${made.path} (${made.bytes} bytes).`);
+  if (made.pushed) console.log(`Mirrored the archives to ${made.pushed}.`);
 }
 
 if (require.main === module) {
@@ -321,5 +422,6 @@ module.exports = {
   createBackup,
   listBackups,
   pruneBackups,
+  pushBackups,
   restoreBackup,
 };
