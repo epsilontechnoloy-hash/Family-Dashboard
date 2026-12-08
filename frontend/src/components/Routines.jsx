@@ -1,4 +1,5 @@
 import { rem } from '../ui/scale';
+import { onActivateKey } from '../ui/keyboard';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import Icon from './Icon';
@@ -19,13 +20,6 @@ const TIME_ICONS = {
 };
 const DEFAULT_ROUTINE_TIME_CUTOFFS = { morning: '11:00', afternoon: '17:00', evening: '21:00', bedtime: '23:59' };
 const AUTO_COLLAPSE_CHECK_MS = 60000;
-
-// Enter/Space on a focused element should do what a click does.
-function onActivateKey(e, activate) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  activate();
-}
 
 function toDateKey(d) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;

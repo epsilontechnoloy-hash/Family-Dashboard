@@ -19,6 +19,16 @@ export function addDays(date, n) {
   return d;
 }
 
+// Whole days from today to a 'YYYY-MM-DD' string, both at local midnight.
+// Negative once the date has passed.
+export function daysUntil(dateStr) {
+  const target = parseDateStr(dateStr);
+  target.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((target - today) / (1000 * 60 * 60 * 24));
+}
+
 // Returns { start, end } Date objects (midnight, local time) for the
 // Sunday-starting week that contains `date`.
 export function getWeekBounds(date) {

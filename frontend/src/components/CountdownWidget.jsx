@@ -3,17 +3,9 @@ import { api } from '../api';
 import Icon from './Icon';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
+import { daysUntil } from '../utils/weekDates';
 
 const REFRESH_MS = 60000;
-
-export function daysUntil(dateStr) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const target = new Date(y, m - 1, d);
-  target.setHours(0, 0, 0, 0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((target - today) / (1000 * 60 * 60 * 24));
-}
 
 export default function CountdownWidget() {
   const isDark = useIsDarkTheme();
