@@ -39,6 +39,7 @@ services:
       - BACKUP_REMOTE=${BACKUP_REMOTE:-}
       - BACKUP_SSH_KEY=${BACKUP_SSH_KEY:-}
       - BACKUP_SSH_PORT=${BACKUP_SSH_PORT:-}
+      - CORS_ORIGINS=${CORS_ORIGINS:-}
     # Shows up in `docker compose ps` and lets a supervisor act on a wedged
     # backend. Uses Node's own fetch, so the image needs no curl or wget.
     healthcheck:

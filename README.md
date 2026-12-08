@@ -151,6 +151,16 @@ data/                 Runtime JSON "database" — created on first run, git-igno
 
 All state lives in `./data/*.json` on the host, created automatically on first run with generic placeholder content (people named "Parent 1/2", "Kid 1/2", a sample chore list, etc.) — customize it through the UI. This folder, along with `.env`, is git-ignored: it's where any calendar passwords, OAuth tokens, and Mealie API tokens end up once you configure them, and none of that belongs in version control.
 
+### Who can call the API
+
+The PIN gates the Manage saves, not the read routes — the dashboard itself is open on the LAN. So the backend also checks who is asking: a browser sends an `Origin` header on writes, and a request is served only when
+
+- it has no `Origin` at all (curl, the healthcheck, server-to-server);
+- its hostname is the host the request arrived on — the dashboard's own origin, whether that is nginx on `:3003` in the container or vite on `:5173` in dev;
+- it is `DASHBOARD_URL`, or one of the comma-separated `CORS_ORIGINS`.
+
+Everything else gets a `403` before a route handler runs, and the refused origin is logged with the fix. That is what stops a page open on another site — or on another box on the same Wi-Fi — from reading chores, photos and calendar events, or posting a chore as done. If your reverse proxy rewrites the `Host` header (a tunnel that proxies to `frontend:80`, for instance), add the dashboard's public origin to `CORS_ORIGINS`.
+
 ### Backing up `./data`
 
 The `.bak` copies, the daily snapshots and `restore` all live inside `./data`, on the same disk as the data they protect. They save you from a bad save; they do not save you from a dead disk, a wiped volume or a deleted folder. The backend therefore writes a tarball of the whole folder — JSON, photos, Google tokens — to `BACKUP_DIR`, which `docker-compose.yml` mounts from the host at `./backups`, outside the container:

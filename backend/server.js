@@ -13,7 +13,65 @@ const { toDateStr, parseDateStr, getWeekBounds, weekStartFromDateKey } = require
 const { readJSON, readJSONSafe, listCorruptCopies, writeJSON } = require('./jsonStore');
 
 const app = express();
-app.use(cors());
+// Browsers attach Origin to writes, so this is also what keeps a page open on
+// another site from reading or saving into the household data. The dashboard is
+// same-origin in both setups — nginx proxies /api in the container, vite proxies
+// it in dev — so nothing needs cross-origin access by default.
+//
+// Allowed: no Origin at all (curl, the healthcheck, server-to-server), the host
+// this request arrived on (the dashboard's own origin), DASHBOARD_URL, and any
+// origin listed in CORS_ORIGINS. Everything else is refused before a route
+// handler runs, and the log names the origin and the fix.
+const CORS_ORIGINS = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((value) => value.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+function hostName(value) {
+  if (!value) return '';
+  return value
+    .split(',')[0]
+    .trim()
+    .replace(/:\d+$/, '')
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase();
+}
+
+function originHostName(origin) {
+  try {
+    return new URL(origin).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    return ''; // "null" from a sandboxed frame or file://, or not an origin at all
+  }
+}
+
+// Set for the Google OAuth round trip and documented as the dashboard's public
+// URL, so it is also the page's own origin when a proxy rewrites Host.
+const DASHBOARD_ORIGIN = (() => {
+  const raw = (process.env.DASHBOARD_URL || '').trim();
+  return /^https?:\/\//i.test(raw) ? new URL(raw).origin : '';
+})();
+
+function isAllowedOrigin(req) {
+  const origin = req.get('origin');
+  if (!origin) return true;
+  const normalized = origin.replace(/\/+$/, '');
+  if (CORS_ORIGINS.includes(normalized)) return true;
+  if (DASHBOARD_ORIGIN && normalized === DASHBOARD_ORIGIN) return true;
+  const host = originHostName(origin);
+  if (!host) return false;
+  return [req.get('host'), req.get('x-forwarded-host')].some((value) => hostName(value) === host);
+}
+
+app.use((req, res, next) => {
+  if (isAllowedOrigin(req)) return next();
+  console.warn(
+    `[cors] refused ${req.method} ${req.originalUrl} from ${req.get('origin')}` +
+      ' — add it to CORS_ORIGINS to allow it',
+  );
+  res.status(403).json({ error: `Origin ${req.get('origin')} is not allowed. Add it to CORS_ORIGINS.` });
+});
+app.use(cors({ origin: true }));
 app.use(express.json());
 
 // Default matches the container's bind mount; DATA_DIR lets the backend run
