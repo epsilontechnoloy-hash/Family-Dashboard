@@ -24,3 +24,5 @@ jobs:
           cache-dependency-path: ${{ matrix.package }}/package-lock.json
       - run: npm ci
       - run: npm test
+      - run: npm run build
+        if: matrix.package == 'frontend'
