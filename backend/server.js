@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const fetch = require('node-fetch');
 const cron = require('node-cron');
+const { backupIfDue } = require('./backup');
 const multer = require('multer');
 const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto');
 const { google } = require('googleapis');
@@ -1703,6 +1704,24 @@ function resetRoutines() {
 }
 
 cron.schedule('0 * * * *', resetRoutines);
+
+// A timestamped tarball of the data folder, written to BACKUP_DIR — mounted
+// from the host, so it is outside the container and outside ./data. Checked
+// hourly and written at most once a day, so a container that was down at the
+// scheduled minute still gets that day's copy. Only set in docker-compose.yml,
+// which keeps `npm test` and a bare `node server.js` from writing backups.
+if (process.env.BACKUP_DIR) {
+  const runDailyBackup = () => {
+    try {
+      const made = backupIfDue();
+      if (made) console.log(`[backup] wrote ${made.path} (${made.bytes} bytes)`);
+    } catch (err) {
+      console.error(`[backup] failed: ${err.message}`);
+    }
+  };
+  runDailyBackup();
+  cron.schedule('0 * * * *', runDailyBackup);
+}
 
 // ── Chore rewards migration ──────────────────────────────────────────────────
 

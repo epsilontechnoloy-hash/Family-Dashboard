@@ -15,6 +15,9 @@ build/
 data/*
 !data/.gitkeep
 
+# Data tarballs (household data, written by npm run backup)
+backups/
+
 # Logs
 *.log
 npm-debug.log*

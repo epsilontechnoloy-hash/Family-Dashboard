@@ -127,6 +127,7 @@ backend/
   server.js          Express app — all API routes, CalDAV/Google/weather/tide fetchers, JSON persistence
   jsonStore.js       Atomic JSON writes, `.bak` last-good copies, daily snapshots, quarantine
   restore.js         `npm run restore` — put a `.bak`, a snapshot or a damaged copy back
+  backup.js          `npm run backup` — timestamped tarballs of `./data`, kept outside the container
   weekDates.js       Week/date helpers shared by the routes and their tests
   grown-up-routes.js The Manage saves the grown-up PIN gates
   google-event-colors.js  Google Calendar event colour ids
@@ -143,6 +144,29 @@ data/                 Runtime JSON "database" — created on first run, git-igno
 ## Data & privacy
 
 All state lives in `./data/*.json` on the host, created automatically on first run with generic placeholder content (people named "Parent 1/2", "Kid 1/2", a sample chore list, etc.) — customize it through the UI. This folder, along with `.env`, is git-ignored: it's where any calendar passwords, OAuth tokens, and Mealie API tokens end up once you configure them, and none of that belongs in version control.
+
+### Backing up `./data`
+
+The `.bak` copies, the daily snapshots and `restore` all live inside `./data`, on the same disk as the data they protect. They save you from a bad save; they do not save you from a dead disk, a wiped volume or a deleted folder. The backend therefore writes a tarball of the whole folder — JSON, photos, Google tokens — to `BACKUP_DIR`, which `docker-compose.yml` mounts from the host at `./backups`, outside the container:
+
+- one archive per calendar day, named `data-YYYY-MM-DD_HH-MM-SS.tar.gz` from the local clock, so the names sort;
+- checked hourly in the background, so a container that was down at the scheduled minute still gets that day's copy;
+- the newest **30** are kept (`BACKUP_KEEP` in `.env`), and each pruned name is logged as it is deleted.
+
+```bash
+docker compose exec backend npm run backup -- --list   # what is there, newest first
+docker compose exec backend npm run backup             # take one now
+```
+
+`./backups` is still on the same disk as `./data`. For a copy that survives the disk, point `BACKUP_DIR` at another mounted disk, or copy `./backups` off the box with rsync or a NAS — the archives are plain `tar.gz`, so nothing here has to be running to read one.
+
+To restore, name the archive:
+
+```bash
+docker compose exec backend npm run backup -- --restore /app/backups/data-2026-12-08_03-15-00.tar.gz
+```
+
+It archives the current `./data` to `data-pre-restore-<timestamp>.tar.gz` first, then puts every file in the archive back in place; files added since the archive are left alone. Restart the backend afterwards (`docker compose restart backend`) so it stops serving what it read before the restore.
 
 ### Restoring a damaged data file
 
