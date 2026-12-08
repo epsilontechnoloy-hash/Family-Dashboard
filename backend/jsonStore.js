@@ -17,7 +17,9 @@
 // so a save that is valid but wrong would overwrite the last good contents.
 // The first save of each day therefore also keeps that day's starting contents
 // as `<file>.<YYYY-MM-DD>`: one snapshot per file per day, never overwritten by
-// later saves that day, so the mistake can be undone the next morning.
+// later saves that day, so the mistake can be undone the next morning. Only the
+// last 30 of them are kept; older ones are pruned when a new day's first
+// snapshot is written, so the folder does not grow forever.
 
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +28,9 @@ const BACKUP_SUFFIX = '.bak';
 
 // The date part of a daily snapshot name: chores.json.2026-12-08
 const SNAPSHOT_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// How many daily snapshots to keep per data file.
+const SNAPSHOT_KEEP_DAYS = 30;
 
 function uniqueSuffix() {
   return `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
@@ -72,7 +77,26 @@ function preserveLastGood(file) {
 function snapshotDaily(file, now = new Date()) {
   const target = `${file}.${localDate(now)}`;
   if (fs.existsSync(target)) return null;
-  return keepCopy(file, target);
+  const kept = keepCopy(file, target);
+  // Drop the snapshots that fell out of the window, but only once the new day's
+  // copy really exists: a failed copy must not also cost an older one.
+  if (kept) pruneSnapshots(file);
+  return kept;
+}
+
+// Delete the daily snapshots beyond the newest SNAPSHOT_KEEP_DAYS. Only a day's
+// first save reaches this, so it runs at most once a day per data file.
+function pruneSnapshots(file, keep = SNAPSHOT_KEEP_DAYS) {
+  const removed = [];
+  for (const snapshot of listSnapshots(file).slice(keep)) {
+    try {
+      fs.unlinkSync(snapshot.path);
+      removed.push(snapshot.name);
+    } catch (err) {
+      console.error(`[jsonStore] could not prune ${snapshot.name}: ${err.message}`);
+    }
+  }
+  return removed;
 }
 
 function localDate(date) {

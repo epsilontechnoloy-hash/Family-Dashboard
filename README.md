@@ -166,7 +166,7 @@ docker compose exec backend npm run restore -- chores.json
 
 Without `--from`, a restore takes the `.bak` if it parses, then the newest daily snapshot, then any other copy that parses.
 
-A restore deletes nothing: the file it replaces is kept as `<name>.replaced-<timestamp>`, and `--discard` moves files into a folder rather than removing them. All of these live next to the originals in `./data`, so include them in whatever backs that folder up. Nothing prunes the daily snapshots — they are one small file per data file per day — so delete the ones you no longer want from `./data` by hand.
+A restore deletes nothing: the file it replaces is kept as `<name>.replaced-<timestamp>`, and `--discard` moves files into a folder rather than removing them. All of these live next to the originals in `./data`, so include them in whatever backs that folder up. The daily snapshots have a retention window of **30 days per data file**: when a day's first snapshot is written, older ones are deleted, so at most 30 `<name>.<YYYY-MM-DD>` files exist per file and `./data` does not grow forever.
 
 ## Ports
 

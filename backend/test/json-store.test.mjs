@@ -75,6 +75,26 @@ test('a wrong-but-valid save cannot overwrite that day\'s snapshot', () => {
   assert.deepEqual(readJSON(`${file}.bak`, null), { stars: {} }, '.bak alone would have lost them');
 });
 
+test('only the newest 30 daily snapshots are kept', () => {
+  const { dir, file } = scratch();
+
+  // 35 consecutive days: each day's first save snapshots the day before's
+  // contents, so the folder ends up with 34 snapshots.
+  for (let i = 0; i < 35; i += 1) {
+    writeJSON(file, { day: i }, { now: new Date(2026, 0, 1 + i, 8, 0, 0) });
+  }
+
+  const kept = jsonStore.listSnapshots(file).map((snapshot) => snapshot.name); // newest first
+  assert.equal(kept.length, 30);
+  assert.equal(kept[0], 'chores.json.2026-02-04');
+  assert.equal(kept.at(-1), 'chores.json.2026-01-06');
+  assert.equal(fs.existsSync(path.join(dir, 'chores.json.2026-01-05')), false);
+
+  // The live file and its .bak are not what pruning touches.
+  assert.deepEqual(readJSON(file, null), { day: 34 });
+  assert.deepEqual(readJSON(`${file}.bak`, null), { day: 33 });
+});
+
 test('a damaged file is never kept as a snapshot', () => {
   const { file } = scratch();
   const day = new Date('2026-12-08T08:00:00');
