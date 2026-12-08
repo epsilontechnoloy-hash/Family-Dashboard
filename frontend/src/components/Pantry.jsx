@@ -561,7 +561,7 @@ const s = {
     flexWrap: 'wrap', rowGap: rem(4),
   },
   itemMain: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: rem(1) },
-  packMeta: { fontSize: rem(12), color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' },
+  packMeta: { fontSize: rem(12), color: 'var(--text-3)' },
   // Wraps rather than truncates: a counted row leaves a narrow column beside
   // the stepper on a phone, and "Chopped to…" hides which tomatoes they are.
   nameBtn: {
@@ -577,7 +577,7 @@ const s = {
   },
   countText: {
     fontSize: rem(15), fontWeight: 600, color: 'var(--text-1)', minWidth: rem(24),
-    textAlign: 'center', fontVariantNumeric: 'tabular-nums',
+    textAlign: 'center',
   },
   haveText: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic', flexShrink: 0 },
   // A long ingredient name keeps the row: the chip and button wrap under it
@@ -594,8 +594,8 @@ const s = {
     padding: rem('3px 8px'), borderRadius: 6, background: 'var(--surface2)',
     border: '0.5px solid var(--border)',
   },
-  buyCount: { fontSize: rem(14), fontWeight: 700, color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' },
-  buySize: { fontSize: rem(13), color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' },
+  buyCount: { fontSize: rem(14), fontWeight: 700, color: 'var(--text-1)' },
+  buySize: { fontSize: rem(13), color: 'var(--text-2)' },
   addOneBtn: {
     padding: rem('5px 10px'), borderRadius: 7, border: '0.5px solid var(--border)',
     background: 'var(--bg)', color: 'var(--text-1)', fontSize: rem(13), fontWeight: 600,

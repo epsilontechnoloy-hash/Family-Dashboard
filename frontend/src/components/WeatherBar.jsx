@@ -172,14 +172,14 @@ const styles = {
   // Temp + location, left-justified under each other. Never shrinks — the
   // temperature is the one thing that should always render at full size.
   tempCol: { flexShrink: 0, minWidth: 0 },
-  temp: { fontSize: rem(28), fontWeight: 600, lineHeight: 1, color: 'var(--text-1)', fontFamily: 'var(--font-heading)', fontVariantNumeric: 'tabular-nums' },
+  temp: { fontSize: rem(28), fontWeight: 600, lineHeight: 1, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
   desc: {
     fontSize: rem(14), fontFamily: 'var(--font-heading)', color: 'var(--text-2)', marginTop: rem(2),
     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: rem(220),
   },
   meta: {
     display: 'flex', flexDirection: 'column', gap: rem(3), fontSize: rem(13), color: 'var(--text-2)', marginLeft: rem(6),
-    flexShrink: 1, minWidth: 0, overflow: 'hidden', fontVariantNumeric: 'tabular-nums',
+    flexShrink: 1, minWidth: 0, overflow: 'hidden',
   },
   metaItem: { display: 'flex', alignItems: 'center', gap: rem(5) },
   // Shrinkable (unlike current/clock) — the least-essential info, so it's
@@ -203,11 +203,11 @@ const styles = {
     border: '1px solid var(--border)',
   },
   fcDow: { fontSize: rem(12), fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' },
-  fcTemps: { display: 'flex', gap: rem(6), fontSize: rem(15), fontVariantNumeric: 'tabular-nums' },
+  fcTemps: { display: 'flex', gap: rem(6), fontSize: rem(15) },
   clockWrap: { position: 'relative', flexShrink: 0 },
   clock: {
     fontSize: rem(28), fontWeight: 600, color: 'var(--text-1)',
-    textAlign: 'right', minWidth: rem(182), fontFamily: 'var(--font-heading)', fontVariantNumeric: 'tabular-nums',
+    textAlign: 'right', minWidth: rem(182), fontFamily: 'var(--font-heading)',
   },
   clockMobile: {
     fontSize: rem(17), minWidth: 0,

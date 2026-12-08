@@ -97,7 +97,7 @@ const s = {
   name: { fontSize: rem(16), fontWeight: 600, color: 'var(--text-1)', fontFamily: 'var(--font-heading)' },
 
   stateRow: { display: 'flex', alignItems: 'center', gap: rem(6) },
-  stateLabel: { fontSize: rem(22), fontWeight: 600, lineHeight: 1, fontFamily: 'var(--font-heading)', fontVariantNumeric: 'tabular-nums' },
+  stateLabel: { fontSize: rem(22), fontWeight: 600, lineHeight: 1, fontFamily: 'var(--font-heading)' },
 
   events: { display: 'flex', flexDirection: 'column', gap: rem(6) },
   eventRow: {
@@ -112,11 +112,9 @@ const s = {
   eventBadgeLow: { background: FALLING_COLOR + '22', color: FALLING_COLOR },
   eventTime: {
     color: 'var(--text-1)', fontWeight: 500, flex: 1, textAlign: 'right',
-    fontVariantNumeric: 'tabular-nums',
   },
   eventHeight: {
     color: 'var(--text-3)', minWidth: rem(68), textAlign: 'right',
-    fontVariantNumeric: 'tabular-nums',
   },
 
   errorText: { fontSize: rem(13), color: 'var(--text-3)', fontStyle: 'italic' },

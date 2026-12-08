@@ -269,7 +269,7 @@ const s = {
     // inscribed in the circle regardless of viewport aspect ratio — vh-based
     // sizing could outgrow the ring once its 420px width cap kicked in.
     fontSize: 'clamp(44px, 30cqw, 150px)', fontWeight: 700, lineHeight: 1,
-    color: 'var(--text-1)', fontFamily: 'var(--font-heading)', fontVariantNumeric: 'tabular-nums',
+    color: 'var(--text-1)', fontFamily: 'var(--font-heading)',
   },
   bigTimeDone: {
     color: 'var(--red)', animation: 'timer-flash-text 1s ease-in-out infinite',

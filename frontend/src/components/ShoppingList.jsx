@@ -368,6 +368,6 @@ const s = {
   itemChecked: { textDecoration: 'line-through', color: 'var(--text-3)' },
   itemMeasure: {
     width: rem(150), textAlign: 'right', fontSize: rem(14), color: 'var(--text-3)',
-    flexShrink: 0, lineHeight: 1.35, fontVariantNumeric: 'tabular-nums',
+    flexShrink: 0, lineHeight: 1.35,
   },
 };
