@@ -34,25 +34,57 @@ function quarantine(file) {
   }
 }
 
-function readJSON(file, fallback) {
+// Like readJSON, but says what happened, so a caller that must not guess (the
+// grown-up PIN gate) can tell "never written" from "written and damaged".
+function readJSONSafe(file, fallback) {
   let raw;
   try {
     raw = fs.readFileSync(file, 'utf8');
   } catch (err) {
-    if (err.code === 'ENOENT') return fallback; // genuinely not created yet
+    if (err.code === 'ENOENT') return { value: fallback, state: 'missing' };
     console.error(`[jsonStore] cannot read ${file}: ${err.message}`);
-    return fallback;
+    return { value: fallback, state: 'unreadable' };
   }
   try {
-    return JSON.parse(raw);
+    return { value: JSON.parse(raw), state: 'ok' };
   } catch (err) {
     const kept = quarantine(file);
     console.error(
       `[jsonStore] ${file} is not valid JSON (${err.message}); ` +
-        (kept ? `damaged copy kept at ${kept}` : 'could not keep a copy'),
+        (kept ? `damaged copy kept at ${kept}` : 'could not keep a copy') +
+        ' — restore it with: npm run restore -- ' + path.basename(file),
     );
-    return fallback;
+    return { value: fallback, state: 'damaged', keptPath: kept };
   }
+}
+
+function readJSON(file, fallback) {
+  return readJSONSafe(file, fallback).value;
+}
+
+// The copies readJSON set aside, newest first. Their presence is how a caller
+// tells "was damaged and moved away" from "was never there" after quarantine.
+function listCorruptCopies(file) {
+  const dir = path.dirname(file);
+  const prefix = `${path.basename(file)}.corrupt-`;
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const copies = [];
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    const full = path.join(dir, name);
+    try {
+      const stats = fs.statSync(full);
+      copies.push({ name, path: full, size: stats.size, mtimeMs: stats.mtimeMs });
+    } catch {
+      /* removed while we were looking */
+    }
+  }
+  return copies.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
 function writeJSON(file, data) {
@@ -94,4 +126,4 @@ function writeJSON(file, data) {
   }
 }
 
-module.exports = { readJSON, writeJSON };
+module.exports = { readJSON, readJSONSafe, listCorruptCopies, writeJSON };

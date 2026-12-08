@@ -9,7 +9,7 @@ const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto
 const { google } = require('googleapis');
 const { loadEventPalette, eventColor } = require('./google-event-colors');
 const { toDateStr, parseDateStr, getWeekBounds, weekStartFromDateKey } = require('./weekDates');
-const { readJSON, writeJSON } = require('./jsonStore');
+const { readJSON, readJSONSafe, listCorruptCopies, writeJSON } = require('./jsonStore');
 
 const app = express();
 app.use(cors());
@@ -73,16 +73,37 @@ function issueGrownUpToken() {
   return token;
 }
 
-function hasGrownUpPin() {
-  const record = readJSON(FILES.grownUpPin, null);
-  return !!(record && record.hash);
+const GROWN_UP_PIN_ROUTES = /^\/api\/settings\/grown-up-pin(\/|$)/;
+const GROWN_UP_PIN_DAMAGED =
+  'The grown-up PIN file could not be read, so settings stay locked. ' +
+  'Restore it on the server with: docker compose exec backend npm run restore -- grown-up-pin.json';
+
+// true: a PIN is set · false: none is, so the gate is off like the UI ·
+// 'damaged': the record can't be trusted, so the gate fails closed.
+function grownUpPinState() {
+  const { value, state } = readJSONSafe(FILES.grownUpPin, null);
+  if (state === 'ok') return !!(value && value.hash);
+  if (state === 'missing') {
+    // A copy set aside means the PIN existed and was damaged, not that it was
+    // never set: stay shut until it is restored (or deliberately discarded).
+    return listCorruptCopies(FILES.grownUpPin).length ? 'damaged' : false;
+  }
+  return 'damaged'; // unreadable (permissions) or not JSON
 }
 
 app.use((req, res, next) => {
-  if (!hasGrownUpPin()) return next();
+  const pinState = grownUpPinState();
+  if (pinState === false) return next();
   const isManageRoute = GROWN_UP_ROUTES.some(
     ([method, pattern]) => req.method === method && pattern.test(req.path),
   );
+  if (pinState === 'damaged') {
+    // Nothing can be checked against a damaged record, and setting a PIN must
+    // not be the way around a lock, so both the saves and the PIN routes refuse.
+    const isPinRoute = GROWN_UP_PIN_ROUTES.test(req.path);
+    if (!isManageRoute && !isPinRoute) return next();
+    return res.status(503).json({ error: GROWN_UP_PIN_DAMAGED });
+  }
   if (!isManageRoute) return next();
   const token = req.get('x-grown-up-token');
   const expires = token ? grownUpTokens.get(token) : undefined;
