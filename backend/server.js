@@ -8,6 +8,7 @@ const multer = require('multer');
 const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto');
 const { google } = require('googleapis');
 const { loadEventPalette, eventColor } = require('./google-event-colors');
+const { checkDataDirWritable } = require('./data-dir-check');
 
 const app = express();
 app.use(cors());
@@ -5011,6 +5012,7 @@ app.delete('/api/countdowns/:id', (req, res) => {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 
+checkDataDirWritable(DATA_DIR);
 initDefaults();
 migrateChoreRewards();
 migrateMealsToDays();
