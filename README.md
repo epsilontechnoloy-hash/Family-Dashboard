@@ -238,6 +238,38 @@ Without `--from`, a restore takes the `.bak` if it parses, then the newest daily
 
 A restore deletes nothing: the file it replaces is kept as `<name>.replaced-<timestamp>`, and `--discard` moves files into a folder rather than removing them. All of these live next to the originals in `./data`, so include them in whatever backs that folder up. The daily snapshots have a retention window of **30 days per data file**: when a day's first snapshot is written, older ones are deleted, so at most 30 `<name>.<YYYY-MM-DD>` files exist per file and `./data` does not grow forever.
 
+### When the backend says the data folder is not writable
+
+At boot the backend writes and removes a temporary probe file in `./data`. If that write fails, it logs:
+
+```
+[startup] DATA FOLDER IS NOT WRITABLE: /app/data
+[startup] Write failed: EACCES: permission denied, open '/app/data/.write-check-…'
+```
+
+The page can still show data, because reads work. Saves fail with HTTP 500, so checkboxes and other changes do nothing. There are two usual causes:
+
+- **The mount is read-only.** A `:ro` suffix in `docker-compose.yml` makes the folder read-only inside the container:
+
+  ```yaml
+  volumes:
+    - ./data:/app/data:ro
+  ```
+
+  Remove `:ro`, then run `docker compose up -d`.
+- **The host folder belongs to another user.** The container runs as uid 1000 (`node`), so that user must own `./data`:
+
+  ```bash
+  sudo chown -R 1000:1000 data
+  docker compose restart backend
+  ```
+
+Check the mount from inside the container:
+
+```bash
+docker compose exec backend sh -c 'touch /app/data/.write-test && rm /app/data/.write-test && echo writable'
+```
+
 ## Ports
 
 | Service  | Port |
