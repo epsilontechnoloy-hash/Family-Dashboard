@@ -1,7 +1,9 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
+# npm ci installs exactly what package-lock.json pins — the same tree CI tested —
+# instead of re-resolving version ranges on every build.
 COPY package*.json ./
-RUN npm install
+RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 

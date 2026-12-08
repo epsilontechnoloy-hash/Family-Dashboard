@@ -1,4 +1,5 @@
 import { rem } from '../ui/scale';
+import { onActivateKey } from '../ui/keyboard';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -9,13 +10,6 @@ import { groupsWithMeals } from '../utils/mealSlots';
 // Same weekday palette as the Planner's WeekSection, so a meal keeps the same
 // color whether you're glancing at it from Home or editing it in Meals.
 const MEAL_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
-
-// Enter/Space on a focused element should do what a click does.
-function onActivateKey(e, activate) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  activate();
-}
 
 // A read-only, single-week echo of the Planner's day grid for the Home
 // page — same columns/colors/pill styling, just without the drag/add/edit

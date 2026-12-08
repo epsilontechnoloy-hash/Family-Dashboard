@@ -1,4 +1,5 @@
 import { rem } from '../ui/scale';
+import { onActivateKey } from '../ui/keyboard';
 import { useCallback, useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -61,14 +62,6 @@ function makeConfetti() {
       rot: Math.round((Math.random() - 0.5) * 360),
     };
   });
-}
-
-// Rows on this page are divs acting as buttons or checkboxes, so they need the
-// keyboard equivalent of a click: Enter or Space, with Space not scrolling.
-function onActivateKey(e, activate) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  activate();
 }
 
 function ChoreCard({ chore, color, isMobile, onToggle, floatingStars }) {

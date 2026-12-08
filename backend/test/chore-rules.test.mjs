@@ -474,6 +474,41 @@ try {
     assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN, currentPin: '9753' })).status, 200);
   });
 
+  await test('a damaged PIN file keeps the gate shut instead of opening it', async () => {
+    const pinPath = path.join(dataDir, 'grown-up-pin.json');
+    const good = fs.readFileSync(pinPath, 'utf8');
+    fs.writeFileSync(pinPath, '{"hash":"deadbeef"'); // what a crash mid-write used to leave
+
+    const first = await callManageSave({ method: 'POST', path: '/api/settings/general', body: {} });
+    assert.equal(first.status, 503, 'a damaged PIN file must not open the Manage saves');
+    // The first read sets the file aside; the gate must stay shut afterwards.
+    const second = await callManageSave({ method: 'POST', path: '/api/settings/general', body: {} });
+    assert.equal(second.status, 503, 'the gate must not turn itself off once the file is moved aside');
+    assert.equal(
+      (await post('/api/settings/grown-up-pin', { pin: '0000' })).status,
+      503,
+      'a kid must not be able to set a new PIN over a damaged one',
+    );
+    assert.equal(
+      (await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status,
+      503,
+      'the unlock must not run against a record it cannot read',
+    );
+    assert.equal((await get('/api/people')).people.length, 1, 'kid-facing routes keep working');
+    assert.ok(
+      fs.readdirSync(dataDir).some(name => name.startsWith('grown-up-pin.json.corrupt-')),
+      'the damaged bytes are kept so they can be restored',
+    );
+
+    // Restoring the record puts the usual unlock check back.
+    fs.writeFileSync(pinPath, good);
+    assert.equal(
+      (await callManageSave({ method: 'POST', path: '/api/settings/general', body: {} })).status,
+      401,
+    );
+    assert.equal((await post('/api/settings/grown-up-pin/verify', { pin: PIN })).status, 200);
+  });
+
   await test('a PIN from before recovery codes is saved one only when the parent writes it down', async () => {
     assert.equal((await post('/api/settings/grown-up-pin', { pin: PIN, currentPin: PIN })).status, 200);
     // Emulate a PIN stored before recovery codes existed.

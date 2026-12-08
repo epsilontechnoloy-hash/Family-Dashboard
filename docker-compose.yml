@@ -10,6 +10,12 @@ services:
       - "3004:3001"
     volumes:
       - ./data:/app/data
+      # Backups live on the host, not in the container's filesystem.
+      - ./backups:/app/backups
+      # To push archives to a NAS over SSH, mount the key read-only and set
+      # BACKUP_SSH_KEY=/app/ssh/id_backup in .env. The key must be 0600 and owned
+      # by uid 1000 on the host (see README).
+      # - ./ssh/id_backup:/app/ssh/id_backup:ro
     environment:
       - NODE_ENV=production
       - TZ=America/Phoenix
@@ -28,6 +34,20 @@ services:
       - MEALIE_URL=${MEALIE_URL:-}
       - MEALIE_API_TOKEN=${MEALIE_API_TOKEN:-}
       - PORT=3001
+      - BACKUP_DIR=/app/backups
+      - BACKUP_KEEP=${BACKUP_KEEP:-30}
+      - BACKUP_REMOTE=${BACKUP_REMOTE:-}
+      - BACKUP_SSH_KEY=${BACKUP_SSH_KEY:-}
+      - BACKUP_SSH_PORT=${BACKUP_SSH_PORT:-}
+      - CORS_ORIGINS=${CORS_ORIGINS:-}
+    # Shows up in `docker compose ps` and lets a supervisor act on a wedged
+    # backend. Uses Node's own fetch, so the image needs no curl or wget.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
   frontend:
     build: ./frontend

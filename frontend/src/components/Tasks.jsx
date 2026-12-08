@@ -1,4 +1,5 @@
 import { rem } from '../ui/scale';
+import { onActivateKey } from '../ui/keyboard';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
 import { useState, useEffect } from 'react';
@@ -7,13 +8,6 @@ import Icon from './Icon';
 import ScreenHeader from './ScreenHeader';
 
 const LIST_COLORS = ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2'];
-
-// Enter/Space on a focused element should do what a click does.
-function onActivateKey(e, activate) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  activate();
-}
 
 export default function Tasks({ compact = false }) {
   const isDark = useIsDarkTheme();

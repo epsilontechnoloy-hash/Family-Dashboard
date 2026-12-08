@@ -4,14 +4,75 @@ const fs = require('fs');
 const path = require('path');
 const fetch = require('node-fetch');
 const cron = require('node-cron');
+const { backupIfDue, listBackups } = require('./backup');
 const multer = require('multer');
 const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto');
 const { google } = require('googleapis');
 const { loadEventPalette, eventColor } = require('./google-event-colors');
 const { checkDataDirWritable } = require('./data-dir-check');
+const { toDateStr, parseDateStr, getWeekBounds, weekStartFromDateKey } = require('./weekDates');
+const { readJSON, readJSONSafe, listCorruptCopies, writeJSON } = require('./jsonStore');
 
 const app = express();
-app.use(cors());
+// Browsers attach Origin to writes, so this is also what keeps a page open on
+// another site from reading or saving into the household data. The dashboard is
+// same-origin in both setups — nginx proxies /api in the container, vite proxies
+// it in dev — so nothing needs cross-origin access by default.
+//
+// Allowed: no Origin at all (curl, the healthcheck, server-to-server), the host
+// this request arrived on (the dashboard's own origin), DASHBOARD_URL, and any
+// origin listed in CORS_ORIGINS. Everything else is refused before a route
+// handler runs, and the log names the origin and the fix.
+const CORS_ORIGINS = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((value) => value.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+function hostName(value) {
+  if (!value) return '';
+  return value
+    .split(',')[0]
+    .trim()
+    .replace(/:\d+$/, '')
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase();
+}
+
+function originHostName(origin) {
+  try {
+    return new URL(origin).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    return ''; // "null" from a sandboxed frame or file://, or not an origin at all
+  }
+}
+
+// Set for the Google OAuth round trip and documented as the dashboard's public
+// URL, so it is also the page's own origin when a proxy rewrites Host.
+const DASHBOARD_ORIGIN = (() => {
+  const raw = (process.env.DASHBOARD_URL || '').trim();
+  return /^https?:\/\//i.test(raw) ? new URL(raw).origin : '';
+})();
+
+function isAllowedOrigin(req) {
+  const origin = req.get('origin');
+  if (!origin) return true;
+  const normalized = origin.replace(/\/+$/, '');
+  if (CORS_ORIGINS.includes(normalized)) return true;
+  if (DASHBOARD_ORIGIN && normalized === DASHBOARD_ORIGIN) return true;
+  const host = originHostName(origin);
+  if (!host) return false;
+  return [req.get('host'), req.get('x-forwarded-host')].some((value) => hostName(value) === host);
+}
+
+app.use((req, res, next) => {
+  if (isAllowedOrigin(req)) return next();
+  console.warn(
+    `[cors] refused ${req.method} ${req.originalUrl} from ${req.get('origin')}` +
+      ' — add it to CORS_ORIGINS to allow it',
+  );
+  res.status(403).json({ error: `Origin ${req.get('origin')} is not allowed. Add it to CORS_ORIGINS.` });
+});
+app.use(cors({ origin: true }));
 app.use(express.json());
 
 // Default matches the container's bind mount; DATA_DIR lets the backend run
@@ -72,16 +133,37 @@ function issueGrownUpToken() {
   return token;
 }
 
-function hasGrownUpPin() {
-  const record = readJSON(FILES.grownUpPin, null);
-  return !!(record && record.hash);
+const GROWN_UP_PIN_ROUTES = /^\/api\/settings\/grown-up-pin(\/|$)/;
+const GROWN_UP_PIN_DAMAGED =
+  'The grown-up PIN file could not be read, so settings stay locked. ' +
+  'Restore it on the server with: docker compose exec backend npm run restore -- grown-up-pin.json';
+
+// true: a PIN is set · false: none is, so the gate is off like the UI ·
+// 'damaged': the record can't be trusted, so the gate fails closed.
+function grownUpPinState() {
+  const { value, state } = readJSONSafe(FILES.grownUpPin, null);
+  if (state === 'ok') return !!(value && value.hash);
+  if (state === 'missing') {
+    // A copy set aside means the PIN existed and was damaged, not that it was
+    // never set: stay shut until it is restored (or deliberately discarded).
+    return listCorruptCopies(FILES.grownUpPin).length ? 'damaged' : false;
+  }
+  return 'damaged'; // unreadable (permissions) or not JSON
 }
 
 app.use((req, res, next) => {
-  if (!hasGrownUpPin()) return next();
+  const pinState = grownUpPinState();
+  if (pinState === false) return next();
   const isManageRoute = GROWN_UP_ROUTES.some(
     ([method, pattern]) => req.method === method && pattern.test(req.path),
   );
+  if (pinState === 'damaged') {
+    // Nothing can be checked against a damaged record, and setting a PIN must
+    // not be the way around a lock, so both the saves and the PIN routes refuse.
+    const isPinRoute = GROWN_UP_PIN_ROUTES.test(req.path);
+    if (!isManageRoute && !isPinRoute) return next();
+    return res.status(503).json({ error: GROWN_UP_PIN_DAMAGED });
+  }
   if (!isManageRoute) return next();
   const token = req.get('x-grown-up-token');
   const expires = token ? grownUpTokens.get(token) : undefined;
@@ -513,18 +595,8 @@ function getSpoonacularApiKey() {
   return fileCfg.apiKey || process.env.SPOONACULAR_API_KEY || '';
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function readJSON(file, fallback) {
-  try {
-    if (!fs.existsSync(file)) return fallback;
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch { return fallback; }
-}
-
-function writeJSON(file, data) {
-  fs.writeFileSync(file, JSON.stringify(data, null, 2));
-}
+// JSON file helpers (atomic write, damaged-file preservation) live in
+// ./jsonStore.js so they can be unit-tested without booting the server.
 
 // ── Mealie (self-hosted recipe manager) fallback ───────────────────────────────
 // Used when Spoonacular's search/scrape can't find a recipe. Configured via the
@@ -607,29 +679,8 @@ async function mealieSearch(q) {
 }
 
 // ── Date helpers (meal planner) ───────────────────────────────────────────────
-
-function toDateStr(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function parseDateStr(str) {
-  const [y, m, d] = str.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-// Returns { start, end } Date objects (midnight, local time) for the
-// Sunday-starting week that contains `date`.
-function getWeekBounds(date) {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const start = new Date(d);
-  start.setDate(d.getDate() - d.getDay());
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  return { start, end };
-}
+// toDateStr / parseDateStr / getWeekBounds live in ./weekDates, next to the
+// frontend copy of the same week math, so both can be pinned by tests.
 
 function initDefaults() {
   if (!fs.existsSync(FILES.chores)) {
@@ -1308,11 +1359,6 @@ function startOfLocalDayMs(dateKey, timeZone = APP_TIMEZONE) {
   return naiveUTC - offset;
 }
 
-// Sunday-starting week-bounds, mirroring getWeekBounds() but for reminder date keys.
-function weekStartFromDateKey(dateKey) {
-  return getWeekBounds(parseDateStr(dateKey)).start;
-}
-
 // Whole weeks elapsed between the calendar week containing `startDateKey`
 // and the calendar week containing `todayDateKey` (Sunday-starting weeks).
 function weeksElapsedSince(startDateKey, todayDateKey) {
@@ -1751,6 +1797,34 @@ function resetRoutines() {
 
 cron.schedule('0 * * * *', resetRoutines);
 
+// A timestamped tarball of the data folder, written to BACKUP_DIR — mounted
+// from the host, so it is outside the container and outside ./data. Checked
+// hourly and written at most once a day, so a container that was down at the
+// scheduled minute still gets that day's copy. Only set in docker-compose.yml,
+// which keeps `npm test` and a bare `node server.js` from writing backups.
+if (process.env.BACKUP_DIR) {
+  // Not awaited on purpose: tar runs as a child process, so the API keeps
+  // answering while a large photos folder is compressed.
+  let backingUp = false;
+  const runDailyBackup = async () => {
+    if (backingUp) return; // an archive can outlast the hourly tick
+    backingUp = true;
+    try {
+      const made = await backupIfDue();
+      if (made) {
+        console.log(`[backup] wrote ${made.path} (${made.bytes} bytes)`);
+        if (made.pushed) console.log(`[backup] mirrored the archives to ${made.pushed}`);
+      }
+    } catch (err) {
+      console.error(`[backup] failed: ${err.message}`);
+    } finally {
+      backingUp = false;
+    }
+  };
+  runDailyBackup();
+  cron.schedule('0 * * * *', runDailyBackup);
+}
+
 // ── Chore rewards migration ──────────────────────────────────────────────────
 
 function migrateChoreRewards() {
@@ -1932,7 +2006,47 @@ function parseSchemaInstructions(value) {
 // ── Routes ────────────────────────────────────────────────────────────────────
 
 // Health
-app.get('/api/health', (req, res) => res.json({ ok: true }));
+// `ok: true` proves the process answers, which is what Docker's healthcheck
+// needs, but not that it can still save anything. So the payload also says
+// whether the data folder takes a write (a volume that went read-only or filled
+// up shows as unhealthy instead of as chores that stop saving), how much room is
+// left on that disk, and when the newest archive in BACKUP_DIR was written — the
+// failure you would otherwise notice only when you needed the backup.
+function dataDirWritable() {
+  const probe = path.join(DATA_DIR, `.health-${process.pid}`);
+  try {
+    fs.writeFileSync(probe, '');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    try {
+      fs.unlinkSync(probe);
+    } catch {
+      // the write failed, so there is nothing to remove
+    }
+  }
+}
+
+function diskFreeMb(dir) {
+  try {
+    const stats = fs.statfsSync(dir);
+    return Math.floor((stats.bavail * stats.bsize) / (1024 * 1024));
+  } catch {
+    return null; // folder not created yet, or a platform without statfs
+  }
+}
+
+app.get('/api/health', (req, res) => {
+  const dataWritable = dataDirWritable();
+  const newest = listBackups()[0]; // newest daily archive, [] when none exist yet
+  res.json({
+    ok: dataWritable,
+    dataWritable,
+    diskFreeMb: diskFreeMb(DATA_DIR),
+    lastBackupAt: newest ? new Date(newest.mtimeMs).toISOString() : null,
+  });
+});
 
 // Calendar events
 app.get('/api/events', async (req, res) => {

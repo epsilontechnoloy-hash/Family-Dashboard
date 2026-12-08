@@ -1,25 +1,7 @@
 import { rem } from '../ui/scale';
 import { useScreenSize } from '../hooks/useScreenSize';
 import Icon from './Icon';
-
-export const TABS = [
-  { id: 'home',       icon: 'home',            label: 'Home' },
-  { id: 'calendar',   icon: 'calendar',        label: 'Calendar' },
-  { id: 'chores',     icon: 'check-square',    label: 'Chores' },
-  { id: 'tasks',      icon: 'clipboard-list',  label: 'Tasks' },
-  { id: 'meals',      icon: 'chef-hat',        label: 'Meals' },
-  { id: 'pantry',     icon: 'package',         label: 'Pantry' },
-  { id: 'shopping',   icon: 'shopping-cart',   label: 'Shopping' },
-  { id: 'homeschool', icon: 'graduation-cap',  label: 'Homeschool' },
-  { id: 'beach',      icon: 'waves',           label: 'Beach' },
-  { id: 'workouts',   icon: 'dumbbell',        label: 'Workouts' },
-  { id: 'timer',      icon: 'timer',           label: 'Timer' },
-  { id: 'edit',       icon: 'settings',        label: 'Manage' },
-];
-
-// Nav items the household can hide via Manage → General. Everything else
-// (home, etc.) always shows so the dashboard can't be navigated into a corner.
-export const TOGGLEABLE_TAB_IDS = ['chores', 'tasks', 'meals', 'pantry', 'shopping', 'homeschool', 'beach', 'workouts', 'timer'];
+import { TABS, TOGGLEABLE_TAB_IDS } from '../navTabs';
 
 // `compact` exists for short viewports (landscape phones, short laptop
 // windows) where ten full-height items don't fit. Everything else in the rail

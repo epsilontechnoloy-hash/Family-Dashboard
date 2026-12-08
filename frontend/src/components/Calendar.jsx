@@ -1,10 +1,11 @@
 import { rem } from '../ui/scale';
+import { onActivateKey } from '../ui/keyboard';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import AddEventModal from './AddEventModal';
 import Icon from './Icon';
-import { formatLongDateOrdinal } from '../utils/weekDates';
+import { addDays, formatLongDateOrdinal } from '../utils/weekDates';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, tokenRgb, tokenPercent, mixRgb } from '../utils/accentColor';
 
@@ -15,13 +16,6 @@ const DAY_END_HOUR = 22;
 // How long a legend item needs to be held before it solos that calendar —
 // matches the same gesture on the Calendar page's filter chips.
 const SOLO_HOLD_MS = 500;
-
-// Enter/Space on a focused element should do what a click does.
-function onActivateKey(e, activate) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  activate();
-}
 
 function EventDetail({ events, date, onClose, onChanged }) {
   const isDark = useIsDarkTheme();
@@ -129,12 +123,6 @@ function startOfWeek(d) {
   const r = new Date(d);
   r.setDate(r.getDate() - r.getDay());
   r.setHours(0,0,0,0);
-  return r;
-}
-
-function addDays(d, n) {
-  const r = new Date(d);
-  r.setDate(r.getDate() + n);
   return r;
 }
 

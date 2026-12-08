@@ -1,4 +1,5 @@
 import { rem } from '../ui/scale';
+import { onActivateKey } from '../ui/keyboard';
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -27,13 +28,6 @@ function describeMove(from, target) {
   if (target.date !== from.date) return `Moved ${from.mealName} to ${shortDayLabel(target.date)}`;
   if (slot !== from.groupId) return `Moved ${from.mealName} to ${SLOT_LABELS[slot] || slot}`;
   return `Reordered ${from.mealName}`;
-}
-
-// Enter/Space on a focused element should do what a click does.
-function onActivateKey(e, activate) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  activate();
 }
 
 const MEALS_SUB_TABS = [

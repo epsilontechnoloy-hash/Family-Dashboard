@@ -1,4 +1,5 @@
 import { rem } from '../ui/scale';
+import { onActivateKey } from '../ui/keyboard';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
@@ -12,13 +13,6 @@ import ScreenHeader from './ScreenHeader';
 
 const DAY_COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
 const EQUIPMENT_ICONS = { 'Treadmill': 'footprints', 'Air Bike': 'activity', 'Dumbbells': 'dumbbell' };
-
-// Enter/Space on a focused element should do what a click does.
-function onActivateKey(e, activate) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  activate();
-}
 
 function equipmentIcon(name) {
   return EQUIPMENT_ICONS[name] || 'dumbbell';

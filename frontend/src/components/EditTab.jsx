@@ -2,26 +2,19 @@ import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
 import amountText from '../utils/amountText';
 import { rem } from '../ui/scale';
+import { onActivateKey } from '../ui/keyboard';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
-import { daysUntil } from './CountdownWidget';
-import { DOW_SHORT, DOW_LONG, toDateStr, parseDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges, formatLongDateOrdinal } from '../utils/weekDates';
+import { DOW_SHORT, DOW_LONG, toDateStr, parseDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges, formatLongDateOrdinal, daysUntil } from '../utils/weekDates';
 import Icon from './Icon';
 import ExerciseForm from './ExerciseForm';
 import RemoveButton from './RemoveButton';
 import Avatar from './Avatar';
 import AvatarCropModal from './AvatarCropModal';
-import { TABS as NAV_TABS, TOGGLEABLE_TAB_IDS } from './Sidebar';
+import { TABS as NAV_TABS, TOGGLEABLE_TAB_IDS } from '../navTabs';
 import { failureMessage } from '../utils/failureMessage.mjs';
 import ScreenHeader from './ScreenHeader';
-
-// Enter/Space on a focused element should do what a click does.
-function onActivateKey(e, activate) {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  e.preventDefault();
-  activate();
-}
 
 const DEFAULT_COUNTDOWN_COLOR = '#3b82f6';
 
