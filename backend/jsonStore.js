@@ -85,18 +85,17 @@ function snapshotDaily(file, now = new Date()) {
 }
 
 // Delete the daily snapshots beyond the newest SNAPSHOT_KEEP_DAYS. Only a day's
-// first save reaches this, so it runs at most once a day per data file.
-function pruneSnapshots(file, keep = SNAPSHOT_KEEP_DAYS) {
-  const removed = [];
-  for (const snapshot of listSnapshots(file).slice(keep)) {
+// first save reaches this, so it runs at most once a day per data file. Best
+// effort: a snapshot that cannot be removed is logged, never a reason for the
+// save to fail.
+function pruneSnapshots(file) {
+  for (const snapshot of listSnapshots(file).slice(SNAPSHOT_KEEP_DAYS)) {
     try {
       fs.unlinkSync(snapshot.path);
-      removed.push(snapshot.name);
     } catch (err) {
       console.error(`[jsonStore] could not prune ${snapshot.name}: ${err.message}`);
     }
   }
-  return removed;
 }
 
 function localDate(date) {

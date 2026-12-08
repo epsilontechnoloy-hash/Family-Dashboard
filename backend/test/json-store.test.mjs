@@ -95,6 +95,33 @@ test('only the newest 30 daily snapshots are kept', () => {
   assert.deepEqual(readJSON(`${file}.bak`, null), { day: 33 });
 });
 
+test('a snapshot that cannot be pruned does not fail the save', () => {
+  const { file } = scratch();
+  for (let i = 0; i < 31; i += 1) {
+    writeJSON(file, { day: i }, { now: new Date(2026, 0, 1 + i, 8, 0, 0) });
+  }
+
+  // A new day writes a snapshot and tries to prune; that delete must not be
+  // able to take the save down with it.
+  const realUnlinkSync = fs.unlinkSync;
+  fs.unlinkSync = (target) => {
+    if (/\.json\.\d{4}-\d{2}-\d{2}$/.test(String(target))) {
+      const err = new Error('simulated read-only snapshot');
+      err.code = 'EACCES';
+      throw err;
+    }
+    return realUnlinkSync(target);
+  };
+  try {
+    writeJSON(file, { day: 'later' }, { now: new Date(2026, 1, 10, 8, 0, 0) });
+  } finally {
+    fs.unlinkSync = realUnlinkSync;
+  }
+
+  assert.deepEqual(readJSON(file, null), { day: 'later' }, 'the save still lands');
+  assert.equal(jsonStore.listSnapshots(file).length, 31, 'the unprunable snapshot is left for the next day');
+});
+
 test('a damaged file is never kept as a snapshot', () => {
   const { file } = scratch();
   const day = new Date('2026-12-08T08:00:00');
