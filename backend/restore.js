@@ -7,13 +7,17 @@
 //
 //   docker compose exec backend npm run restore -- grown-up-pin.json
 //   docker compose exec backend npm run restore -- grown-up-pin.json --list
+//   docker compose exec backend npm run restore -- chores.json --from chores.json.2026-12-08
 //   docker compose exec backend npm run restore -- grown-up-pin.json --from grown-up-pin.json.corrupt-2026-12-08T04-20-44-363Z
 //   docker compose exec backend npm run restore -- grown-up-pin.json --discard
 //
 // A restore writes the chosen file back (atomically) and keeps whatever it
 // replaced as <name>.replaced-<stamp>, so nothing is ever deleted. By default
 // it takes <name>.bak — the contents from before the last write, i.e. the real
-// data rather than the bytes that turned out to be damaged. --discard is
+// data rather than the bytes that turned out to be damaged. When a save was
+// valid but wrong, `.bak` holds the wrong contents too; name a daily snapshot
+// (<name>.<YYYY-MM-DD>, that day's starting contents) with --from instead.
+// --discard is
 // the way out when no copy can be trusted: it moves the live file and every
 // damaged copy into <name>.discarded-<stamp>/ and leaves nothing behind. For
 // grown-up-pin.json that means "no PIN set", the same as deleting the file by
@@ -21,7 +25,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { BACKUP_SUFFIX, listCorruptCopies, writeJSON } = require('./jsonStore');
+const { BACKUP_SUFFIX, listCorruptCopies, listSnapshots, writeJSON } = require('./jsonStore');
 
 const DATA_DIR = process.env.DATA_DIR || '/app/data';
 
@@ -44,6 +48,7 @@ function readCopy(file) {
 
 function listCopies(file) {
   const copies = listCorruptCopies(file).map((copy) => ({ ...copy, kind: 'corrupt' }));
+  for (const snapshot of listSnapshots(file)) copies.push({ ...snapshot, kind: 'snapshot' });
   const backup = `${file}${BACKUP_SUFFIX}`;
   try {
     const stats = fs.statSync(backup);
@@ -66,19 +71,23 @@ function listCopies(file) {
 function restore(file, { from = null, force = false } = {}) {
   const copies = listCopies(file);
   if (!copies.length) {
-    throw new Error(`No damaged copies of ${path.basename(file)} were set aside.`);
+    throw new Error(`No copies of ${path.basename(file)} were found (no .bak, no snapshot, no damaged copy).`);
   }
 
   let chosen;
   if (from) {
     chosen = copies.find((copy) => copy.name === from || copy.path === from);
     if (!chosen) {
-      throw new Error(`${from} is not one of the damaged copies of ${path.basename(file)}.`);
+      throw new Error(
+        `${from} is not one of the copies of ${path.basename(file)}. Run --list to see them.`,
+      );
     }
   } else {
     // The last-good copy first: it is the file's real contents, where a damaged
-    // copy may be a half-written version. Fall back to any copy that parses.
+    // copy may be a half-written version. Then the newest daily snapshot, which
+    // is one save-day further back, for a save that was valid but wrong.
     chosen = copies.find((copy) => copy.kind === 'backup' && copy.valid) ||
+      copies.find((copy) => copy.kind === 'snapshot' && copy.valid) ||
       copies.find((copy) => copy.valid) ||
       copies[0];
   }
@@ -151,12 +160,12 @@ function main(argv) {
   if (options.list) {
     const copies = listCopies(file);
     if (!copies.length) {
-      console.log(`No damaged copies of ${name}.`);
+      console.log(`No copies of ${name} (no .bak, no snapshot, no damaged copy).`);
       return;
     }
     console.log(`Copies of ${name}, newest first:`);
     for (const copy of copies) {
-      const label = copy.kind === 'backup' ? 'last good copy' : 'damaged copy';
+      const label = copy.kind === 'backup' ? 'last good copy' : copy.kind === 'snapshot' ? 'daily snapshot' : 'damaged copy';
       console.log(
         `  ${copy.name}  ${copy.size} bytes  ${label}  ${copy.valid ? 'valid JSON' : `NOT valid: ${copy.reason}`}`,
       );

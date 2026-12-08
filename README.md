@@ -125,8 +125,8 @@ As with tides, the backend's `/api/homeschool*` routes and `data/homeschool.json
 ```
 backend/
   server.js          Express app — all API routes, CalDAV/Google/weather/tide fetchers, JSON persistence
-  jsonStore.js       Atomic JSON writes, `.bak` last-good copies, damaged-file quarantine
-  restore.js         `npm run restore` — put a `.bak` or a damaged copy back in place
+  jsonStore.js       Atomic JSON writes, `.bak` last-good copies, daily snapshots, quarantine
+  restore.js         `npm run restore` — put a `.bak`, a snapshot or a damaged copy back
   weekDates.js       Week/date helpers shared by the routes and their tests
   grown-up-routes.js The Manage saves the grown-up PIN gates
   google-event-colors.js  Google Calendar event colour ids
@@ -148,6 +148,8 @@ All state lives in `./data/*.json` on the host, created automatically on first r
 
 Each save rewrites a whole file, so a crash or a full disk could leave one half-written. The backend guards against that: writes are atomic (temp file, `fsync`, rename), the file being replaced is kept as `<name>.bak`, and a file that will not parse is moved aside as `<name>.corrupt-<timestamp>` instead of being quietly replaced with defaults. While `grown-up-pin.json` is in that state the grown-up gate stays locked rather than turning itself off.
 
+`.bak` only holds one version and is replaced on every save, so a save that is valid but wrong (a chore list cleared by mistake, stars reset) would take the last good contents with it. The first save of each day therefore also keeps that day's starting contents as `<name>.<YYYY-MM-DD>`, one file per day per data file, which later saves that day never replace. Only the day's first save writes one, so a day with no saves adds nothing.
+
 To put a file back, run the restore command inside the backend container. With just the file name it uses the last-good `.bak`, which holds the real contents from before the last save:
 
 ```bash
@@ -157,11 +159,14 @@ docker compose exec backend npm run restore -- chores.json
 | Command | What it does |
 |---------|--------------|
 | `npm run restore -- chores.json --list` | List the copies to choose from, newest first, and whether each one parses |
-| `npm run restore -- chores.json --from chores.json.corrupt-2026-12-01T09-15-00-000Z` | Restore that specific copy instead of the last-good one |
+| `npm run restore -- chores.json --from chores.json.2026-12-01` | Restore that specific copy instead of the last-good one — the way to undo a save that was valid but wrong, using the day before's snapshot |
+| `npm run restore -- chores.json --from chores.json.corrupt-2026-12-01T09-15-00-000Z` | Restore a copy that was moved aside for not parsing |
 | `npm run restore -- chores.json --force` | Restore a copy that does not parse (after repairing it by hand, or to look at it in place) |
-| `npm run restore -- grown-up-pin.json --discard` | Move the live file, its `.bak` and every damaged copy into `<name>.discarded-<timestamp>/` and leave nothing behind — the way out when no copy can be trusted. For `grown-up-pin.json` that means no PIN is set |
+| `npm run restore -- grown-up-pin.json --discard` | Move the live file, its `.bak`, its snapshots and every damaged copy into `<name>.discarded-<timestamp>/` and leave nothing behind — the way out when no copy can be trusted. For `grown-up-pin.json` that means no PIN is set |
 
-A restore deletes nothing: the file it replaces is kept as `<name>.replaced-<timestamp>`, and `--discard` moves files into a folder rather than removing them. All of these live next to the originals in `./data`, so include them in whatever backs that folder up.
+Without `--from`, a restore takes the `.bak` if it parses, then the newest daily snapshot, then any other copy that parses.
+
+A restore deletes nothing: the file it replaces is kept as `<name>.replaced-<timestamp>`, and `--discard` moves files into a folder rather than removing them. All of these live next to the originals in `./data`, so include them in whatever backs that folder up. Nothing prunes the daily snapshots — they are one small file per data file per day — so delete the ones you no longer want from `./data` by hand.
 
 ## Ports
 

@@ -17,6 +17,13 @@ function scratch() {
   return { dir, file: path.join(dir, 'chores.json') };
 }
 
+// A daily snapshot as jsonStore leaves it: <file>.<YYYY-MM-DD>.
+function addSnapshot(file, payload, date) {
+  const target = `${file}.${date}`;
+  fs.writeFileSync(target, payload);
+  return target;
+}
+
 // A copy as jsonStore leaves it, older copies first so "newest" is unambiguous.
 function setAside(file, payload, secondsAgo) {
   const target = `${file}.corrupt-2026-12-0${secondsAgo + 1}T00-00-00-000Z`;
@@ -78,6 +85,52 @@ test('restore prefers the last good copy, even when a damaged copy is newer', ()
 
   assert.equal(result.copy, 'chores.json.bak');
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { chores: ['the real contents'] });
+});
+
+test('listCopies includes the daily snapshots', () => {
+  const { file } = scratch();
+  const snapshot = addSnapshot(file, JSON.stringify({ chores: ['monday'] }), '2026-12-07');
+
+  const found = listCopies(file).find((copy) => copy.name === path.basename(snapshot));
+
+  assert.equal(found.kind, 'snapshot');
+  assert.equal(found.valid, true);
+});
+
+test('restore --from takes a daily snapshot, for a save that was valid but wrong', () => {
+  const { file } = scratch();
+  const snapshot = addSnapshot(file, JSON.stringify({ stars: { ada: 10 } }), '2026-12-08');
+  fs.writeFileSync(`${file}.bak`, JSON.stringify({ stars: {} })); // .bak followed the mistake
+  fs.writeFileSync(file, JSON.stringify({ stars: {} }));
+
+  const result = restore(file, { from: path.basename(snapshot) });
+
+  assert.equal(result.copy, path.basename(snapshot));
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { stars: { ada: 10 } });
+});
+
+test('restore falls back to the newest daily snapshot when there is no .bak', () => {
+  const { file } = scratch();
+  addSnapshot(file, JSON.stringify({ chores: ['older'] }), '2026-12-06');
+  const newest = addSnapshot(file, JSON.stringify({ chores: ['newer'] }), '2026-12-07');
+  fs.writeFileSync(file, '[{"name":"feed cat"');
+
+  const result = restore(file);
+
+  assert.equal(result.copy, path.basename(newest));
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { chores: ['newer'] });
+});
+
+test('restore still prefers the last good copy over a daily snapshot', () => {
+  const { file } = scratch();
+  addSnapshot(file, JSON.stringify({ chores: ['monday'] }), '2026-12-08');
+  fs.writeFileSync(`${file}.bak`, JSON.stringify({ chores: ['fresher than the snapshot'] }));
+  fs.writeFileSync(file, '[{"name":"feed cat"');
+
+  const result = restore(file);
+
+  assert.equal(result.copy, 'chores.json.bak');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { chores: ['fresher than the snapshot'] });
 });
 
 test('restore takes the copy named with --from', () => {

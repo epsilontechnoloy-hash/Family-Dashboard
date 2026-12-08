@@ -13,21 +13,27 @@
 //
 // Each write also keeps the file it is about to replace as `<file>.bak`, so a
 // file damaged later can be restored to its real contents, not just to the
-// damaged bytes.
+// damaged bytes. `.bak` only holds one version and is replaced on every save,
+// so a save that is valid but wrong would overwrite the last good contents.
+// The first save of each day therefore also keeps that day's starting contents
+// as `<file>.<YYYY-MM-DD>`: one snapshot per file per day, never overwritten by
+// later saves that day, so the mistake can be undone the next morning.
 
 const fs = require('fs');
 const path = require('path');
 
 const BACKUP_SUFFIX = '.bak';
 
+// The date part of a daily snapshot name: chores.json.2026-12-08
+const SNAPSHOT_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 function uniqueSuffix() {
   return `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
 }
 
-// Keep the file about to be replaced as <file>.bak — but only when it still
-// parses: copying a damaged file over the last good copy would throw away the
-// one thing worth keeping.
-function preserveLastGood(file) {
+// Copy `file` to `target` — but only when it still parses: copying a damaged
+// file over a good copy would throw away the one thing worth keeping.
+function keepCopy(file, target) {
   let raw;
   try {
     raw = fs.readFileSync(file, 'utf8');
@@ -37,24 +43,41 @@ function preserveLastGood(file) {
   try {
     JSON.parse(raw);
   } catch {
-    return null; // already damaged: leave the existing backup alone
+    return null; // already damaged: leave any existing copy alone
   }
 
-  const backup = `${file}${BACKUP_SUFFIX}`;
-  const tmp = `${backup}.${uniqueSuffix()}.tmp`;
+  const tmp = `${target}.${uniqueSuffix()}.tmp`;
   try {
     fs.copyFileSync(file, tmp);
-    fs.renameSync(tmp, backup);
-    return backup;
+    fs.renameSync(tmp, target);
+    return target;
   } catch (err) {
     try {
       fs.unlinkSync(tmp);
     } catch {
       /* nothing to clean up */
     }
-    console.error(`[jsonStore] could not keep a backup of ${file}: ${err.message}`);
+    console.error(`[jsonStore] could not keep a copy of ${file} at ${target}: ${err.message}`);
     return null;
   }
+}
+
+function preserveLastGood(file) {
+  return keepCopy(file, `${file}${BACKUP_SUFFIX}`);
+}
+
+// One snapshot per calendar day, holding that day's starting contents. Write
+// once: the rest of the day's saves move `.bak` instead, so a save that is
+// valid but wrong cannot reach back and replace the morning's copy.
+function snapshotDaily(file, now = new Date()) {
+  const target = `${file}.${localDate(now)}`;
+  if (fs.existsSync(target)) return null;
+  return keepCopy(file, target);
+}
+
+function localDate(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 // Keep a damaged file next to the original, never overwritten by later writes.
@@ -126,7 +149,34 @@ function listCorruptCopies(file) {
   return copies.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
-function writeJSON(file, data) {
+// The daily snapshots of a file, newest first — the date in the name sorts
+// lexically, which is why it is YYYY-MM-DD.
+function listSnapshots(file) {
+  const dir = path.dirname(file);
+  const prefix = `${path.basename(file)}.`;
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const snapshots = [];
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    if (!SNAPSHOT_DATE.test(name.slice(prefix.length))) continue;
+    const full = path.join(dir, name);
+    try {
+      const stats = fs.statSync(full);
+      snapshots.push({ name, path: full, size: stats.size, mtimeMs: stats.mtimeMs });
+    } catch {
+      /* removed while we were looking */
+    }
+  }
+  return snapshots.sort((a, b) => b.name.localeCompare(a.name));
+}
+
+// `now` is only for tests; a real save always uses the wall clock for the date.
+function writeJSON(file, data, { now = new Date() } = {}) {
   const dir = path.dirname(file);
   const tmp = path.join(dir, `.${path.basename(file)}.${uniqueSuffix()}.tmp`);
   const payload = JSON.stringify(data, null, 2);
@@ -147,7 +197,10 @@ function writeJSON(file, data) {
     fs.fsyncSync(fd); // on disk before it replaces the good file
     fs.closeSync(fd);
     fd = undefined;
-    preserveLastGood(file); // the version being replaced, for restore to fall back on
+    // The version being replaced: today's snapshot once a day, and .bak every
+    // save, for restore to fall back on.
+    snapshotDaily(file, now);
+    preserveLastGood(file);
     fs.renameSync(tmp, file); // atomic within the same directory
   } catch (err) {
     if (fd !== undefined) {
@@ -166,4 +219,11 @@ function writeJSON(file, data) {
   }
 }
 
-module.exports = { BACKUP_SUFFIX, readJSON, readJSONSafe, listCorruptCopies, writeJSON };
+module.exports = {
+  BACKUP_SUFFIX,
+  readJSON,
+  readJSONSafe,
+  listCorruptCopies,
+  listSnapshots,
+  writeJSON,
+};

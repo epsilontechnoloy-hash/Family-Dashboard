@@ -42,6 +42,51 @@ test('the first write has nothing to back up', () => {
   assert.equal(fs.existsSync(`${file}.bak`), false);
 });
 
+test('the first save of each day keeps that day\'s starting contents', () => {
+  const { dir, file } = scratch();
+  const monday = new Date('2026-12-07T08:00:00');
+  const tuesday = new Date('2026-12-08T08:00:00');
+
+  writeJSON(file, { chores: ['monday'] }, { now: monday });
+  writeJSON(file, { chores: ['monday, later'] }, { now: monday });
+  writeJSON(file, { chores: ['tuesday'] }, { now: tuesday });
+
+  assert.deepEqual(readJSON(`${file}.2026-12-07`, null), { chores: ['monday'] });
+  assert.deepEqual(readJSON(`${file}.2026-12-08`, null), { chores: ['monday, later'] });
+  assert.deepEqual(readJSON(`${file}.bak`, null), { chores: ['monday, later'] });
+  assert.deepEqual(readJSON(file, null), { chores: ['tuesday'] });
+  assert.deepEqual(fs.readdirSync(dir).sort(), [
+    'chores.json',
+    'chores.json.2026-12-07',
+    'chores.json.2026-12-08',
+    'chores.json.bak',
+  ]);
+});
+
+test('a wrong-but-valid save cannot overwrite that day\'s snapshot', () => {
+  const { file } = scratch();
+  const day = new Date('2026-12-08T08:00:00');
+
+  writeJSON(file, { stars: { ada: 10 } }, { now: day });
+  writeJSON(file, { stars: {} }, { now: day }); // the mistake
+  writeJSON(file, { stars: {} }, { now: day }); // .bak follows the mistake
+
+  assert.deepEqual(readJSON(`${file}.2026-12-08`, null), { stars: { ada: 10 } });
+  assert.deepEqual(readJSON(`${file}.bak`, null), { stars: {} }, '.bak alone would have lost them');
+});
+
+test('a damaged file is never kept as a snapshot', () => {
+  const { file } = scratch();
+  const day = new Date('2026-12-08T08:00:00');
+
+  writeJSON(file, { chores: ['good'] }, { now: day });
+  fs.writeFileSync(file, '{"chores":');
+  writeJSON(file, { chores: ['after damage'] }, { now: day });
+
+  assert.equal(fs.existsSync(`${file}.2026-12-08`), false);
+  assert.deepEqual(readJSON(file, null), { chores: ['after damage'] });
+});
+
 test('a damaged file is never copied over the last good backup', () => {
   const { file } = scratch();
   writeJSON(file, { chores: ['good'] });
