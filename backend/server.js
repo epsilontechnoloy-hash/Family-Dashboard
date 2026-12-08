@@ -8,6 +8,7 @@ const multer = require('multer');
 const { randomUUID, randomBytes, scryptSync, timingSafeEqual } = require('crypto');
 const { google } = require('googleapis');
 const { loadEventPalette, eventColor } = require('./google-event-colors');
+const { toDateStr, parseDateStr, getWeekBounds, weekStartFromDateKey } = require('./weekDates');
 
 const app = express();
 app.use(cors());
@@ -606,29 +607,8 @@ async function mealieSearch(q) {
 }
 
 // ── Date helpers (meal planner) ───────────────────────────────────────────────
-
-function toDateStr(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function parseDateStr(str) {
-  const [y, m, d] = str.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-// Returns { start, end } Date objects (midnight, local time) for the
-// Sunday-starting week that contains `date`.
-function getWeekBounds(date) {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const start = new Date(d);
-  start.setDate(d.getDate() - d.getDay());
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  return { start, end };
-}
+// toDateStr / parseDateStr / getWeekBounds live in ./weekDates, next to the
+// frontend copy of the same week math, so both can be pinned by tests.
 
 function initDefaults() {
   if (!fs.existsSync(FILES.chores)) {
@@ -1305,11 +1285,6 @@ function startOfLocalDayMs(dateKey, timeZone = APP_TIMEZONE) {
   const naiveUTC = Date.UTC(y, m - 1, d, 0, 0, 0);
   const offset = tzOffsetMs(new Date(naiveUTC), timeZone);
   return naiveUTC - offset;
-}
-
-// Sunday-starting week-bounds, mirroring getWeekBounds() but for reminder date keys.
-function weekStartFromDateKey(dateKey) {
-  return getWeekBounds(parseDateStr(dateKey)).start;
 }
 
 // Whole weeks elapsed between the calendar week containing `startDateKey`
