@@ -1,0 +1,11 @@
+# Dependencies are installed inside the image from the lockfile, so a local
+# node_modules (wrong platform, wrong Node version) must not be copied in on top.
+node_modules
+npm-debug.log*
+
+# Live household data is bind-mounted at /app/data, never baked into the image.
+data
+
+# Secrets and local overrides stay on the host.
+.env
+.env.*

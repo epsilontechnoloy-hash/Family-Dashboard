@@ -1,0 +1,11 @@
+# Dependencies are installed inside the image from the lockfile, so a local
+# node_modules (wrong platform, wrong Node version) must not be copied in on top.
+node_modules
+npm-debug.log*
+
+# The image builds its own bundle; a stale local dist must not stand in for it.
+dist
+
+# Local override files stay on the host.
+.env
+.env.*
