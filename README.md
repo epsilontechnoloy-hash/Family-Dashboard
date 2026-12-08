@@ -64,9 +64,15 @@ Edit `.env` and fill in whatever's relevant to you — everything is optional ex
 
 ### 2. Deploy
 
+The backend runs as the unprivileged `node` user (uid 1000) inside its image, so the two host folders it writes must belong to that uid. Create them first, then bring the stack up:
+
 ```bash
+mkdir -p data backups
+sudo chown -R 1000:1000 data backups   # skip sudo if you own them already
 docker compose up -d --build
 ```
+
+If you set the stack up before this change, run the `chown` once on the existing `./data` — otherwise the backend cannot write the files it already owns as root. `docker compose ps` reports the backend as `healthy` once `/api/health` answers.
 
 Or via Portainer: Stacks → Add Stack → paste `docker-compose.yml`, then add the same variables under the stack's environment section (or upload `.env` alongside it).
 

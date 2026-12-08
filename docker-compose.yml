@@ -32,6 +32,14 @@ services:
       - PORT=3001
       - BACKUP_DIR=/app/backups
       - BACKUP_KEEP=${BACKUP_KEEP:-30}
+    # Shows up in `docker compose ps` and lets a supervisor act on a wedged
+    # backend. Uses Node's own fetch, so the image needs no curl or wget.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
   frontend:
     build: ./frontend
