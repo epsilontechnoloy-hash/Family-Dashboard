@@ -10,8 +10,10 @@
 //   docker compose exec backend npm run restore -- grown-up-pin.json --from grown-up-pin.json.corrupt-2026-12-08T04-20-44-363Z
 //   docker compose exec backend npm run restore -- grown-up-pin.json --discard
 //
-// A restore writes the chosen copy back (atomically) and keeps whatever it
-// replaced as <name>.replaced-<stamp>, so nothing is ever deleted. --discard is
+// A restore writes the chosen file back (atomically) and keeps whatever it
+// replaced as <name>.replaced-<stamp>, so nothing is ever deleted. By default
+// it takes <name>.bak — the contents from before the last write, i.e. the real
+// data rather than the bytes that turned out to be damaged. --discard is
 // the way out when no copy can be trusted: it moves the live file and every
 // damaged copy into <name>.discarded-<stamp>/ and leaves nothing behind. For
 // grown-up-pin.json that means "no PIN set", the same as deleting the file by
@@ -19,7 +21,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { listCorruptCopies, writeJSON } = require('./jsonStore');
+const { BACKUP_SUFFIX, listCorruptCopies, writeJSON } = require('./jsonStore');
 
 const DATA_DIR = process.env.DATA_DIR || '/app/data';
 
@@ -41,7 +43,23 @@ function readCopy(file) {
 }
 
 function listCopies(file) {
-  return listCorruptCopies(file).map((copy) => ({ ...copy, ...readCopy(copy.path) }));
+  const copies = listCorruptCopies(file).map((copy) => ({ ...copy, kind: 'corrupt' }));
+  const backup = `${file}${BACKUP_SUFFIX}`;
+  try {
+    const stats = fs.statSync(backup);
+    copies.push({
+      name: path.basename(backup),
+      path: backup,
+      size: stats.size,
+      mtimeMs: stats.mtimeMs,
+      kind: 'backup',
+    });
+  } catch {
+    /* no last-good copy */
+  }
+  return copies
+    .map((copy) => ({ ...copy, ...readCopy(copy.path) }))
+    .sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
 // Restore the newest copy that still parses, or the one named in `from`.
@@ -58,7 +76,11 @@ function restore(file, { from = null, force = false } = {}) {
       throw new Error(`${from} is not one of the damaged copies of ${path.basename(file)}.`);
     }
   } else {
-    chosen = copies.find((copy) => copy.valid) || copies[0];
+    // The last-good copy first: it is the file's real contents, where a damaged
+    // copy may be a half-written version. Fall back to any copy that parses.
+    chosen = copies.find((copy) => copy.kind === 'backup' && copy.valid) ||
+      copies.find((copy) => copy.valid) ||
+      copies[0];
   }
   if (!chosen.valid && !force) {
     throw new Error(
@@ -132,10 +154,11 @@ function main(argv) {
       console.log(`No damaged copies of ${name}.`);
       return;
     }
-    console.log(`Damaged copies of ${name}, newest first:`);
+    console.log(`Copies of ${name}, newest first:`);
     for (const copy of copies) {
+      const label = copy.kind === 'backup' ? 'last good copy' : 'damaged copy';
       console.log(
-        `  ${copy.name}  ${copy.size} bytes  ${copy.valid ? 'valid JSON' : `NOT valid: ${copy.reason}`}`,
+        `  ${copy.name}  ${copy.size} bytes  ${label}  ${copy.valid ? 'valid JSON' : `NOT valid: ${copy.reason}`}`,
       );
     }
     return;

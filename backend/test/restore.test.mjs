@@ -65,6 +65,21 @@ test('restore refuses an invalid copy unless forced', () => {
   assert.equal(fs.readFileSync(file, 'utf8'), fs.readFileSync(damaged, 'utf8'));
 });
 
+test('restore prefers the last good copy, even when a damaged copy is newer', () => {
+  const { file } = scratch();
+  const backup = `${file}.bak`;
+  fs.writeFileSync(backup, JSON.stringify({ chores: ['the real contents'] }));
+  const older = (Date.now() - 300000) / 1000; // older than the copy set aside below
+  fs.utimesSync(backup, older, older);
+  setAside(file, JSON.stringify({ chores: ['stale, but newer on disk'] }), 100);
+  fs.writeFileSync(file, '[{"name":"feed cat"'); // the live file is the damaged one
+
+  const result = restore(file);
+
+  assert.equal(result.copy, 'chores.json.bak');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { chores: ['the real contents'] });
+});
+
 test('restore takes the copy named with --from', () => {
   const { file } = scratch();
   const older = setAside(file, JSON.stringify({ chores: ['old'] }), 200);
@@ -81,11 +96,15 @@ test('discard moves the live file and every copy into a folder, deleting nothing
   const first = setAside(file, JSON.stringify({ chores: ['old'] }), 200);
   const second = setAside(file, '[{"name":"feed cat"', 100);
   fs.writeFileSync(file, JSON.stringify({ chores: ['live'] }));
+  fs.writeFileSync(`${file}.bak`, JSON.stringify({ chores: ['older'] }));
 
   const { dir, moved } = discard(file);
 
   assert.equal(fs.existsSync(file), false);
-  assert.deepEqual(moved.sort(), ['chores.json', path.basename(first), path.basename(second)].sort());
+  assert.deepEqual(
+    moved.sort(),
+    ['chores.json', 'chores.json.bak', path.basename(first), path.basename(second)].sort(),
+  );
   for (const name of moved) assert.equal(fs.existsSync(path.join(dir, name)), true);
   assert.deepEqual(readJSONSafe(file, null), { value: null, state: 'missing' });
 });

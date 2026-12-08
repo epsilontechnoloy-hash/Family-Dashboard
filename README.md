@@ -125,6 +125,11 @@ As with tides, the backend's `/api/homeschool*` routes and `data/homeschool.json
 ```
 backend/
   server.js          Express app — all API routes, CalDAV/Google/weather/tide fetchers, JSON persistence
+  jsonStore.js       Atomic JSON writes, `.bak` last-good copies, damaged-file quarantine
+  restore.js         `npm run restore` — put a `.bak` or a damaged copy back in place
+  weekDates.js       Week/date helpers shared by the routes and their tests
+  grown-up-routes.js The Manage saves the grown-up PIN gates
+  google-event-colors.js  Google Calendar event colour ids
 frontend/
   src/
     App.jsx           Tab navigation shell
@@ -138,6 +143,25 @@ data/                 Runtime JSON "database" — created on first run, git-igno
 ## Data & privacy
 
 All state lives in `./data/*.json` on the host, created automatically on first run with generic placeholder content (people named "Parent 1/2", "Kid 1/2", a sample chore list, etc.) — customize it through the UI. This folder, along with `.env`, is git-ignored: it's where any calendar passwords, OAuth tokens, and Mealie API tokens end up once you configure them, and none of that belongs in version control.
+
+### Restoring a damaged data file
+
+Each save rewrites a whole file, so a crash or a full disk could leave one half-written. The backend guards against that: writes are atomic (temp file, `fsync`, rename), the file being replaced is kept as `<name>.bak`, and a file that will not parse is moved aside as `<name>.corrupt-<timestamp>` instead of being quietly replaced with defaults. While `grown-up-pin.json` is in that state the grown-up gate stays locked rather than turning itself off.
+
+To put a file back, run the restore command inside the backend container. With just the file name it uses the last-good `.bak`, which holds the real contents from before the last save:
+
+```bash
+docker compose exec backend npm run restore -- chores.json
+```
+
+| Command | What it does |
+|---------|--------------|
+| `npm run restore -- chores.json --list` | List the copies to choose from, newest first, and whether each one parses |
+| `npm run restore -- chores.json --from chores.json.corrupt-2026-12-01T09-15-00-000Z` | Restore that specific copy instead of the last-good one |
+| `npm run restore -- chores.json --force` | Restore a copy that does not parse (after repairing it by hand, or to look at it in place) |
+| `npm run restore -- grown-up-pin.json --discard` | Move the live file, its `.bak` and every damaged copy into `<name>.discarded-<timestamp>/` and leave nothing behind — the way out when no copy can be trusted. For `grown-up-pin.json` that means no PIN is set |
+
+A restore deletes nothing: the file it replaces is kept as `<name>.replaced-<timestamp>`, and `--discard` moves files into a folder rather than removing them. All of these live next to the originals in `./data`, so include them in whatever backs that folder up.
 
 ## Ports
 

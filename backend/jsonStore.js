@@ -10,12 +10,51 @@
 // and cannot be parsed is no longer reported as "never written": the damaged
 // bytes are moved aside to `<file>.corrupt-<stamp>` and the problem is logged,
 // so the next write cannot quietly destroy them.
+//
+// Each write also keeps the file it is about to replace as `<file>.bak`, so a
+// file damaged later can be restored to its real contents, not just to the
+// damaged bytes.
 
 const fs = require('fs');
 const path = require('path');
 
+const BACKUP_SUFFIX = '.bak';
+
 function uniqueSuffix() {
   return `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+}
+
+// Keep the file about to be replaced as <file>.bak — but only when it still
+// parses: copying a damaged file over the last good copy would throw away the
+// one thing worth keeping.
+function preserveLastGood(file) {
+  let raw;
+  try {
+    raw = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null; // nothing there yet (first write)
+  }
+  try {
+    JSON.parse(raw);
+  } catch {
+    return null; // already damaged: leave the existing backup alone
+  }
+
+  const backup = `${file}${BACKUP_SUFFIX}`;
+  const tmp = `${backup}.${uniqueSuffix()}.tmp`;
+  try {
+    fs.copyFileSync(file, tmp);
+    fs.renameSync(tmp, backup);
+    return backup;
+  } catch (err) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      /* nothing to clean up */
+    }
+    console.error(`[jsonStore] could not keep a backup of ${file}: ${err.message}`);
+    return null;
+  }
 }
 
 // Keep a damaged file next to the original, never overwritten by later writes.
@@ -108,6 +147,7 @@ function writeJSON(file, data) {
     fs.fsyncSync(fd); // on disk before it replaces the good file
     fs.closeSync(fd);
     fd = undefined;
+    preserveLastGood(file); // the version being replaced, for restore to fall back on
     fs.renameSync(tmp, file); // atomic within the same directory
   } catch (err) {
     if (fd !== undefined) {
@@ -126,4 +166,4 @@ function writeJSON(file, data) {
   }
 }
 
-module.exports = { readJSON, readJSONSafe, listCorruptCopies, writeJSON };
+module.exports = { BACKUP_SUFFIX, readJSON, readJSONSafe, listCorruptCopies, writeJSON };

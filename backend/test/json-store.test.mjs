@@ -28,7 +28,31 @@ test('writeJSON replaces the file and leaves no temp file behind', () => {
 
   assert.deepEqual(readJSON(file, null), { chores: ['feed cat', 'water plants'] });
   assert.equal(fs.readFileSync(file, 'utf8'), JSON.stringify({ chores: ['feed cat', 'water plants'] }, null, 2));
+  assert.deepEqual(
+    readJSON(`${file}.bak`, null),
+    { chores: ['feed cat'] },
+    'the version being replaced is kept as .bak',
+  );
   assert.deepEqual(tempLeftovers(dir), []);
+});
+
+test('the first write has nothing to back up', () => {
+  const { file } = scratch();
+  writeJSON(file, { chores: ['first'] });
+  assert.equal(fs.existsSync(`${file}.bak`), false);
+});
+
+test('a damaged file is never copied over the last good backup', () => {
+  const { file } = scratch();
+  writeJSON(file, { chores: ['good'] });
+  writeJSON(file, { chores: ['better'] }); // .bak now holds the first version
+  fs.writeFileSync(file, '{"chores":'); // damaged in place, where an old crash would leave it
+
+  // A save after the damage must not make the damaged bytes the fallback.
+  writeJSON(file, { chores: ['after damage'] });
+
+  assert.deepEqual(readJSON(`${file}.bak`, null), { chores: ['good'] });
+  assert.deepEqual(readJSON(file, null), { chores: ['after damage'] });
 });
 
 test('a write that dies part-way keeps the last good file', () => {
