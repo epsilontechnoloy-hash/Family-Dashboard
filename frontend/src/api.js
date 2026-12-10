@@ -61,6 +61,7 @@ const post = (path, body) => request('POST', path, body);
 const del = (path) => request('DELETE', path);
 
 export const api = {
+  health: () => get('/health'),
   events: (year, month) => get(`/events?year=${year}&month=${month}`),
   weather: () => get('/weather'),
   geocodeLocation: (q) => get(`/weather/geocode?q=${encodeURIComponent(q)}`),
