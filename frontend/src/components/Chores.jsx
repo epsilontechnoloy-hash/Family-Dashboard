@@ -13,6 +13,7 @@ import { celebrationCheer, makeCelebrationConfetti } from '../utils/celebration.
 import { attemptSave } from '../utils/saveRollback.mjs';
 import Avatar from './Avatar';
 import Icon from './Icon';
+import SaveError from './SaveError';
 import ScreenHeader from './ScreenHeader';
 
 const CONFETTI_EMOJI = ['🎉', '✨', '⭐', '🎊'];
@@ -1130,7 +1131,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
         {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} onCancel={cancelRequest} />}
         {rewardNotices.length > 0 && <RewardNotices items={rewardNotices} onDismiss={dismissNotice} />}
         {staleQueueError && <div role="alert" style={s.smallError}>{staleQueueError}</div>}
-        {saveError && <div role="alert" style={s.saveError}>{saveError}</div>}
+        <SaveError message={saveError} />
         {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
         {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -1337,6 +1338,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
       {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} onCancel={cancelRequest} />}
       {rewardNotices.length > 0 && <RewardNotices items={rewardNotices} onDismiss={dismissNotice} />}
       {staleQueueError && <div role="alert" style={s.smallError}>{staleQueueError}</div>}
+      <SaveError message={saveError} />
       {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
       {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
       {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -1914,15 +1916,6 @@ const s = {
   // the band on the white card, so they use the strongest text tier.
   celebrationMeta: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-1)' },
   smallError: { fontSize: rem(12), fontWeight: 600, color: '#dc2626' },
-  // A failed save reads across the room, like the shell's data-folder warning.
-  saveError: {
-    fontSize: rem(13), fontWeight: 600, color: 'var(--red-text)',
-    background: 'color-mix(in srgb, var(--red) 14%, var(--surface))',
-    border: '1px solid color-mix(in srgb, var(--red) 30%, transparent)',
-    borderRadius: 'var(--radius-md)', padding: rem('8px 12px'),
-    // The board is a grid, so the line spans every column.
-    gridColumn: '1 / -1',
-  },
   celebrationGoal: { display: 'flex', flexDirection: 'column', gap: rem(6), width: '100%', marginTop: rem(2) },
   goalTrack: { height: 8, background: 'var(--border)', borderRadius: 99, overflow: 'hidden' },
   goalFill: { height: '100%', borderRadius: 99, transition: 'width 0.4s ease' },

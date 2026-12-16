@@ -7,6 +7,7 @@ import { api } from '../api';
 import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
 import ScreenHeader from './ScreenHeader';
+import SaveError from './SaveError';
 
 const LIST_COLORS = ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2'];
 
@@ -75,7 +76,7 @@ export default function Tasks({ compact = false }) {
   if (compact) {
     return (
       <div style={s.compactWrap}>
-        {saveError && <div role="alert" style={s.saveError}>{saveError}</div>}
+        <SaveError message={saveError} />
         {data.lists.length === 0 && <div style={s.empty}>No task lists yet.</div>}
         {data.lists.map(list => {
           const active = list.tasks.filter(t => !t.done);
@@ -114,7 +115,7 @@ export default function Tasks({ compact = false }) {
   return (
     <div style={s.wrap}>
       <ScreenHeader title="Tasks" subtitle="Lists for the household." />
-      {saveError && <div role="alert" style={s.saveError}>{saveError}</div>}
+      <SaveError message={saveError} />
       <div style={s.addListRow}>
         <input
           style={s.addListInput}
@@ -179,12 +180,6 @@ const s = {
   // a 2300px-wide input stretched across the screen.
   wrap: { display: 'flex', flexDirection: 'column', gap: rem(16), padding: rem(16), overflowY: 'auto', height: '100%', maxWidth: rem(1000) },
   empty: { padding: rem(20), color: 'var(--text-3)' },
-  saveError: {
-    fontSize: rem(13), fontWeight: 600, color: 'var(--red-text)',
-    background: 'color-mix(in srgb, var(--red) 14%, var(--surface))',
-    border: '1px solid color-mix(in srgb, var(--red) 30%, transparent)',
-    borderRadius: 'var(--radius-md)', padding: rem('8px 12px'),
-  },
   addListRow: { display: 'flex', gap: rem(8), flexWrap: 'wrap' },
   addListInput: {
     // minWidth 0 lets the input give up room instead of pushing the button

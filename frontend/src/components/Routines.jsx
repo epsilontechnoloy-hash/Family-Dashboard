@@ -5,6 +5,7 @@ import { api } from '../api';
 import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
 import Avatar from './Avatar';
+import SaveError from './SaveError';
 
 const TIME_ORDER = ['morning', 'afternoon', 'evening', 'bedtime'];
 const TIME_LABELS = {
@@ -134,6 +135,8 @@ export default function Routines() {
   const [timeCutoffs, setTimeCutoffs] = useState(null);
   // A step that failed to save goes back to how it was, and this says why.
   const [saveError, setSaveError] = useState('');
+  // Steps with a save in flight, so a second tap waits for the first answer.
+  const savingRef = useRef(new Set());
   // routine:date keys already auto-collapsed, so a manual re-expand sticks
   // instead of the next periodic check immediately re-collapsing it.
   const autoCollapsedRef = useRef(new Set());
@@ -211,20 +214,23 @@ export default function Routines() {
   }
 
   async function toggleStep(routineId, stepId) {
-    const flip = prev => prev.map(r => {
-      if (r.id !== routineId) return r;
-      return {
-        ...r,
-        steps: r.steps.map(st => st.id !== stepId ? st : { ...st, done: !st.done, doneAt: !st.done ? new Date().toISOString() : null }),
-      };
+    const key = `${routineId}:${stepId}`;
+    if (savingRef.current.has(key)) return;
+    const step = (routines || []).find(r => r.id === routineId)?.steps.find(st => st.id === stepId);
+    if (!step) return;
+    savingRef.current.add(key);
+    const turn = (done, doneAt) => prev => prev.map(r => r.id !== routineId ? r : {
+      ...r,
+      steps: r.steps.map(st => st.id !== stepId ? st : { ...st, done, doneAt }),
     });
-    setRoutines(flip);
     // A step ticks at once, so a failed save must put it straight back. A
     // refetch would leave the wrong tick on the wall until the request lands.
+    setRoutines(turn(!step.done, !step.done ? new Date().toISOString() : null));
     const saved = await attemptSave(
       () => api.toggleRoutineStep(routineId, stepId),
-      () => setRoutines(flip),
+      () => setRoutines(turn(step.done, step.doneAt)),
     );
+    savingRef.current.delete(key);
     setSaveError(saved.ok ? '' : saved.error);
   }
 
@@ -243,7 +249,7 @@ export default function Routines() {
 
   return (
     <div style={s.wrap}>
-      {saveError && <div role="alert" style={s.saveError}>{saveError}</div>}
+      <SaveError message={saveError} />
       {groups.map(group => (
         <div key={group.tod} style={s.section}>
           <div style={s.sectionLabel}>
@@ -272,12 +278,6 @@ export default function Routines() {
 const s = {
   wrap: { padding: rem('14px 12px'), overflowY: 'auto', height: '100%', display: 'flex', flexDirection: 'column', gap: rem(16) },
   empty: { padding: rem(20), color: 'var(--text-3)', fontSize: rem(15) },
-  saveError: {
-    fontSize: rem(13), fontWeight: 600, color: 'var(--red-text)',
-    background: 'color-mix(in srgb, var(--red) 14%, var(--surface))',
-    border: '1px solid color-mix(in srgb, var(--red) 30%, transparent)',
-    borderRadius: 'var(--radius-md)', padding: rem('8px 12px'),
-  },
 
   section: { display: 'flex', flexDirection: 'column', gap: rem(8) },
   sectionLabel: {

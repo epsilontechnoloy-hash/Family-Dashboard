@@ -6,7 +6,9 @@ import { useScreenSize } from '../hooks/useScreenSize';
 import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges } from '../utils/weekDates';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
+import SaveError from './SaveError';
 import ExerciseForm from './ExerciseForm';
 import RemoveButton from './RemoveButton';
 import ScreenHeader from './ScreenHeader';
@@ -47,6 +49,8 @@ export default function Workouts() {
   const [library, setLibrary] = useState(null);
   const [data, setData] = useState(null);
   const [addTarget, setAddTarget] = useState(null); // dateKey
+  // An exercise that failed to save keeps its old tick, and this says why.
+  const [saveError, setSaveError] = useState('');
   const { isMobile, isLarge } = useScreenSize();
   // A whole week is seven cards, but seven across only works with room for a
   // readable exercise entry in each; below that the week folds to two rows.
@@ -80,7 +84,13 @@ export default function Workouts() {
   }, []);
 
   async function toggleEntry(dateKey, entryId) {
-    await api.toggleWorkoutExercise(dateKey, personId, entryId);
+    // The tick only moves once the save lands, so a failed one stays unticked.
+    const saved = await attemptSave(() => api.toggleWorkoutExercise(dateKey, personId, entryId));
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
+    setSaveError('');
     setData(prev => ({
       days: {
         ...prev.days,
@@ -137,6 +147,7 @@ export default function Workouts() {
       </div>
 
       <div style={s.wrap}>
+        <SaveError message={saveError} />
         {weeks.map(week => (
           <WeekSection
             key={week.key}

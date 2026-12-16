@@ -7,6 +7,7 @@ import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
 import ScreenHeader from './ScreenHeader';
 import Avatar from './Avatar';
+import SaveError from './SaveError';
 import HomeschoolTemplateModal from './HomeschoolTemplateModal';
 
 const DAYS = [
@@ -72,6 +73,8 @@ export default function Homeschool() {
   const [showTemplate, setShowTemplate] = useState(false);
   // An activity that failed to save goes back to how it was, and this says why.
   const [saveError, setSaveError] = useState('');
+  // Activities with a save in flight, so a second tap waits for the first answer.
+  const savingRef = useRef(new Set());
   const titleRef = useRef(null);
   const { isMobile } = useScreenSize();
 
@@ -163,14 +166,20 @@ export default function Homeschool() {
   }
 
   async function toggleActivity(dateKey, activityId) {
-    const flip = prev => setPersonDateList(prev, selectedId, dateKey, list =>
-      list.map(a => a.id === activityId ? { ...a, done: !a.done } : a));
-    setData(flip);
+    const key = `${selectedId}:${dateKey}:${activityId}`;
+    if (savingRef.current.has(key)) return;
+    const activity = getList(selectedId, dateKey).find(a => a.id === activityId);
+    if (!activity) return;
+    savingRef.current.add(key);
+    const turn = done => prev => setPersonDateList(prev, selectedId, dateKey, list =>
+      list.map(a => a.id === activityId ? { ...a, done } : a));
     // A check ticks at once, so a failed save must put it straight back.
+    setData(turn(!activity.done));
     const saved = await attemptSave(
       () => api.toggleHomeschoolActivity(selectedId, dateKey, activityId),
-      () => setData(flip),
+      () => setData(turn(activity.done)),
     );
+    savingRef.current.delete(key);
     setSaveError(saved.ok ? '' : saved.error);
   }
 
@@ -220,19 +229,7 @@ export default function Homeschool() {
         </button>
       </ScreenHeader>
 
-      {saveError && (
-        <div
-          role="alert"
-          style={{
-            margin: '0 16px', padding: '8px 12px', borderRadius: 'var(--radius-md)',
-            fontSize: rem(13), fontWeight: 600, color: 'var(--red-text)',
-            background: 'color-mix(in srgb, var(--red) 14%, var(--surface))',
-            border: '1px solid color-mix(in srgb, var(--red) 30%, transparent)',
-          }}
-        >
-          {saveError}
-        </div>
-      )}
+      <SaveError message={saveError} style={{ margin: '0 16px' }} />
 
       <div className="hs-no-print" style={s.tabs}>
         {people.map(p => {
