@@ -10,6 +10,7 @@ import { answerCameTooLate } from '../utils/rewardAnswer.mjs';
 import { withoutStaleRequest } from '../utils/rewardQueue.mjs';
 import { rewardNoticeItems, rewardNoticeText } from '../utils/rewardNotices.mjs';
 import { celebrationCheer, makeCelebrationConfetti } from '../utils/celebration.mjs';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import Avatar from './Avatar';
 import Icon from './Icon';
 import ScreenHeader from './ScreenHeader';
@@ -661,6 +662,8 @@ export default function Chores({ compact = false, onPendingQueue }) {
   // Set when a too-late answer's refetch failed: the row was dropped locally,
   // and this line stays until a queue read works again.
   const [staleQueueError, setStaleQueueError] = useState('');
+  // A save that failed: the board keeps its old state, and this line says why.
+  const [saveError, setSaveError] = useState('');
   // The Redeem buttons, keyed by person and reward. Spending the last
   // affordable stars removes the button the card would have returned focus
   // to, so an undo has to find the button that comes back after the refund.
@@ -764,8 +767,15 @@ export default function Chores({ compact = false, onPendingQueue }) {
 
   async function toggle(person, chore, period) {
     const wasDone = periodDone(chore, period);
-    const stars = chore.stars || 1;
-    const res = await api.toggleChore(person.id, chore.id, period);
+    // The tick is only applied from the server's answer, so a failed save never
+    // leaves a chore looking done. The line beside the board says it failed.
+    const saved = await attemptSave(() => api.toggleChore(person.id, chore.id, period));
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
+    setSaveError('');
+    const res = saved.value;
     setData(prev => ({
       ...prev,
       people: prev.people.map(p => p.id !== person.id ? p : {
@@ -798,7 +808,13 @@ export default function Chores({ compact = false, onPendingQueue }) {
   }
 
   async function claimChore(chore, person) {
-    const res = await api.claimUpForGrabs(chore.id, person.id);
+    const saved = await attemptSave(() => api.claimUpForGrabs(chore.id, person.id));
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
+    setSaveError('');
+    const res = saved.value;
     setData(prev => ({
       ...prev,
       people: prev.people.map(p => p.id !== person.id ? p : { ...p, totalStars: res.totalStars }),
@@ -808,7 +824,13 @@ export default function Chores({ compact = false, onPendingQueue }) {
   }
 
   async function unclaimChore(chore) {
-    const res = await api.unclaimUpForGrabs(chore.id);
+    const saved = await attemptSave(() => api.unclaimUpForGrabs(chore.id));
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
+    setSaveError('');
+    const res = saved.value;
     setData(prev => ({
       ...prev,
       people: res.personId
@@ -819,7 +841,13 @@ export default function Chores({ compact = false, onPendingQueue }) {
   }
 
   async function redeem(person, reward) {
-    const res = await api.redeemReward(person.id, reward.id);
+    const saved = await attemptSave(() => api.redeemReward(person.id, reward.id));
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
+    setSaveError('');
+    const res = saved.value;
     if (!res.ok) return;
     const card = {
       personId: person.id,
@@ -1102,6 +1130,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
         {pendingApprovals.length > 0 && <PendingApprovals items={pendingApprovals} pinSet={pinSet} onApprove={approveRequest} onDeny={denyRequest} onCancel={cancelRequest} />}
         {rewardNotices.length > 0 && <RewardNotices items={rewardNotices} onDismiss={dismissNotice} />}
         {staleQueueError && <div role="alert" style={s.smallError}>{staleQueueError}</div>}
+        {saveError && <div role="alert" style={s.saveError}>{saveError}</div>}
         {rewardDone && <RewardCelebration reward={rewardDone} onDismiss={dismissRewardDone} onUndo={undoRedemption} undoing={undoing} />}
         {!rewardDone && allDone && <AllDoneCelebration celebration={allDone} onDismiss={dismissAllDone} />}
         {!rewardDone && !allDone && houseDone && <HouseCelebration names={houseDone.names} onDismiss={dismissHouseDone} />}
@@ -1885,6 +1914,15 @@ const s = {
   // the band on the white card, so they use the strongest text tier.
   celebrationMeta: { fontSize: rem(13), fontWeight: 600, color: 'var(--text-1)' },
   smallError: { fontSize: rem(12), fontWeight: 600, color: '#dc2626' },
+  // A failed save reads across the room, like the shell's data-folder warning.
+  saveError: {
+    fontSize: rem(13), fontWeight: 600, color: 'var(--red-text)',
+    background: 'color-mix(in srgb, var(--red) 14%, var(--surface))',
+    border: '1px solid color-mix(in srgb, var(--red) 30%, transparent)',
+    borderRadius: 'var(--radius-md)', padding: rem('8px 12px'),
+    // The board is a grid, so the line spans every column.
+    gridColumn: '1 / -1',
+  },
   celebrationGoal: { display: 'flex', flexDirection: 'column', gap: rem(6), width: '100%', marginTop: rem(2) },
   goalTrack: { height: 8, background: 'var(--border)', borderRadius: 99, overflow: 'hidden' },
   goalFill: { height: '100%', borderRadius: 99, transition: 'width 0.4s ease' },

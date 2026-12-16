@@ -2,6 +2,7 @@ import { rem } from '../ui/scale';
 import { onActivateKey } from '../ui/keyboard';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
 import Avatar from './Avatar';
 
@@ -131,6 +132,8 @@ export default function Routines() {
   // (except ones already complete-and-past-cutoff, to avoid a flash-open).
   const [expandedIds, setExpandedIds] = useState(null);
   const [timeCutoffs, setTimeCutoffs] = useState(null);
+  // A step that failed to save goes back to how it was, and this says why.
+  const [saveError, setSaveError] = useState('');
   // routine:date keys already auto-collapsed, so a manual re-expand sticks
   // instead of the next periodic check immediately re-collapsing it.
   const autoCollapsedRef = useRef(new Set());
@@ -208,19 +211,21 @@ export default function Routines() {
   }
 
   async function toggleStep(routineId, stepId) {
-    setRoutines(prev => prev.map(r => {
+    const flip = prev => prev.map(r => {
       if (r.id !== routineId) return r;
       return {
         ...r,
         steps: r.steps.map(st => st.id !== stepId ? st : { ...st, done: !st.done, doneAt: !st.done ? new Date().toISOString() : null }),
       };
-    }));
-    try {
-      await api.toggleRoutineStep(routineId, stepId);
-    } catch (err) {
-      console.error(err);
-      refresh();
-    }
+    });
+    setRoutines(flip);
+    // A step ticks at once, so a failed save must put it straight back. A
+    // refetch would leave the wrong tick on the wall until the request lands.
+    const saved = await attemptSave(
+      () => api.toggleRoutineStep(routineId, stepId),
+      () => setRoutines(flip),
+    );
+    setSaveError(saved.ok ? '' : saved.error);
   }
 
   if (!routines) return <div style={s.empty}>Loading routines…</div>;
@@ -238,6 +243,7 @@ export default function Routines() {
 
   return (
     <div style={s.wrap}>
+      {saveError && <div role="alert" style={s.saveError}>{saveError}</div>}
       {groups.map(group => (
         <div key={group.tod} style={s.section}>
           <div style={s.sectionLabel}>
@@ -266,6 +272,12 @@ export default function Routines() {
 const s = {
   wrap: { padding: rem('14px 12px'), overflowY: 'auto', height: '100%', display: 'flex', flexDirection: 'column', gap: rem(16) },
   empty: { padding: rem(20), color: 'var(--text-3)', fontSize: rem(15) },
+  saveError: {
+    fontSize: rem(13), fontWeight: 600, color: 'var(--red-text)',
+    background: 'color-mix(in srgb, var(--red) 14%, var(--surface))',
+    border: '1px solid color-mix(in srgb, var(--red) 30%, transparent)',
+    borderRadius: 'var(--radius-md)', padding: rem('8px 12px'),
+  },
 
   section: { display: 'flex', flexDirection: 'column', gap: rem(8) },
   sectionLabel: {

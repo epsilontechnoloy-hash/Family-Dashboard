@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import { addDays, toDateStr, parseDateStr, isSameDate, formatDateRange, getForwardThreeWeekRanges } from '../utils/weekDates';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
 import ScreenHeader from './ScreenHeader';
 import Avatar from './Avatar';
@@ -69,6 +70,8 @@ export default function Homeschool() {
   const [form, setForm] = useState({ title: '', url: '', type: 'anytime', time: '' });
   const [expandedWeeks, setExpandedWeeks] = useState({ this: true, next: false, after: false });
   const [showTemplate, setShowTemplate] = useState(false);
+  // An activity that failed to save goes back to how it was, and this says why.
+  const [saveError, setSaveError] = useState('');
   const titleRef = useRef(null);
   const { isMobile } = useScreenSize();
 
@@ -160,14 +163,15 @@ export default function Homeschool() {
   }
 
   async function toggleActivity(dateKey, activityId) {
-    setData(prev => setPersonDateList(prev, selectedId, dateKey, list =>
-      list.map(a => a.id === activityId ? { ...a, done: !a.done } : a)));
-    try {
-      await api.toggleHomeschoolActivity(selectedId, dateKey, activityId);
-    } catch (err) {
-      console.error(err);
-      refresh();
-    }
+    const flip = prev => setPersonDateList(prev, selectedId, dateKey, list =>
+      list.map(a => a.id === activityId ? { ...a, done: !a.done } : a));
+    setData(flip);
+    // A check ticks at once, so a failed save must put it straight back.
+    const saved = await attemptSave(
+      () => api.toggleHomeschoolActivity(selectedId, dateKey, activityId),
+      () => setData(flip),
+    );
+    setSaveError(saved.ok ? '' : saved.error);
   }
 
   async function deleteActivity(dateKey, activityId) {
@@ -215,6 +219,20 @@ export default function Homeschool() {
           <Icon name="clipboard-list" size={16} /> Typical week
         </button>
       </ScreenHeader>
+
+      {saveError && (
+        <div
+          role="alert"
+          style={{
+            margin: '0 16px', padding: '8px 12px', borderRadius: 'var(--radius-md)',
+            fontSize: rem(13), fontWeight: 600, color: 'var(--red-text)',
+            background: 'color-mix(in srgb, var(--red) 14%, var(--surface))',
+            border: '1px solid color-mix(in srgb, var(--red) 30%, transparent)',
+          }}
+        >
+          {saveError}
+        </div>
+      )}
 
       <div className="hs-no-print" style={s.tabs}>
         {people.map(p => {
