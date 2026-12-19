@@ -1,7 +1,9 @@
 import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
+import SaveError from './SaveError';
 
 const DEFAULT_PERSON_COLOR = { bg: '#f1f5f9', color: '#334155', border: '#94a3b8' };
 
@@ -43,6 +45,7 @@ function getIcon(label) {
 
 export default function Schedule() {
   const [data, setData] = useState(null);
+  const [saveError, setSaveError] = useState('');
   const [personColors, setPersonColors] = useState({});
   const [hoverIndex, setHoverIndex] = useState(null);
   const [dragIndex, setDragIndex] = useState(null);
@@ -84,15 +87,22 @@ export default function Schedule() {
     const insertIndex = i > dragIndex ? i - 1 : i;
     arr.splice(insertIndex, 0, moved);
 
+    const previous = data.slots;
     setData({ slots: arr });
     resetDrag();
-    api.reorderSchedule(arr).catch(err => console.error('Reorder failed:', err));
+    // The new order shows at once, so a failed save must put the old order
+    // back before the error shows.
+    attemptSave(
+      () => api.reorderSchedule(arr),
+      () => setData({ slots: previous }),
+    ).then(saved => setSaveError(saved.ok ? '' : saved.error));
   }
 
   if (!data) return <div style={{ padding: rem(16), color: 'var(--text-3)', fontSize: rem(15) }}>Loading schedule…</div>;
 
   return (
     <div style={s.wrap}>
+      <SaveError message={saveError} style={{ marginBottom: rem(12), position: 'sticky', top: 0, zIndex: 3 }} />
       <div style={s.label}>Daily Routine</div>
       <div style={s.list}>
         {data.slots.map((slot, i) => (

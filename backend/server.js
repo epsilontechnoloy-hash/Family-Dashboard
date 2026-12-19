@@ -3592,10 +3592,8 @@ app.get('/api/meals', (req, res) => {
   res.json({ days });
 });
 
-app.post('/api/meals/update', (req, res) => {
-  const { date, meals, mealSlots } = req.body;
-  if (!date) return res.status(400).json({ error: 'Missing date' });
-  const data = readJSON(FILES.meals, { days: {} });
+// Write one day's names and slots into an already-read meals store.
+function applyMealDayUpdate(data, { date, meals, mealSlots }) {
   if (!data.days[date]) data.days[date] = { meals: [], mealData: {}, mealSlots: {} };
   const day = data.days[date];
   const names = (Array.isArray(meals) ? meals : []).filter(name => typeof name === 'string' && name.trim());
@@ -3609,8 +3607,35 @@ app.post('/api/meals/update', (req, res) => {
   }
   day.meals = names;
   day.mealSlots = slots;
+  return { date, meals: names, mealSlots: slots };
+}
+
+app.post('/api/meals/update', (req, res) => {
+  const { date, meals, mealSlots } = req.body;
+  if (!date) return res.status(400).json({ error: 'Missing date' });
+  const data = readJSON(FILES.meals, { days: {} });
+  const saved = applyMealDayUpdate(data, { date, meals, mealSlots });
   writeJSON(FILES.meals, data);
-  res.json({ ok: true, meals: names, mealSlots: slots });
+  res.json({ ok: true, meals: saved.meals, mealSlots: saved.mealSlots });
+});
+
+// A move between two days changes both days together. They arrive in one
+// request and go out in one atomic write, so a bad day or a failed write
+// leaves both days as they were — never the meal on the old day only.
+app.post('/api/meals/update-days', (req, res) => {
+  const updates = req.body && req.body.days;
+  if (!Array.isArray(updates) || updates.length === 0) {
+    return res.status(400).json({ error: 'Missing days' });
+  }
+  for (const update of updates) {
+    if (!update || typeof update.date !== 'string' || !update.date.trim()) {
+      return res.status(400).json({ error: 'Missing date' });
+    }
+  }
+  const data = readJSON(FILES.meals, { days: {} });
+  const saved = updates.map(update => applyMealDayUpdate(data, update));
+  writeJSON(FILES.meals, data);
+  res.json({ ok: true, days: saved });
 });
 
 // Per-night flag: this dinner needs no shopping (leftovers, takeaway). It sits

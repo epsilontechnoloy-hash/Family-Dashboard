@@ -352,6 +352,46 @@ test('a meal plan saves names and slots, and the week reads back in a date range
   assert.equal(day.mealData.Tacos, undefined);
 });
 
+test('a two-day meal move saves both days or neither', async () => {
+  await post('/api/meals/update', {
+    date: '2026-03-05',
+    meals: ['Soup', 'Tacos'],
+    mealSlots: { Soup: 'dinner', Tacos: 'dinner' },
+  });
+  await post('/api/meals/update', { date: '2026-03-06', meals: ['Pasta'] });
+
+  const readDay = async (date) =>
+    (await get(`/api/meals?start=${date}&end=${date}`)).body.days[date];
+
+  // The second day has no date, so the whole batch is refused before any write.
+  const refused = await post('/api/meals/update-days', {
+    days: [
+      { date: '2026-03-05', meals: ['Tacos'], mealSlots: { Tacos: 'dinner' } },
+      { meals: ['Pasta', 'Soup'] },
+    ],
+  });
+  assert.equal(refused.status, 400);
+  assert.deepEqual((await readDay('2026-03-05')).meals, ['Soup', 'Tacos'], 'the old day keeps its meal');
+  assert.deepEqual((await readDay('2026-03-06')).meals, ['Pasta'], 'the new day is unchanged');
+
+  const moved = await post('/api/meals/update-days', {
+    days: [
+      { date: '2026-03-05', meals: ['Tacos'], mealSlots: { Tacos: 'dinner' } },
+      { date: '2026-03-06', meals: ['Pasta', 'Soup'], mealSlots: { Pasta: 'dinner', Soup: 'dinner' } },
+    ],
+  });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.days.length, 2);
+  const oldDay = await readDay('2026-03-05');
+  const newDay = await readDay('2026-03-06');
+  assert.deepEqual(oldDay.meals, ['Tacos']);
+  assert.deepEqual(oldDay.mealSlots, { Tacos: 'dinner' });
+  assert.deepEqual(newDay.meals, ['Pasta', 'Soup']);
+  assert.deepEqual(newDay.mealSlots, { Pasta: 'dinner', Soup: 'dinner' });
+
+  assert.equal((await post('/api/meals/update-days', { days: [] })).status, 400, 'an empty batch is refused');
+});
+
 test('the no-shopping flag and a weekly rating land on that night', async () => {
   assert.equal((await post('/api/meals/no-pantry', { date: '2026-03-04' })).status, 400);
   assert.equal(

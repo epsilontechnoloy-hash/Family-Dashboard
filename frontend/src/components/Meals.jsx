@@ -2,7 +2,9 @@ import { rem } from '../ui/scale';
 import { onActivateKey } from '../ui/keyboard';
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { api } from '../api';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import { useScreenSize } from '../hooks/useScreenSize';
+import SaveError from './SaveError';
 import MealLibrary from './MealLibrary';
 import Icon from './Icon';
 import RecipeDetailModal from './RecipeDetailModal';
@@ -217,6 +219,7 @@ const UNDO_WINDOW_MS = 8000;
 
 function WeekPlanner({ hideRecipeSourceLinks }) {
   const [data, setData] = useState(null);
+  const [saveError, setSaveError] = useState('');
   const [detailTarget, setDetailTarget] = useState(null); // { date, mealName, isPast }
   const [addMealTarget, setAddMealTarget] = useState(null); // { date, label } — tapped empty space on this day
   const { isMobile } = useScreenSize();
@@ -291,22 +294,52 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     undoTimerRef.current = setTimeout(() => setUndo(null), UNDO_WINDOW_MS);
   }
 
-  function undoLast() {
+  function putDays(snapshots) {
+    setData(prev => {
+      const days = { ...prev.days };
+      for (const { date, meals, mealSlots } of snapshots) {
+        days[date] = {
+          ...(prev.days[date] || { meals: [], mealData: {} }),
+          meals,
+          mealSlots,
+        };
+      }
+      return { days };
+    });
+  }
+
+  // Show whole-day changes at once, save them in one request, and put the old
+  // days back if the save fails.
+  async function commitDayChange(next, previous) {
+    putDays(next);
+    const saved = await attemptSave(
+      () => api.updateMeals(next),
+      () => putDays(previous),
+    );
+    setSaveError(saved.ok ? '' : saved.error);
+    return saved.ok;
+  }
+
+  async function undoLast() {
     if (!undo) return;
     clearTimeout(undoTimerRef.current);
     const { before, restore } = undo;
     setUndo(null);
-    for (const [date, snap] of Object.entries(before)) {
-      setData(prev => ({
-        days: {
-          ...prev.days,
-          [date]: { ...(prev.days[date] || { meals: [], mealData: {} }), meals: snap.meals, mealSlots: snap.mealSlots },
-        },
-      }));
-      api.updateMeal(date, snap.meals, snap.mealSlots).catch(console.error);
+    const dates = Object.keys(before);
+    const next = dates.map(date => ({ date, ...before[date] }));
+    const previous = dates.map(date => ({ date, ...daySnapshot(date) }));
+    if (next.length && !(await commitDayChange(next, previous))) {
+      // The undo did not stick, so keep the offer on screen to try again.
+      setUndo(undo);
+      return;
     }
     // Putting the pantry counts back is a server-side edit, not a snapshot.
-    if (restore) restore().catch(console.error);
+    if (restore) {
+      const restored = await attemptSave(() => restore());
+      setSaveError(restored.ok ? '' : restored.error);
+      return;
+    }
+    setSaveError('');
   }
 
   function handleRated(date, mealName, stars) {
@@ -506,16 +539,23 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [dragMeal, pressedMeal]);
 
-  // One write for a whole day: the ordered names plus which slot each is in.
+  // The ordered names plus which slot each is in, for every day the edit
+  // touched. An edit shows at once, so a failed save must put every day back
+  // before the error shows. One request and one server write keep a two-day
+  // move from saving only one day.
+  async function saveDays(entries) {
+    const next = [];
+    const previous = [];
+    for (const { date, groups } of entries) {
+      const { meals, mealSlots } = flattenGroups(groups);
+      next.push({ date, meals, mealSlots });
+      previous.push({ date, ...daySnapshot(date) });
+    }
+    if (!(await commitDayChange(next, previous))) setUndo(null);
+  }
+
   function saveGroups(date, groups) {
-    const { meals, mealSlots } = flattenGroups(groups);
-    setData(prev => ({
-      days: {
-        ...prev.days,
-        [date]: { ...(prev.days[date] || { meals: [], mealData: {} }), meals, mealSlots },
-      },
-    }));
-    api.updateMeal(date, meals, mealSlots).catch(console.error);
+    return saveDays([{ date, groups }]);
   }
 
   // Move between positions and slots in one go. The target index was measured
@@ -549,8 +589,10 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     if (toGroups === fromGroups) {
       saveGroups(from.date, fromGroups);
     } else {
-      saveGroups(from.date, fromGroups);
-      saveGroups(target.date, toGroups);
+      saveDays([
+        { date: from.date, groups: fromGroups },
+        { date: target.date, groups: toGroups },
+      ]);
     }
   }
 
@@ -642,14 +684,20 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
       const listed = new Set((list.items || []).map(item => normalizeName(item.name)));
       const toAdd = undo.missing.filter(name => !listed.has(normalizeName(name)));
       if (toAdd.length) {
-        await api.addToShoppingList(
+        const saved = await attemptSave(() => api.addToShoppingList(
           toAdd.map(name => ({ name, amount: null, unit: '' })),
           'Meal plan'
-        );
+        ));
+        if (!saved.ok) {
+          setSaveError(saved.error);
+          return;
+        }
       }
+      setSaveError('');
       setUndo(prev => (prev ? { ...prev, missingAdded: true } : prev));
     } catch (err) {
       console.error(err);
+      setSaveError(err && err.message ? err.message : 'That change was not saved. Try again.');
     } finally {
       setAddingMissing(false);
     }
@@ -686,8 +734,10 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
     const toGroups = mealGroups(data.days[toDate]);
     const target = toGroups.find(g => g.id === slot) || toGroups[toGroups.length - 1];
     target.meals.push(mealName);
-    saveGroups(fromDate, fromGroups);
-    saveGroups(toDate, toGroups);
+    saveDays([
+      { date: fromDate, groups: fromGroups },
+      { date: toDate, groups: toGroups },
+    ]);
   }
 
   if (!data) return <div style={{ padding: rem(20), color: 'var(--text-3)' }}>Loading meals…</div>;
@@ -702,6 +752,7 @@ function WeekPlanner({ hideRecipeSourceLinks }) {
 
   return (
     <div style={s.wrap} ref={wrapRef}>
+      <SaveError message={saveError} style={{ marginBottom: rem(4), position: 'sticky', top: 0, zIndex: 3 }} />
       {weeks.map(week => (
         <WeekSection
           key={week.key}

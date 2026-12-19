@@ -1,6 +1,8 @@
 import { rem } from '../ui/scale';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
+import { attemptSave } from '../utils/saveRollback.mjs';
+import SaveError from './SaveError';
 import { getThreeWeekRanges, toDateStr, addDays, DOW_SHORT } from '../utils/weekDates';
 import Icon, { StarIcon } from './Icon';
 import RecipeDetailModal from './RecipeDetailModal';
@@ -46,6 +48,7 @@ export default function MealLibrary({ hideRecipeSourceLinks }) {
   const [weekDays, setWeekDays] = useState(null);
   const [addingFor, setAddingFor] = useState(null); // meal name currently picking a day for
   const [toast, setToast] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [expandedNotes, setExpandedNotes] = useState({}); // mealName -> bool
   const [notesByMeal, setNotesByMeal] = useState({}); // mealName -> 'loading' | array
   const [viewingMeal, setViewingMeal] = useState(null); // { name, date } — opens RecipeDetailModal
@@ -73,15 +76,22 @@ export default function MealLibrary({ hideRecipeSourceLinks }) {
     api.getMealLibrary().then(res => setMeals(res.meals || [])).catch(console.error);
   }
 
+  async function save(action) {
+    const saved = await attemptSave(action);
+    setSaveError(saved.ok ? '' : saved.error);
+    return saved.ok;
+  }
+
   async function removeMeal(name) {
-    await api.deleteMealFromLibrary(name);
+    if (!(await save(() => api.deleteMealFromLibrary(name)))) return;
     setMeals(prev => prev.filter(m => m.name !== name));
   }
 
   async function addToDay(meal, dateKey) {
     const day = weekDays.find(d => d.dateKey === dateKey);
+    if (!day) return;
     const updated = [...day.meals, meal.name];
-    await api.updateMeal(dateKey, updated);
+    if (!(await save(() => api.updateMeal(dateKey, updated)))) return;
     setWeekDays(prev => prev.map(d => d.dateKey === dateKey ? { ...d, meals: updated } : d));
     setAddingFor(null);
     setToast(`Added "${meal.name}" to ${day.label}`);
@@ -123,6 +133,7 @@ export default function MealLibrary({ hideRecipeSourceLinks }) {
 
   return (
     <div style={s.wrap}>
+      <SaveError message={saveError} style={{ marginBottom: rem(12), position: 'sticky', top: 0, zIndex: 3 }} />
       <div style={s.controls}>
         <div style={s.searchWrap}>
           <Icon name="search" size={17} style={{ ...s.searchIcon }} />

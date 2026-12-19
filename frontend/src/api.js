@@ -108,6 +108,7 @@ export const api = {
   deleteReward: (personId, rewardId) => del(`/chores/rewards/${personId}/${rewardId}`),
   meals: (start, end) => get(start && end ? `/meals?start=${start}&end=${end}` : '/meals'),
   updateMeal: (date, meals, mealSlots) => post('/meals/update', { date, meals, mealSlots }),
+  updateMeals: (days) => post('/meals/update-days', { days }),
   rateWeeklyMeal: (date, mealName, stars, note, personId) => post('/meals/rate-weekly', { date, mealName, stars, note, personId }),
   schedule: () => get('/schedule'),
   addScheduleSlot: (slot) => post('/schedule/add', slot),
