@@ -88,7 +88,6 @@ const FILES = {
   chores: path.join(DATA_DIR, 'chores.json'),
   grownUpPin: path.join(DATA_DIR, 'grown-up-pin.json'),
   meals: path.join(DATA_DIR, 'meals.json'),
-  schedule: path.join(DATA_DIR, 'schedule.json'),
   calendars: path.join(DATA_DIR, 'calendars.json'),
   icsFeeds: path.join(DATA_DIR, 'ics-feeds.json'),
   mealLibrary: path.join(DATA_DIR, 'meal-library.json'),
@@ -746,20 +745,6 @@ function initDefaults() {
       days[toDateStr(d)] = { meals: name ? [name] : [], mealData: {} };
     });
     writeJSON(FILES.meals, { days });
-  }
-
-  if (!fs.existsSync(FILES.schedule)) {
-    writeJSON(FILES.schedule, {
-      slots: [
-        { time: '6:00 AM',  items: [{ label: 'Wake up', type: 'family' }] },
-        { time: '7:00 AM',  items: [{ label: 'Gym', type: 'parent1' }, { label: 'Morning walk', type: 'parent2' }] },
-        { time: '8:30 AM',  items: [{ label: 'Family breakfast', type: 'family' }] },
-        { time: '9:00 AM',  items: [{ label: 'Work', type: 'parent1' }, { label: 'Work', type: 'parent2' }] },
-        { time: '12:00 PM', items: [{ label: 'Lunch', type: 'family' }] },
-        { time: '6:00 PM',  items: [{ label: 'Dinner', type: 'family' }] },
-        { time: '9:30 PM',  items: [{ label: 'Wind down', type: 'family' }] },
-      ]
-    });
   }
 
   if (!fs.existsSync(FILES.mealLibrary)) {
@@ -4418,32 +4403,6 @@ app.post('/api/tasks/delete', (req, res) => {
   if (!list) return res.status(404).json({ error: 'List not found' });
   list.tasks = list.tasks.filter(t => t.id !== taskId);
   writeJSON(FILES.tasks, data);
-  res.json({ ok: true });
-});
-
-// Schedule
-app.get('/api/schedule', (req, res) => res.json(readJSON(FILES.schedule, { slots: [] })));
-
-app.post('/api/schedule/add', (req, res) => {
-  const data = readJSON(FILES.schedule, { slots: [] });
-  data.slots.push(req.body);
-  data.slots.sort((a, b) => a.time.localeCompare(b.time));
-  writeJSON(FILES.schedule, data);
-  res.json({ ok: true });
-});
-
-app.post('/api/schedule/delete', (req, res) => {
-  const { index } = req.body;
-  const data = readJSON(FILES.schedule, { slots: [] });
-  if (index < 0 || index >= data.slots.length) return res.status(404).json({ error: 'Slot not found' });
-  data.slots.splice(index, 1);
-  writeJSON(FILES.schedule, data);
-  res.json({ ok: true });
-});
-
-app.post('/api/schedule/reorder', (req, res) => {
-  const { slots } = req.body;
-  writeJSON(FILES.schedule, { slots: slots || [] });
   res.json({ ok: true });
 });
 
