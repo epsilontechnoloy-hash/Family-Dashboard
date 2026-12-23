@@ -22,7 +22,7 @@ import AddEventModal from './components/AddEventModal';
 import Icon from './components/Icon';
 import { useScreenSize } from './hooks/useScreenSize';
 import { useDayNight } from './hooks/useDayNight';
-import { useDataWritable } from './hooks/useDataWritable';
+import { useHealth } from './hooks/useHealth';
 
 const DEFAULT_SCREENSAVER_SETTINGS = { inactivityMinutes: 5, transitionSeconds: 6, brightness: 100 };
 const DEFAULT_GENERAL_SETTINGS = { hiddenNavItems: [], hiddenHomePanels: [], navLabels: {}, homeCalendarView: 'month' };
@@ -143,7 +143,7 @@ export default function App() {
   const lastActivityRef = useRef(Date.now());
   const { isMobile, isLarge } = useScreenSize();
   const { isDark } = useDayNight();
-  const dataWritable = useDataWritable();
+  const healthNotices = useHealth();
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
@@ -307,12 +307,12 @@ export default function App() {
       <div style={s.mainCol}>
         <WeatherBar />
 
-        {!dataWritable && (
-          <div role="alert" style={s.dataWarning}>
+        {healthNotices.map(w => (
+          <div key={w.key} role="alert" style={s.dataWarning}>
             <Icon name="alert-triangle" size={19} />
-            <span><strong>Saving is off:</strong> the data folder is not writable, so changes will not be saved.</span>
+            <span><strong>{w.lead}</strong> {w.text}</span>
           </div>
-        )}
+        ))}
 
         <div style={s.content}>
           {tab === 'home' && (
@@ -440,7 +440,7 @@ const s = {
     display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0,
   },
   // Tinted from --red rather than --red-bg, which has no dark-theme value.
-  // Shown on every tab, so a failed save is visible on the wall itself.
+  // Shown on every tab, so a health warning is visible on the wall itself.
   dataWarning: {
     display: 'flex', alignItems: 'center', gap: rem(8), flexWrap: 'wrap', flexShrink: 0,
     margin: rem('8px 12px 0'), padding: rem('8px 14px'),

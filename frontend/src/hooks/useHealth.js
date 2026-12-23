@@ -1,27 +1,24 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { pollDataWritable } from '../dataWritable.mjs';
+import { healthWarnings, pollHealth } from '../healthWarnings.mjs';
 
 const CHECK_INTERVAL_MS = 30 * 1000;
 
-// The save warning belongs on every tab, not only where it was noticed, so it
-// is polled here and shown once by the app shell. A failed request keeps the
-// last answer; only an explicit `dataWritable: false` raises the warning.
-export function useDataWritable() {
-  const [writable, setWritable] = useState(true);
+// Save, backup and disk warnings belong on every tab, not only where they were
+// noticed, so /api/health is polled once here and shown by the app shell.
+export function useHealth() {
+  const [health, setHealth] = useState(null);
 
   useEffect(() => {
     let alive = true;
     let inFlight = false;
-    let last = true;
 
     const check = () => {
       if (inFlight) return;
       inFlight = true;
-      pollDataWritable(() => api.health(), last)
+      pollHealth(() => api.health())
         .then(next => {
-          last = next;
-          if (alive) setWritable(next);
+          if (alive && next) setHealth(next);
         })
         .finally(() => { inFlight = false; });
     };
@@ -42,5 +39,5 @@ export function useDataWritable() {
     };
   }, []);
 
-  return writable;
+  return healthWarnings(health);
 }
