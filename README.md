@@ -135,6 +135,8 @@ backend/
   restore.js         `npm run restore` — put a `.bak`, a snapshot or a damaged copy back
   backup.js          `npm run backup` — timestamped tarballs of `./data`, kept outside the container, mirrored to `BACKUP_REMOTE`
   weekDates.js       Week/date helpers shared by the routes and their tests
+  achievements.js    Read-only streak and milestone list from saved chores/workouts
+  choreStreak.js     Chore badge thresholds and paused-day helpers shared by both
   grown-up-routes.js The Manage saves the grown-up PIN gates
   google-event-colors.js  Google Calendar event colour ids
 frontend/

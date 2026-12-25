@@ -111,10 +111,13 @@ function localDayKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-// A 100-day run is repeatable, so its chip carries how many times it's been
-// earned. The 7- and 30-day chips are one-offs.
-function badgeLabel(days, prestige) {
-  return days === 100 && prestige > 1 ? `🏅 100-day streak ×${prestige}` : `🏅 ${days}-day streak`;
+// Every badge chip shows how many separate runs earned it. The 7- and 30-day
+// counts come from choreBadgeCounts and the 100-day count from chorePrestige;
+// a held badge with no stored count still shows ×1.
+function badgeLabel(days, person) {
+  const counts = person.choreBadgeCounts || {};
+  const times = (days === 100 ? person.chorePrestige : counts[days]) || 1;
+  return `🏅 ${days}-day streak ×${times}`;
 }
 
 // Tells everyone that chores aren't expected right now, so a quiet board reads
@@ -326,7 +329,7 @@ function CelebrationShell({ accentColor, buttonTextColor, particleCount, labelle
 function AllDoneCelebration({ celebration, onDismiss }) {
   const isDark = useIsDarkTheme();
   const nameColor = accentText(celebration.color, isDark, 4.5, 0.08);
-  const { goal, streak, newBadge } = celebration;
+  const { goal, streak, newBadge, badgeTimes } = celebration;
   const goalPct = goal ? Math.min(100, Math.round((celebration.stars / goal.stars) * 100)) : 0;
 
   return (
@@ -351,7 +354,7 @@ function AllDoneCelebration({ celebration, onDismiss }) {
         </div>
         {newBadge ? (
           <div style={s.celebrationBadge}>
-            🏅 {newBadge}-day streak{newBadge === 100 && celebration.prestige > 1 ? ` ×${celebration.prestige}` : ''} badge!
+            🏅 {newBadge}-day streak ×{badgeTimes} badge!
           </div>
         ) : null}
         {goal ? (
@@ -781,6 +784,8 @@ export default function Chores({ compact = false, onPendingQueue }) {
       ...prev,
       people: prev.people.map(p => p.id !== person.id ? p : {
         ...p, totalStars: res.totalStars,
+        choreBadges: res.choreBadges || p.choreBadges,
+        choreBadgeCounts: res.badgeCounts || p.choreBadgeCounts,
         chores: p.chores.map(c => c.id !== chore.id ? c : {
           ...c, periodDone: res.periodDone, done: res.choreDone,
           periodDoneAt: { ...(c.periodDoneAt || {}), [period]: res.periodDone[period] ? new Date().toISOString() : null },
@@ -802,7 +807,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
           ? { name: person.rewardGoal.name || 'a reward', stars: person.rewardGoal.stars }
           : null,
         newBadge: res.newBadge || null,
-        prestige: res.prestige || 0,
+        badgeTimes: (res.newBadge && res.badgeCounts && res.badgeCounts[res.newBadge]) || 1,
       });
     }
     if (res.houseCelebrate) setHouseDone({ names: res.houseNames || [] });
@@ -1172,7 +1177,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
                               {(person.choreBadges || []).length > 0 && (
                   <div style={s.compactBadgeRow}>
                     {person.choreBadges.map(days => (
-                      <span key={days} style={s.badgeChip}>{badgeLabel(days, person.chorePrestige)}</span>
+                      <span key={days} style={s.badgeChip}>{badgeLabel(days, person)}</span>
                     ))}
                   </div>
                 )}
@@ -1376,7 +1381,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
                 {(person.choreBadges || []).length > 0 && (
                   <div style={s.badgeRow}>
                     {person.choreBadges.map(days => (
-                      <span key={days} style={s.badgeChip}>{badgeLabel(days, person.chorePrestige)}</span>
+                      <span key={days} style={s.badgeChip}>{badgeLabel(days, person)}</span>
                     ))}
                   </div>
                 )}

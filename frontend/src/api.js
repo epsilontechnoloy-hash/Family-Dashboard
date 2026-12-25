@@ -148,6 +148,7 @@ export const api = {
   removePantryItem: (id) => post('/pantry/remove', { id }),
   consumePantry: (names) => post('/pantry/consume', { names }),
   setMealNoPantry: (date, mealName, noPantry) => post('/meals/no-pantry', { date, mealName, noPantry }),
+  achievements: () => get('/achievements'),
   people: () => get('/people'),
   updatePerson: (id, name, color, type) => post('/people/update', { id, name, color, type }),
   addPerson: (name, type, color) => post('/people/add', { name, type, color }),

@@ -16,6 +16,7 @@ import ShoppingList from './components/ShoppingList';
 import Homeschool from './components/Homeschool';
 import Beach from './components/Beach';
 import Workouts from './components/Workouts';
+import Achievements from './components/Achievements';
 import Timer from './components/Timer';
 import Screensaver from './components/Screensaver';
 import AddEventModal from './components/AddEventModal';
@@ -401,6 +402,14 @@ export default function App() {
             <div style={paneOuterStyle}>
               <div style={paneLayoutStyle}>
                 <Workouts />
+              </div>
+            </div>
+          )}
+
+          {tab === 'achievements' && (
+            <div style={paneOuterStyle}>
+              <div style={paneLayoutStyle}>
+                <Achievements />
               </div>
             </div>
           )}

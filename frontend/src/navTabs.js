@@ -12,10 +12,11 @@ export const TABS = [
   { id: 'homeschool', icon: 'graduation-cap',  label: 'Homeschool' },
   { id: 'beach',      icon: 'waves',           label: 'Beach' },
   { id: 'workouts',   icon: 'dumbbell',        label: 'Workouts' },
+  { id: 'achievements', icon: 'trophy',        label: 'Achievements' },
   { id: 'timer',      icon: 'timer',           label: 'Timer' },
   { id: 'edit',       icon: 'settings',        label: 'Manage' },
 ];
 
 // Nav items the household can hide via Manage → General. Everything else
 // (home, etc.) always shows so the dashboard can't be navigated into a corner.
-export const TOGGLEABLE_TAB_IDS = ['chores', 'tasks', 'meals', 'pantry', 'shopping', 'homeschool', 'beach', 'workouts', 'timer'];
+export const TOGGLEABLE_TAB_IDS = ['chores', 'tasks', 'meals', 'pantry', 'shopping', 'homeschool', 'beach', 'workouts', 'achievements', 'timer'];

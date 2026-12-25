@@ -11,6 +11,8 @@ const { google } = require('googleapis');
 const { loadEventPalette, eventColor } = require('./google-event-colors');
 const { probeDataDir, checkDataDirWritable } = require('./data-dir-check');
 const { toDateStr, parseDateStr, getWeekBounds, weekStartFromDateKey } = require('./weekDates');
+const { buildAchievements } = require('./achievements');
+const { DATE_KEY_RE, CHORE_BADGE_DAYS, CHORE_PRESTIGE_DAYS, badgeCounts, isPausedDay, shiftDayKey } = require('./choreStreak');
 const { readJSON, readJSONSafe, listCorruptCopies, writeJSON } = require('./jsonStore');
 
 const app = express();
@@ -543,10 +545,10 @@ const DEFAULT_PHOTO_SETTINGS = { inactivityMinutes: 5, transitionSeconds: 6, bri
 
 // Sidebar nav items the household can hide from the "General" editor tab.
 // Anything not in this list (home, calendar, chores, etc.) always shows.
-const TOGGLEABLE_NAV_ITEMS = ['chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'workouts', 'timer'];
+const TOGGLEABLE_NAV_ITEMS = ['chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'workouts', 'achievements', 'timer'];
 // Every sidebar nav item id, including the always-shown ones — used to
 // validate custom label overrides, which apply regardless of hideability.
-const ALL_NAV_ITEMS = ['home', 'calendar', 'chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'workouts', 'timer', 'edit'];
+const ALL_NAV_ITEMS = ['home', 'calendar', 'chores', 'tasks', 'meals', 'shopping', 'homeschool', 'beach', 'workouts', 'achievements', 'timer', 'edit'];
 // The Home page's swipeable side panel (Chores/Routines/Tasks) — which of
 // those panels the household can hide entirely from that carousel.
 const HOME_PANEL_IDS = ['chores', 'routines', 'tasks'];
@@ -1437,14 +1439,10 @@ const REWARD_REQUEST_TTL_MS = Number(process.env.REWARD_REQUEST_TTL_MS) > 0
   ? Number(process.env.REWARD_REQUEST_TTL_MS)
   : 7 * 24 * 60 * 60 * 1000;
 
-// A pause is one inclusive run of household-local dates — a holiday, say. No
-// celebration cards fire on those days, and they don't break a streak.
-const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function isPausedDay(dateKey, pause) {
-  if (!pause || !DATE_KEY_RE.test(pause.start || '')) return false;
-  return dateKey >= pause.start && dateKey <= (pause.end || pause.start);
-}
+// The pause helpers, badge thresholds and date stepping live in ./choreStreak,
+// shared with the Achievements tab. A pause is one inclusive run of
+// household-local dates — a holiday, say. No celebration cards fire on those
+// days, and they don't break a streak.
 
 // Returns a clean { start, end } or null. A missing or backwards end collapses
 // onto the start, so "pause today" is just a start date.
@@ -1452,13 +1450,6 @@ function parseChorePause(value) {
   if (!value || !DATE_KEY_RE.test(value.start || '')) return null;
   const end = DATE_KEY_RE.test(value.end || '') ? value.end : value.start;
   return end < value.start ? null : { start: value.start, end };
-}
-
-// Step a YYYY-MM-DD key by whole days on the same UTC-noon anchor as the streak
-// walk, so DST can't turn a step into 23 or 25 hours.
-function shiftDayKey(key, days) {
-  return new Date(new Date(`${key}T12:00:00Z`).getTime() + days * 24 * 60 * 60 * 1000)
-    .toISOString().slice(0, 10);
 }
 
 // Consecutive days ending on `todayKey`, counting today. Dates are stored as
@@ -1499,14 +1490,6 @@ function nextStreak(person, dates, todayKey, pause) {
   // from whatever history is still there.
   return celebrationStreak(dates, todayKey, pause);
 }
-
-// One-off streak badges, in days. Awarded once and kept, so they outlive the
-// rolling history window above.
-const CHORE_BADGE_DAYS = [7, 30];
-
-// The 100-day badge is repeatable: every completed 100-day run adds a prestige
-// star, so there's still something to chase once the one-off badges are done.
-const CHORE_PRESTIGE_DAYS = 100;
 
 // The children a whole-house moment has to wait for: anyone with at least one
 // daily chore. Hidden people still count — they're only hidden from the board.
@@ -2797,29 +2780,32 @@ app.post('/api/chores/toggle', (req, res) => {
     person.choreStreak = { count: streak, last: today };
     person.celebrationDates = datesWithToday.slice(-CELEBRATION_HISTORY_DAYS);
     delete person.celebrationOn;
-    // Every threshold the streak has passed is owed, not just the lowest one:
-    // a child who first earns a badge at 30 days has 7 in the bag too. The card
-    // announces the highest of them.
+    // Every badge counts the separate runs that reached its target. A run adds
+    // one each time it crosses a target; a held badge with no stored count
+    // (data from before counts were kept) starts at one, and a run that reaches
+    // a target it never scored (data seeded mid-run) is owed one too.
     const badges = Array.isArray(person.choreBadges) ? [...person.choreBadges] : [];
-    const earned = CHORE_BADGE_DAYS.filter(days => streak >= days && !badges.includes(days));
-    if (earned.length) {
-      badges.push(...earned);
-      newBadge = Math.max(...earned);
+    const counts = badgeCounts(person);
+    for (const days of CHORE_BADGE_DAYS) {
+      if (streak < days) continue;
+      const crossed = previousStreak < days;
+      const owed = !badges.includes(days);
+      if (!crossed && !owed) continue;
+      counts[days] += 1;
+      newBadge = days;
+      if (owed) badges.push(days);
     }
-    // Prestige counts completed 100-day runs. It's awarded when the streak
-    // crosses 100, not on every day past it, so a break costs the run but not
-    // the star. The 100 badge doubles as the record of a counted run: data from
-    // before this field existed starts at one instead of zero.
-    let prestige = Number.isInteger(person.chorePrestige) && person.chorePrestige >= 0
-      ? person.chorePrestige
-      : (badges.includes(CHORE_PRESTIGE_DAYS) ? 1 : 0);
+    // Prestige counts completed 100-day runs the same way: earned when the
+    // streak crosses 100, not on every day past it, so a break costs the run
+    // but not the star.
     if (streak >= CHORE_PRESTIGE_DAYS && previousStreak < CHORE_PRESTIGE_DAYS) {
-      prestige += 1;
+      counts[CHORE_PRESTIGE_DAYS] += 1;
       newBadge = CHORE_PRESTIGE_DAYS;
       if (!badges.includes(CHORE_PRESTIGE_DAYS)) badges.push(CHORE_PRESTIGE_DAYS);
     }
     person.choreBadges = badges.sort((a, b) => a - b);
-    person.chorePrestige = prestige;
+    person.choreBadgeCounts = Object.fromEntries(CHORE_BADGE_DAYS.map(days => [days, counts[days]]));
+    person.chorePrestige = counts[CHORE_PRESTIGE_DAYS];
   }
 
   // Whole house: the last child with daily chores just finished. Decided here
@@ -2843,7 +2829,7 @@ app.post('/api/chores/toggle', (req, res) => {
     : person.totalStars + stars;
 
   writeJSON(FILES.chores, data);
-  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate, streak, newBadge, prestige: person.chorePrestige || 0, dailyTotal, houseCelebrate, houseNames });
+  res.json({ ok: true, done: !!chore.periodDone[period], periodDone: chore.periodDone, choreDone: chore.done, totalStars: person.totalStars, celebrate, streak, newBadge, prestige: person.chorePrestige || 0, badgeCounts: badgeCounts(person), choreBadges: person.choreBadges || [], dailyTotal, houseCelebrate, houseNames });
 });
 
 app.post('/api/chores/set-person-hidden', (req, res) => {
@@ -3523,6 +3509,25 @@ app.get('/api/people/:id/photo', (req, res) => {
   const filePath = personPhotoFile(path.basename(req.params.id));
   if (!filePath) return res.status(404).json({ error: 'No photo' });
   res.sendFile(filePath);
+});
+
+// Achievements: a read-only view over chores, workouts and people. No new
+// file is kept — the list is worked out on every read from what is already
+// saved, so an earned badge stays earned and a workout day counts as soon as
+// its entry is ticked.
+app.get('/api/achievements', (req, res) => {
+  const people = (readJSON(FILES.people, { people: [] }).people || [])
+    .map(p => ({ ...p, photoUrl: personPhotoUrl(p) }));
+  const chores = readJSON(FILES.chores, { people: [] });
+  const workouts = readJSON(FILES.workouts, { days: {} });
+  const general = readJSON(FILES.generalSettings, DEFAULT_GENERAL_SETTINGS);
+  res.json(buildAchievements({
+    people,
+    chores,
+    workouts,
+    todayKey: localDateKey(new Date()),
+    pause: general.chorePause,
+  }));
 });
 
 // Meals

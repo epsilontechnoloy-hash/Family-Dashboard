@@ -83,6 +83,7 @@ function writeSeed({
   dates = [],
   streak = null,
   badges = [],
+  badgeCounts = undefined,
   prestige = undefined,
   pause = null,
   stars = 0,
@@ -112,6 +113,7 @@ function writeSeed({
   if (dates.length) kid.celebrationDates = dates;
   if (streak !== null) kid.choreStreak = { count: streak, last: dates.length ? dates[dates.length - 1] : null };
   if (badges.length) kid.choreBadges = [...badges];
+  if (badgeCounts) kid.choreBadgeCounts = { ...badgeCounts };
   if (Number.isInteger(prestige)) kid.chorePrestige = prestige;
 
   fs.writeFileSync(path.join(dataDir, 'chores.json'), JSON.stringify({ people: [kid], upForGrabs: [] }, null, 2));
@@ -257,8 +259,10 @@ try {
     assert.equal(res.body.celebrate, true);
     assert.equal(res.body.streak, 7);
     assert.equal(res.body.newBadge, 7);
+    assert.equal(res.body.badgeCounts[7], 1);
     const kid = await kidFromApi();
     assert.deepEqual(kid.choreBadges, [7]);
+    assert.equal(kid.choreBadgeCounts[7], 1);
     assert.equal(kid.celebrationDates.length, 7);
     assert.deepEqual(kid.choreStreak, { count: 7, last: today });
   });
@@ -288,12 +292,36 @@ try {
     assert.deepEqual((await kidFromApi()).choreBadges, [7, 30]);
   });
 
-  await test('a badge already held is not awarded again', async () => {
+  await test('a new run earns a badge already held one more time', async () => {
     writeSeed({ dates: lastDays(6), streak: 6, badges: [7] });
     const res = await toggle();
     assert.equal(res.body.streak, 7);
+    assert.equal(res.body.newBadge, 7);
+    assert.equal(res.body.badgeCounts[7], 2, 'the held badge counts once, and this run adds one');
+    const kid = await kidFromApi();
+    assert.deepEqual(kid.choreBadges, [7]);
+    assert.equal(kid.choreBadgeCounts[7], 2);
+  });
+
+  await test('a second 30-day run earns the 30-day badge again but not the 7-day badge', async () => {
+    writeSeed({ dates: lastDays(29), streak: 29, badges: [7, 30], badgeCounts: { 7: 1, 30: 1 } });
+    const res = await toggle();
+    assert.equal(res.body.streak, 30);
+    assert.equal(res.body.newBadge, 30);
+    assert.equal(res.body.badgeCounts[7], 1, 'this run crossed 7 long ago');
+    assert.equal(res.body.badgeCounts[30], 2);
+    const kid = await kidFromApi();
+    assert.equal(kid.choreBadgeCounts[7], 1);
+    assert.equal(kid.choreBadgeCounts[30], 2);
+  });
+
+  await test('staying past a badge target does not add another earning', async () => {
+    writeSeed({ dates: lastDays(30), streak: 30, badges: [7, 30], badgeCounts: { 7: 1, 30: 1 } });
+    const res = await toggle();
+    assert.equal(res.body.streak, 31);
     assert.equal(res.body.newBadge, null);
-    assert.deepEqual((await kidFromApi()).choreBadges, [7]);
+    assert.equal(res.body.badgeCounts[7], 1);
+    assert.equal(res.body.badgeCounts[30], 1);
   });
 
   await test('crossing 100 days earns the 100 badge and one prestige', async () => {
@@ -302,7 +330,13 @@ try {
     assert.equal(res.body.streak, 100);
     assert.equal(res.body.newBadge, 100);
     assert.equal(res.body.prestige, 1);
-    assert.deepEqual((await kidFromApi()).choreBadges, [7, 30, 100]);
+    assert.equal(res.body.badgeCounts[7], 1, 'old held badges still count once');
+    assert.equal(res.body.badgeCounts[30], 1);
+    assert.equal(res.body.badgeCounts[100], 1);
+    const kid = await kidFromApi();
+    assert.deepEqual(kid.choreBadges, [7, 30, 100]);
+    assert.deepEqual(kid.choreBadgeCounts, { 7: 1, 30: 1 });
+    assert.equal(kid.chorePrestige, 1);
   });
 
   await test('every day past 100 does not add another prestige', async () => {

@@ -729,3 +729,52 @@ test('a connected account keeps its calendar choices, and the picker edits them'
     fs.writeFileSync(tokensFile, JSON.stringify({ accounts: [] }));
   }
 });
+
+// ── Achievements ─────────────────────────────────────────────────────────────
+
+test('achievements list earnable items and earned badges per person from saved data', async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const dayOffset = n => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+  fs.writeFileSync(path.join(dataDir, 'workouts.json'), JSON.stringify({
+    days: {
+      [today]: { kid1: [{ id: 'w1', done: true }], parent1: [{ id: 'w2', done: false }] },
+      [dayOffset(-1)]: { kid1: [{ id: 'w3', done: true }] },
+    },
+  }));
+  const choresFile = path.join(dataDir, 'chores.json');
+  const chores = JSON.parse(fs.readFileSync(choresFile, 'utf8'));
+  const kid = chores.people.find(p => p.id === 'kid1');
+  kid.choreBadges = [7];
+  kid.choreBadgeCounts = { 7: 2, 30: 0 };
+  kid.choreStreak = { count: 7, last: today };
+  fs.writeFileSync(choresFile, JSON.stringify(chores));
+
+  const res = await get('/api/achievements');
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    res.body.people.map(p => p.id),
+    ['parent1', 'parent2', 'kid1', 'kid2'],
+    'the family group is not a person',
+  );
+
+  const kid1 = res.body.people.find(p => p.id === 'kid1');
+  assert.equal(kid1.type, 'child');
+  assert.equal(kid1.achievements.length, 9);
+  assert.equal(kid1.achievements.filter(a => a.earned).length, 1, 'only the held 7-day chore badge: two workout days is short of a streak');
+  assert.equal(kid1.streaks.chores, 7);
+  assert.deepEqual(kid1.streaks.workouts, { current: 2, best: 2 });
+  const badge = kid1.achievements.find(a => a.id === 'chore-streak-7');
+  assert.equal(badge.earned, true);
+  assert.equal(badge.earnedTimes, 2, 'the stored count of separate runs comes through');
+  assert.equal(badge.progress, 7);
+  assert.equal(kid1.achievements.find(a => a.id === 'chore-streak-100').progress, 7);
+  assert.equal(kid1.achievements.find(a => a.id === 'workout-streak-3').earned, false);
+  assert.equal(kid1.achievements.find(a => a.id === 'workout-streak-3').progress, 2);
+  assert.equal(kid1.achievements.find(a => a.id === 'workout-days-10').progress, 2);
+
+  const parent1 = res.body.people.find(p => p.id === 'parent1');
+  assert.equal(parent1.achievements.length, 6, 'adults get workout items only');
+  assert.equal(parent1.achievements.some(a => a.earned), false);
+  assert.deepEqual(parent1.streaks.workouts, { current: 0, best: 0 }, 'an undone workout never counts');
+});
