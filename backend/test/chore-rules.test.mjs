@@ -263,6 +263,7 @@ try {
     const kid = await kidFromApi();
     assert.deepEqual(kid.choreBadges, [7]);
     assert.equal(kid.choreBadgeCounts[7], 1);
+    assert.equal(kid.currentStreak, 7, 'the board reads the live streak from the saved data');
     assert.equal(kid.celebrationDates.length, 7);
     assert.deepEqual(kid.choreStreak, { count: 7, last: today });
   });

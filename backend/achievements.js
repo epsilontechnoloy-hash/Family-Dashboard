@@ -8,26 +8,12 @@ const {
   DATE_KEY_RE,
   CHORE_STREAK_DAYS,
   badgeCounts,
-  isPausedDay,
+  liveChoreStreak,
   shiftDayKey,
 } = require('./choreStreak');
 
 const WORKOUT_STREAKS = [3, 7, 30];
 const WORKOUT_TOTALS = [10, 25, 50];
-
-// The chore run as it stands today. It stays alive while every day between the
-// last celebrated day and today is a paused day; a real missed day ends it.
-// Mirrors nextStreak() in server.js, but without writing anything.
-function liveChoreStreak(person, todayKey, pause) {
-  const stored = person && person.choreStreak;
-  if (!stored || !Number.isFinite(stored.count) || stored.count <= 0) return 0;
-  if (!DATE_KEY_RE.test(stored.last || '') || stored.last > todayKey) return 0;
-  if (stored.last === todayKey) return stored.count;
-  for (let day = shiftDayKey(stored.last, 1); day < todayKey; day = shiftDayKey(day, 1)) {
-    if (!isPausedDay(day, pause)) return 0;
-  }
-  return stored.count;
-}
 
 // Sorted YYYY-MM-DD keys up to today where this person has at least one done
 // exercise. Future-dated entries are plans, not finished workouts.
@@ -75,9 +61,11 @@ function personType(person) {
 
 // One entry in the list. `times` is how many times it was earned; an earned
 // item always sits at its target, and a locked one shows `progress` toward it.
-function item({ id, category, emoji, title, target, times, progress }) {
+// Repeatable items also get `nextProgress` once earned: how many days of the
+// current run count toward earning it again.
+function item({ id, category, emoji, title, target, times, progress, next = null }) {
   const earned = times > 0;
-  return {
+  const result = {
     id,
     category,
     emoji,
@@ -87,6 +75,15 @@ function item({ id, category, emoji, title, target, times, progress }) {
     earnedTimes: times,
     progress: earned ? target : Math.min(progress, target),
   };
+  if (earned && next !== null) result.nextProgress = next;
+  return result;
+}
+
+// Days of the current run that count toward earning the same target again. A
+// run that already crossed it sits at 0, because one run earns a target once,
+// so the next repeat needs a fresh run.
+function repeatProgress(run, target) {
+  return run < target ? run : 0;
 }
 
 function choreAchievements(record, streak) {
@@ -99,10 +96,11 @@ function choreAchievements(record, streak) {
     target: days,
     times: counts[days],
     progress: streak,
+    next: repeatProgress(streak, days),
   }));
 }
 
-function workoutAchievements({ total, best, reached }) {
+function workoutAchievements({ total, best, reached, current }) {
   return [
     ...WORKOUT_STREAKS.map(days => item({
       id: `workout-streak-${days}`,
@@ -112,6 +110,7 @@ function workoutAchievements({ total, best, reached }) {
       target: days,
       times: reached[days],
       progress: best,
+      next: repeatProgress(current, days),
     })),
     ...WORKOUT_TOTALS.map(days => item({
       id: `workout-days-${days}`,
@@ -147,7 +146,7 @@ function buildAchievements({ people = [], chores = {}, workouts = {}, todayKey, 
           streaks: { chores: choreStreak, workouts: { current, best } },
           achievements: [
             ...(child ? choreAchievements(record, choreStreak) : []),
-            ...workoutAchievements({ total: days.length, best, reached }),
+            ...workoutAchievements({ total: days.length, best, reached, current }),
           ],
         };
       }),

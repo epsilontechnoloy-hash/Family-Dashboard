@@ -12,7 +12,7 @@ const { loadEventPalette, eventColor } = require('./google-event-colors');
 const { probeDataDir, checkDataDirWritable } = require('./data-dir-check');
 const { toDateStr, parseDateStr, getWeekBounds, weekStartFromDateKey } = require('./weekDates');
 const { buildAchievements } = require('./achievements');
-const { DATE_KEY_RE, CHORE_BADGE_DAYS, CHORE_PRESTIGE_DAYS, badgeCounts, isPausedDay, shiftDayKey } = require('./choreStreak');
+const { DATE_KEY_RE, CHORE_BADGE_DAYS, CHORE_PRESTIGE_DAYS, badgeCounts, isPausedDay, liveChoreStreak, shiftDayKey } = require('./choreStreak');
 const { readJSON, readJSONSafe, listCorruptCopies, writeJSON } = require('./jsonStore');
 
 const app = express();
@@ -2713,6 +2713,11 @@ app.get('/api/chores', (req, res) => {
   const metaById = {};
   (peopleData.people || []).forEach(p => { metaById[p.id] = { name: p.name, color: p.color, type: p.type || (p.id === 'family' ? 'group' : (p.id.startsWith('kid') ? 'child' : 'adult')), photoUrl: personPhotoUrl(p) }; });
   const people = (data.people || []).map(p => metaById[p.id] ? { ...p, ...metaById[p.id] } : p);
+  // Each person carries the live streak the Achievements tab reads, so the board
+  // can show a child how close they are to the next locked badge.
+  const pause = readJSON(FILES.generalSettings, DEFAULT_GENERAL_SETTINGS).chorePause;
+  const today = localDateKey(new Date());
+  for (const person of people) person.currentStreak = liveChoreStreak(person, today, pause);
   res.json({ ...data, people });
 });
 

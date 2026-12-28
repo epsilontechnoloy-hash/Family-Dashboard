@@ -768,6 +768,8 @@ test('achievements list earnable items and earned badges per person from saved d
   assert.equal(badge.earned, true);
   assert.equal(badge.earnedTimes, 2, 'the stored count of separate runs comes through');
   assert.equal(badge.progress, 7);
+  assert.equal(badge.nextProgress, 0, 'the run is already at the target, so the next repeat needs a new run');
+  assert.equal('nextProgress' in kid1.achievements.find(a => a.id === 'chore-streak-100'), false);
   assert.equal(kid1.achievements.find(a => a.id === 'chore-streak-100').progress, 7);
   assert.equal(kid1.achievements.find(a => a.id === 'workout-streak-3').earned, false);
   assert.equal(kid1.achievements.find(a => a.id === 'workout-streak-3').progress, 2);

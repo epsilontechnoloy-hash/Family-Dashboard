@@ -120,6 +120,33 @@ function badgeLabel(days, person) {
   return `🏅 ${days}-day streak ×${times}`;
 }
 
+const CHORE_BADGE_DAYS = [7, 30, 100];
+const isChildPerson = person => person.type === 'child' || String(person.id).startsWith('kid');
+
+// The next badge a child has not earned yet, with the live streak beside it.
+// Null for a grown-up, or for a child who already holds every badge.
+function nextBadge(person) {
+  if (!isChildPerson(person)) return null;
+  const days = CHORE_BADGE_DAYS.find(d => !(person.choreBadges || []).includes(d));
+  return days ? { days, streak: Math.min(person.currentStreak || 0, days) } : null;
+}
+
+// Earned badge chips, then the next locked badge with the current streak beside
+// it. Renders nothing when there is neither.
+function PersonBadges({ person, style }) {
+  const badges = person.choreBadges || [];
+  const next = nextBadge(person);
+  if (badges.length === 0 && !next) return null;
+  return (
+    <div style={style}>
+      {badges.map(days => (
+        <span key={days} style={s.badgeChip}>{badgeLabel(days, person)}</span>
+      ))}
+      {next && <span style={s.nextBadgeChip}>Next: 🏅 {next.days}-day streak · {next.streak} of {next.days} days</span>}
+    </div>
+  );
+}
+
 // Tells everyone that chores aren't expected right now, so a quiet board reads
 // as a holiday rather than as a broken streak.
 function PauseBanner({ state, start, end }) {
@@ -786,6 +813,8 @@ export default function Chores({ compact = false, onPendingQueue }) {
         ...p, totalStars: res.totalStars,
         choreBadges: res.choreBadges || p.choreBadges,
         choreBadgeCounts: res.badgeCounts || p.choreBadgeCounts,
+        // Only the celebration block writes the streak, so its answer has it.
+        currentStreak: res.celebrate ? res.streak : p.currentStreak,
         chores: p.chores.map(c => c.id !== chore.id ? c : {
           ...c, periodDone: res.periodDone, done: res.choreDone,
           periodDoneAt: { ...(c.periodDoneAt || {}), [period]: res.periodDone[period] ? new Date().toISOString() : null },
@@ -1174,13 +1203,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
                   <Icon name="chevron-right" size={16} />
                 </div>
               </div>
-                              {(person.choreBadges || []).length > 0 && (
-                  <div style={s.compactBadgeRow}>
-                    {person.choreBadges.map(days => (
-                      <span key={days} style={s.badgeChip}>{badgeLabel(days, person)}</span>
-                    ))}
-                  </div>
-                )}
+              <PersonBadges person={person} style={s.compactBadgeRow} />
               <div style={{ ...s.compactBodyOuter, maxHeight: collapsed ? 0 : 700 }}>
                 <div style={s.compactCardBody}>
                   {person.chores.length === 0 ? (
@@ -1354,7 +1377,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
           const total = occurrences.length;
           const pct = total ? (done / total) * 100 : 0;
           const color = personColors[person.id] || person.color;
-          const isStarPerson = person.type === 'child' || person.id.startsWith('kid');
+          const isStarPerson = isChildPerson(person);
           const totalStars = person.totalStars || 0;
 
           return (
@@ -1378,13 +1401,7 @@ export default function Chores({ compact = false, onPendingQueue }) {
                     }}
                   />
                 </div>
-                {(person.choreBadges || []).length > 0 && (
-                  <div style={s.badgeRow}>
-                    {person.choreBadges.map(days => (
-                      <span key={days} style={s.badgeChip}>{badgeLabel(days, person)}</span>
-                    ))}
-                  </div>
-                )}
+                <PersonBadges person={person} style={s.badgeRow} />
               </div>
 
               <div style={s.columnBody}>
@@ -1934,6 +1951,12 @@ const s = {
   badgeChip: {
     fontSize: rem(11), fontWeight: 700, color: 'var(--text-2)',
     background: 'var(--surface)', border: '0.5px solid var(--border)',
+    borderRadius: 99, padding: rem('2px 7px'),
+  },
+  // The next badge still to earn stays quieter than the ones already held.
+  nextBadgeChip: {
+    fontSize: rem(11), fontWeight: 600, color: 'var(--text-3)',
+    background: 'transparent', border: '1px dashed var(--border-md)',
     borderRadius: 99, padding: rem('2px 7px'),
   },
   // The card's actions sit on one row and both are finger-sized on a phone,

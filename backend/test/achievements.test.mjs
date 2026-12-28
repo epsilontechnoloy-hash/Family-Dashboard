@@ -100,6 +100,39 @@ test('each chore badge shows how many separate runs reached its target', () => {
   assert.equal(items['chore-streak-100'].earnedTimes, 0);
 });
 
+test('an earned repeatable item says how far the current run is toward the next earning', () => {
+  const kid = kidWith({
+    choreStreak: { count: 5, last: TODAY },
+    choreBadges: [7],
+    choreBadgeCounts: { 7: 1 },
+  });
+  const items = byId(build({ chorePeople: [kid] }).people[0]);
+
+  assert.equal(items['chore-streak-7'].nextProgress, 5, 'the live 5-day run is 5 of 7 toward another');
+  assert.equal(items['chore-streak-30'].nextProgress, undefined, 'a locked item has no next line');
+  assert.equal('nextProgress' in items['chore-streak-30'], false);
+
+  // The run that crossed the target already counted for it, so another earning
+  // needs a fresh run.
+  const crossed = kidWith({ choreStreak: { count: 8, last: TODAY }, choreBadges: [7] });
+  const crossedItems = byId(build({ chorePeople: [crossed] }).people[0]);
+  assert.equal(crossedItems['chore-streak-7'].nextProgress, 0);
+  assert.equal(crossedItems['chore-streak-30'].nextProgress, undefined);
+
+  // Workout streaks repeat too; workout day totals do not.
+  const workoutDays = {};
+  for (let i = 16; i >= 5; i--) workoutDays[day(-i)] = { kid1: [doneEntry(`p${i}`)] }; // a 12-day run
+  workoutDays[day(-2)] = { kid1: [doneEntry('cur1')] };
+  workoutDays[day(-1)] = { kid1: [doneEntry('cur2')] };
+  const workout = byId(build({ workoutDays }).people[0]);
+  assert.equal(workout['workout-streak-7'].earned, true);
+  assert.equal(workout['workout-streak-7'].nextProgress, 2, 'the live 2-day run counts toward the next 7-day streak');
+  assert.equal(workout['workout-streak-3'].nextProgress, 2);
+  assert.equal(workout['workout-streak-30'].nextProgress, undefined, 'not earned yet');
+  assert.equal(workout['workout-days-10'].earned, true);
+  assert.equal(workout['workout-days-10'].nextProgress, undefined, 'workout day totals are one-time');
+});
+
 test('a repeatable chore badge reports its prestige count', () => {
   const kid = kidWith({
     choreStreak: { count: 105, last: TODAY },

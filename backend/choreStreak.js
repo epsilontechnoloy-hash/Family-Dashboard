@@ -29,6 +29,21 @@ function shiftDayKey(key, days) {
     .toISOString().slice(0, 10);
 }
 
+// The chore run as it stands today. It stays alive while every day between the
+// last celebrated day and today is a paused day; a real missed day ends it.
+// Mirrors nextStreak() in server.js, but without writing anything. Shared by
+// the Achievements tab and the Chores board's next-badge hint.
+function liveChoreStreak(person, todayKey, pause) {
+  const stored = person && person.choreStreak;
+  if (!stored || !Number.isFinite(stored.count) || stored.count <= 0) return 0;
+  if (!DATE_KEY_RE.test(stored.last || '') || stored.last > todayKey) return 0;
+  if (stored.last === todayKey) return stored.count;
+  for (let day = shiftDayKey(stored.last, 1); day < todayKey; day = shiftDayKey(day, 1)) {
+    if (!isPausedDay(day, pause)) return 0;
+  }
+  return stored.count;
+}
+
 // How many times each badge has been earned. The 7- and 30-day counts live in
 // choreBadgeCounts, and the 100-day count lives in chorePrestige. A held badge
 // with no stored count (data from before counts were kept) still counts as one.
@@ -51,5 +66,6 @@ module.exports = {
   CHORE_STREAK_DAYS,
   badgeCounts,
   isPausedDay,
+  liveChoreStreak,
   shiftDayKey,
 };

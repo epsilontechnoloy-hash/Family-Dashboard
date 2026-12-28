@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
-import { achievementStatus } from '../utils/achievementText.mjs';
+import { achievementNext, achievementStatus } from '../utils/achievementText.mjs';
 import Avatar from './Avatar';
 import ScreenHeader from './ScreenHeader';
 
@@ -15,6 +15,7 @@ function AchievementTile({ achievement, accent }) {
   const { earned, emoji, title, progress, target } = achievement;
   const pct = Math.round((progress / target) * 100);
   const status = achievementStatus(achievement);
+  const nextLine = achievementNext(achievement);
   return (
     <div style={{ ...s.tile, ...(earned ? s.tileEarned : {}) }}>
       <div style={s.tileHead}>
@@ -32,6 +33,7 @@ function AchievementTile({ achievement, accent }) {
         <div style={{ ...s.progressFill, width: `${pct}%`, background: earned ? accent : 'var(--text-faint)' }} />
       </div>
       <div style={{ ...s.tileStatus, ...(earned ? s.tileStatusEarned : {}) }}>{status}</div>
+      {nextLine && <div style={s.tileNext}>{nextLine}</div>}
     </div>
   );
 }
@@ -187,4 +189,5 @@ const s = {
   progressFill: { height: '100%', borderRadius: 99, transition: 'width var(--dur-mid) var(--ease)' },
   tileStatus: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-3)' },
   tileStatusEarned: { color: 'var(--amber-text)', fontWeight: 700 },
+  tileNext: { fontSize: rem(12), fontWeight: 600, color: 'var(--text-3)', lineHeight: 1.3 },
 };

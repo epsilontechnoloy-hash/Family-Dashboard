@@ -20,9 +20,13 @@
 
 ## API (as shipped after review)
 
-`GET /api/achievements` → `{ people: [{ id, name, color, photoUrl, type, streaks: { chores, workouts: { current, best } }, achievements: [{ id, category, emoji, title, target, earned, earnedTimes, progress }] }] }`
+`GET /api/achievements` → `{ people: [{ id, name, color, photoUrl, type, streaks: { chores, workouts: { current, best } }, achievements: [{ id, category, emoji, title, target, earned, earnedTimes, progress }] }] }` (earned repeatable items also carry `nextProgress`)
 
 Review changes: `today`, `kind`, `unit`, `description` and the per-person counts (`earnedCount`, `totalCount`) were removed; the frontend counts earned items itself and shows `Earned ×N` on every earned tile. Workout days stop at today, separate workout runs add one `earnedTimes` each, and workout totals stay one-time. Chore badges count every separate run that crosses their target: 7- and 30-day counts live in `choreBadgeCounts` (a held badge with no stored count still counts as one), and the 100-day count lives in `chorePrestige`. The Chores board reads the same counts through `badgeCounts(record)` in `backend/choreStreak.js`. Chore thresholds and pause/date helpers moved to `backend/choreStreak.js`, shared with the Chores board. The Chores badge chips and celebration card show the count on every badge.
+
+## Next-badge progress (added after)
+
+Earned repeatable items (chore badges, workout streaks) also carry `nextProgress`: how many days of the current live run count toward earning the same target again. A run that already reached the target sits at `0`, because one run earns a target once. Workout day totals and locked items have no `nextProgress`. The Achievements tile shows this line under `Earned ×N` (`5 of 7 days to the next`). `GET /api/chores` now includes `currentStreak` for every person, worked out by `liveChoreStreak` in `backend/choreStreak.js`; the Chores board shows it only for children, beside the next locked badge (`Next: 🏅 30-day streak · 8 of 30 days`). A tick needs no extra field: only the celebration block writes the streak, so the board uses the tick answer's `streak` when the card fires and keeps its current value otherwise.
 
 ## Files
 
