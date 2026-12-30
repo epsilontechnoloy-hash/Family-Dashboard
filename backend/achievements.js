@@ -2,56 +2,19 @@
 // already keeps. Nothing is saved here — every read is computed from
 // chores.json (chore streaks and badges), workouts.json (days with a done
 // exercise) and people.json (who exists). Chore thresholds and pause handling
-// come from ./choreStreak, the same rules the Chores board uses.
+// come from ./choreStreak and workout rules from ./workoutStreak, the same
+// rules the Chores and Workouts tabs use.
 
 const {
-  DATE_KEY_RE,
   CHORE_STREAK_DAYS,
   badgeCounts,
   liveChoreStreak,
-  shiftDayKey,
 } = require('./choreStreak');
-
-const WORKOUT_STREAKS = [3, 7, 30];
-const WORKOUT_TOTALS = [10, 25, 50];
-
-// Sorted YYYY-MM-DD keys up to today where this person has at least one done
-// exercise. Future-dated entries are plans, not finished workouts.
-function workoutDays(workouts, personId, todayKey) {
-  const days = (workouts && workouts.days) || {};
-  const keys = [];
-  for (const [key, byPerson] of Object.entries(days)) {
-    if (!DATE_KEY_RE.test(key) || key > todayKey) continue;
-    const entries = byPerson && byPerson[personId];
-    if (Array.isArray(entries) && entries.some(e => e && e.done)) keys.push(key);
-  }
-  return keys.sort();
-}
-
-// Walks the finished workout days once. `current` is the run alive today (or
-// ending yesterday, so a morning before today's workout does not look broken);
-// `best` is the longest run; `reached[days]` counts how many separate runs
-// reached that length, so every repeat earning shows its own count.
-function workoutRuns(dayKeys, todayKey) {
-  const seen = new Set(dayKeys);
-  const reached = Object.fromEntries(WORKOUT_STREAKS.map(days => [days, 0]));
-  let current = 0;
-  let cursor = seen.has(todayKey) ? todayKey : shiftDayKey(todayKey, -1);
-  while (seen.has(cursor)) {
-    current += 1;
-    cursor = shiftDayKey(cursor, -1);
-  }
-  let best = 0;
-  let run = 0;
-  let prev = null;
-  for (const key of [...seen].sort()) {
-    run = prev && shiftDayKey(prev, 1) === key ? run + 1 : 1;
-    if (run > best) best = run;
-    if (reached[run] !== undefined) reached[run] += 1;
-    prev = key;
-  }
-  return { current, best, reached };
-}
+const {
+  WORKOUT_STREAK_DAYS,
+  WORKOUT_TOTAL_DAYS,
+  workoutSummary,
+} = require('./workoutStreak');
 
 function personType(person) {
   if (person.type) return person.type;
@@ -102,7 +65,7 @@ function choreAchievements(record, streak) {
 
 function workoutAchievements({ total, best, reached, current }) {
   return [
-    ...WORKOUT_STREAKS.map(days => item({
+    ...WORKOUT_STREAK_DAYS.map(days => item({
       id: `workout-streak-${days}`,
       category: 'workouts',
       emoji: '🔥',
@@ -112,7 +75,7 @@ function workoutAchievements({ total, best, reached, current }) {
       progress: best,
       next: repeatProgress(current, days),
     })),
-    ...WORKOUT_TOTALS.map(days => item({
+    ...WORKOUT_TOTAL_DAYS.map(days => item({
       id: `workout-days-${days}`,
       category: 'workouts',
       emoji: '💪',
@@ -122,6 +85,13 @@ function workoutAchievements({ total, best, reached, current }) {
       progress: total,
     })),
   ];
+}
+
+// Workout badge items for one person, in the same shape the Achievements tab
+// lists. The Workouts tab shows the earned ones as chips and the first locked
+// one as the next badge to aim for.
+function workoutBadgesFor(workouts, personId, todayKey) {
+  return workoutAchievements(workoutSummary(workouts, personId, todayKey));
 }
 
 function buildAchievements({ people = [], chores = {}, workouts = {}, todayKey, pause = null } = {}) {
@@ -135,22 +105,21 @@ function buildAchievements({ people = [], chores = {}, workouts = {}, todayKey, 
         const child = type === 'child';
         const record = chorePeople.get(person.id) || {};
         const choreStreak = child ? liveChoreStreak(record, todayKey, pause) : 0;
-        const days = workoutDays(workouts, person.id, todayKey);
-        const { current, best, reached } = workoutRuns(days, todayKey);
+        const workout = workoutSummary(workouts, person.id, todayKey);
         return {
           id: person.id,
           name: person.name || record.name || 'Someone',
           color: person.color || record.color || '#64748b',
           photoUrl: person.photoUrl || null,
           type,
-          streaks: { chores: choreStreak, workouts: { current, best } },
+          streaks: { chores: choreStreak, workouts: { current: workout.current, best: workout.best } },
           achievements: [
             ...(child ? choreAchievements(record, choreStreak) : []),
-            ...workoutAchievements({ total: days.length, best, reached, current }),
+            ...workoutAchievements(workout),
           ],
         };
       }),
   };
 }
 
-module.exports = { buildAchievements };
+module.exports = { buildAchievements, workoutBadgesFor };

@@ -5,9 +5,11 @@ import {
   CELEBRATION_CHEERS,
   CELEBRATION_COLORS,
   CELEBRATION_EMOJI,
+  WORKOUT_CHEERS,
   celebrationCheer,
   makeCelebrationConfetti,
   pickCelebrationBurst,
+  workoutCheer,
 } from '../src/utils/celebration.mjs';
 
 // The generator takes its randomness as an argument, so a test can replay one
@@ -142,4 +144,11 @@ test('the cheer moves on with the household day', () => {
 
 test('a cheer without a day still lands on a line', () => {
   assert.ok(CELEBRATION_CHEERS.includes(celebrationCheer('Kid 1')));
+});
+
+test('a workout cheer comes from the workout lines and stays fixed per person and day', () => {
+  const cheer = workoutCheer('Kid 1', '2026-12-05');
+  assert.ok(WORKOUT_CHEERS.includes(cheer));
+  assert.equal(cheer, workoutCheer('Kid 1', '2026-12-05'));
+  assert.ok(WORKOUT_CHEERS.includes(workoutCheer('Kid 1')));
 });

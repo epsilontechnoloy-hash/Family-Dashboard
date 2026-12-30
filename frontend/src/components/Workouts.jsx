@@ -1,12 +1,16 @@
 import { rem } from '../ui/scale';
 import { onActivateKey } from '../ui/keyboard';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import { DOW_SHORT, toDateStr, addDays, formatDateRange, isSameDate, getThreeWeekRanges } from '../utils/weekDates';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText, onAccent } from '../utils/accentColor';
+import { workoutBadgeChip, workoutBadgeCardLine, workoutNextLabel } from '../utils/achievementText.mjs';
+import { workoutCheer } from '../utils/celebration.mjs';
 import { attemptSave } from '../utils/saveRollback.mjs';
+import Avatar from './Avatar';
+import CelebrationShell from './CelebrationShell';
 import Icon from './Icon';
 import SaveError from './SaveError';
 import ExerciseForm from './ExerciseForm';
@@ -51,6 +55,12 @@ export default function Workouts() {
   const [addTarget, setAddTarget] = useState(null); // dateKey
   // An exercise that failed to save keeps its old tick, and this says why.
   const [saveError, setSaveError] = useState('');
+  // Workout badge items per person, in the same shape the Achievements tab
+  // lists: earned chips plus the first locked badge to aim for.
+  const [badges, setBadges] = useState({});
+  // The card for a badge just earned; null when nothing is on screen.
+  const [celebration, setCelebration] = useState(null);
+  const dismissCelebration = useCallback(() => setCelebration(null), []);
   const { isMobile, isLarge } = useScreenSize();
   // A whole week is seven cards, but seven across only works with room for a
   // readable exercise entry in each; below that the week folds to two rows.
@@ -75,7 +85,10 @@ export default function Workouts() {
   }, []);
 
   function loadWorkouts() {
-    api.getWorkouts(toDateStr(weeks[0].start), toDateStr(weeks[2].end)).then(setData).catch(console.error);
+    api.getWorkouts(toDateStr(weeks[0].start), toDateStr(weeks[2].end)).then(res => {
+      setData(res);
+      setBadges(res.badges || {});
+    }).catch(console.error);
   }
 
   useEffect(() => {
@@ -91,6 +104,7 @@ export default function Workouts() {
       return;
     }
     setSaveError('');
+    const res = saved.value;
     setData(prev => ({
       days: {
         ...prev.days,
@@ -102,6 +116,11 @@ export default function Workouts() {
         },
       },
     }));
+    if (res.badges) setBadges(prev => ({ ...prev, [personId]: res.badges }));
+    if (res.newBadge) {
+      const person = people.find(p => p.id === personId);
+      if (person) setCelebration({ person, badge: res.newBadge });
+    }
   }
 
   async function deleteEntry(dateKey, entryId) {
@@ -147,6 +166,7 @@ export default function Workouts() {
       </div>
 
       <div style={s.wrap}>
+        <WorkoutBadges items={badges[personId] || []} />
         <SaveError message={saveError} />
         {weeks.map(week => (
           <WeekSection
@@ -180,7 +200,54 @@ export default function Workouts() {
           }}
         />
       )}
+
+      {celebration && <WorkoutCelebration celebration={celebration} onDismiss={dismissCelebration} />}
     </div>
+  );
+}
+
+// Earned workout badges and the next locked one, in the same chip style as the
+// chore badges on the Chores board.
+function WorkoutBadges({ items }) {
+  const earned = items.filter(a => a.earned);
+  const next = items.find(a => !a.earned);
+  if (earned.length === 0 && !next) return null;
+  return (
+    <div style={s.badgeRow}>
+      {earned.map(a => (
+        <span key={a.id} style={s.badgeChip}>{workoutBadgeChip(a)}</span>
+      ))}
+      {next && <span style={s.nextBadgeChip}>{workoutNextLabel(next)}</span>}
+    </div>
+  );
+}
+
+// The card for a workout badge just earned, with the same frame, confetti and
+// auto-dismiss as the chore celebrations.
+function WorkoutCelebration({ celebration, onDismiss }) {
+  const isDark = useIsDarkTheme();
+  const { person, badge } = celebration;
+  const nameColor = accentText(person.color, isDark, 4.5, 0.08);
+  return (
+    <CelebrationShell
+      accentColor={person.color}
+      buttonTextColor={onAccent(person.color)}
+      particleCount={44}
+      labelledBy="workout-done-title"
+      describedBy="workout-done-desc"
+      onDismiss={onDismiss}
+    >
+      <div className="all-done-avatar" style={{ '--accent': person.color }}>
+        <Avatar person={person} size={76} />
+      </div>
+      <div id="workout-done-title" style={{ ...s.celebrationTitle, color: nameColor }}>
+        {person.name} finished a workout!
+      </div>
+      <div id="workout-done-desc" style={s.celebrationDesc}>
+        <div style={s.celebrationCheer}>{workoutCheer(person.name, toDateStr(new Date()))}</div>
+        <div style={s.celebrationBadge}>{workoutBadgeCardLine(badge)}</div>
+      </div>
+    </CelebrationShell>
   );
 }
 
@@ -464,6 +531,35 @@ const s = {
   addExerciseBtn: {
     marginTop: rem(8), padding: rem('6px 8px'), borderRadius: 8, border: '1px dashed var(--border-md)',
     background: 'transparent', color: 'var(--text-2)', fontSize: rem(12), fontWeight: 600, cursor: 'pointer',
+  },
+
+  badgeRow: { display: 'flex', gap: rem(4), flexWrap: 'wrap' },
+  badgeChip: {
+    fontSize: rem(11), fontWeight: 700, color: 'var(--text-2)',
+    background: 'var(--surface)', border: '0.5px solid var(--border)',
+    borderRadius: 99, padding: rem('2px 7px'),
+  },
+  // The next badge still to earn stays quieter than the ones already held.
+  nextBadgeChip: {
+    fontSize: rem(11), fontWeight: 600, color: 'var(--text-3)',
+    background: 'transparent', border: '1px dashed var(--border-md)',
+    borderRadius: 99, padding: rem('2px 7px'),
+  },
+  celebrationTitle: {
+    position: 'relative',
+    fontSize: rem(22), fontWeight: 800, textAlign: 'center',
+    fontFamily: 'var(--font-heading)',
+    maxWidth: '100%', overflowWrap: 'break-word',
+  },
+  celebrationDesc: {
+    position: 'relative',
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: rem(6),
+    color: 'var(--text-2)', textAlign: 'center', maxWidth: 320,
+  },
+  celebrationCheer: { fontSize: rem(15), fontWeight: 700, color: 'var(--text-1)' },
+  celebrationBadge: {
+    fontSize: rem(13), fontWeight: 700, color: 'var(--text-1)',
+    background: 'var(--surface2)', borderRadius: 99, padding: rem('3px 10px'),
   },
 
   overlay: {

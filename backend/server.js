@@ -11,8 +11,9 @@ const { google } = require('googleapis');
 const { loadEventPalette, eventColor } = require('./google-event-colors');
 const { probeDataDir, checkDataDirWritable } = require('./data-dir-check');
 const { toDateStr, parseDateStr, getWeekBounds, weekStartFromDateKey } = require('./weekDates');
-const { buildAchievements } = require('./achievements');
+const { buildAchievements, workoutBadgesFor } = require('./achievements');
 const { DATE_KEY_RE, CHORE_BADGE_DAYS, CHORE_PRESTIGE_DAYS, badgeCounts, isPausedDay, liveChoreStreak, shiftDayKey } = require('./choreStreak');
+const { workoutSummary, newWorkoutBadge } = require('./workoutStreak');
 const { readJSON, readJSONSafe, listCorruptCopies, writeJSON } = require('./jsonStore');
 
 const app = express();
@@ -3753,7 +3754,17 @@ app.get('/api/workouts', (req, res) => {
     days[key] = data.days[key] || {};
   }
 
-  res.json({ days });
+  // Each person carries the same workout badge items the Achievements tab
+  // lists, so the Workouts tab can show chips and the next badge to aim for.
+  const today = localDateKey(new Date());
+  const peopleData = readJSON(FILES.people, { people: [] });
+  const badges = {};
+  for (const person of peopleData.people || []) {
+    if (person.type === 'group' || person.id === 'family') continue;
+    badges[person.id] = workoutBadgesFor(data, person.id, today);
+  }
+
+  res.json({ days, badges });
 });
 
 app.post('/api/workouts/add-exercise', (req, res) => {
@@ -3793,10 +3804,21 @@ app.post('/api/workouts/toggle', (req, res) => {
   const data = readJSON(FILES.workouts, { days: {} });
   const entry = (data.days[date]?.[personId] || []).find(e => e.id === entryId);
   if (!entry) return res.status(404).json({ error: 'Workout entry not found' });
+  const today = localDateKey(new Date());
+  const before = workoutSummary(data, personId, today);
   entry.done = !entry.done;
   entry.doneAt = entry.done ? new Date().toISOString() : null;
+  const after = workoutSummary(data, personId, today);
+  // A badge card fires on the tick that earns it, at most once a household day
+  // per person, so an undo and a re-tick can't show the same card twice.
+  let newBadge = null;
+  const celebrated = data.badgeCelebratedOn || {};
+  if (entry.done && celebrated[personId] !== today) {
+    newBadge = newWorkoutBadge(before, after);
+    if (newBadge) data.badgeCelebratedOn = { ...celebrated, [personId]: today };
+  }
   writeJSON(FILES.workouts, data);
-  res.json({ ok: true, done: entry.done });
+  res.json({ ok: true, done: entry.done, badges: workoutBadgesFor(data, personId, today), newBadge });
 });
 
 app.delete('/api/workouts/:date/:personId/:entryId', (req, res) => {

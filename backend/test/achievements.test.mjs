@@ -6,8 +6,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import achievements from '../achievements.js';
+import workoutStreak from '../workoutStreak.js';
 
 const { buildAchievements } = achievements;
+const { newWorkoutBadge } = workoutStreak;
 
 const TODAY = '2026-12-25';
 const day = offset => new Date(Date.parse(`${TODAY}T00:00:00Z`) + offset * 24 * 60 * 60 * 1000)
@@ -257,6 +259,26 @@ test('workout totals unlock at 10, 25 and 50 days, and progress stops at the tar
   assert.equal(manyItems['workout-days-50'].progress, 50);
   assert.equal(manyItems['workout-streak-30'].earned, true);
   assert.equal(earnedCount(many), 6, 'three totals and three streaks');
+});
+
+test('a tick names the highest target badge it has just earned', () => {
+  const six = { total: 6, current: 6, best: 6, reached: { 3: 1, 7: 0, 30: 0 } };
+  const seven = { total: 7, current: 7, best: 7, reached: { 3: 2, 7: 1, 30: 0 } };
+  assert.deepEqual(
+    newWorkoutBadge(six, seven),
+    { kind: 'streak', target: 7, times: 1 },
+    'one tick crosses both the 3- and 7-day targets, so the 7-day badge is named',
+  );
+  assert.equal(newWorkoutBadge(seven, six), null, 'an undone tick earns nothing');
+
+  const nine = { total: 9, current: 1, best: 2, reached: { 3: 0, 7: 0, 30: 0 } };
+  const ten = { total: 10, current: 1, best: 2, reached: { 3: 0, 7: 0, 30: 0 } };
+  assert.deepEqual(newWorkoutBadge(nine, ten), { kind: 'days', target: 10, times: 1 });
+  assert.equal(
+    newWorkoutBadge(ten, { ...ten, total: 11 }),
+    null,
+    'a workout-day total badge only counts on the day it is first crossed',
+  );
 });
 
 test('junk entries and bad stored fields do not break the count', () => {

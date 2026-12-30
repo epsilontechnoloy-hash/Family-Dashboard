@@ -780,3 +780,58 @@ test('achievements list earnable items and earned badges per person from saved d
   assert.equal(parent1.achievements.some(a => a.earned), false);
   assert.deepEqual(parent1.streaks.workouts, { current: 0, best: 0 }, 'an undone workout never counts');
 });
+
+test('the workouts tab gets workout badge chips and a badge card fires once a day', async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const dayOffset = n => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+  const days = {};
+  for (let i = 6; i >= 1; i--) days[dayOffset(-i)] = { kid1: [{ id: `r${i}`, done: true }] };
+  days[today] = { kid1: [{ id: 'today1', done: false }] };
+  fs.writeFileSync(path.join(dataDir, 'workouts.json'), JSON.stringify({ days }));
+
+  const list = await get('/api/workouts');
+  assert.equal(list.status, 200);
+  const before = list.body.badges.kid1;
+  assert.equal(before.find(a => a.id === 'workout-streak-7').earned, false);
+  assert.equal(before.find(a => a.id === 'workout-streak-7').progress, 6);
+  assert.equal(before.find(a => a.id === 'workout-days-10').progress, 6);
+  assert.equal(list.body.badges.family, undefined, 'the family group has no workout badges');
+
+  const toggled = await post('/api/workouts/toggle', { date: today, personId: 'kid1', entryId: 'today1' });
+  assert.equal(toggled.status, 200);
+  assert.equal(toggled.body.done, true);
+  assert.deepEqual(toggled.body.newBadge, { kind: 'streak', target: 7, times: 1 });
+  const streak7 = toggled.body.badges.find(a => a.id === 'workout-streak-7');
+  assert.equal(streak7.earned, true);
+  assert.equal(streak7.earnedTimes, 1);
+  assert.equal(streak7.nextProgress, 0, 'the run that earned it already crossed the target');
+
+  // An undo and a re-tick on the same day keep the card from firing twice.
+  await post('/api/workouts/toggle', { date: today, personId: 'kid1', entryId: 'today1' });
+  const again = await post('/api/workouts/toggle', { date: today, personId: 'kid1', entryId: 'today1' });
+  assert.equal(again.body.newBadge, null);
+  assert.equal(again.body.badges.find(a => a.id === 'workout-streak-7').earnedTimes, 1, 're-ticking adds no second earning');
+
+  const refreshed = await get('/api/workouts');
+  assert.equal(refreshed.body.badges.kid1.find(a => a.id === 'workout-streak-7').earned, true);
+});
+
+test('a workout-day total badge is earned once and celebrates on the tick that reaches it', async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const dayOffset = n => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+  const days = {};
+  // Nine days, each with a gap after it, so no streak badge is crossed.
+  for (let i = 0; i < 9; i++) days[dayOffset(-(i * 2 + 2))] = { parent1: [{ id: `d${i}`, done: true }] };
+  days[today] = { parent1: [{ id: 'today1', done: false }] };
+  fs.writeFileSync(path.join(dataDir, 'workouts.json'), JSON.stringify({ days }));
+
+  const toggled = await post('/api/workouts/toggle', { date: today, personId: 'parent1', entryId: 'today1' });
+  assert.equal(toggled.status, 200);
+  assert.deepEqual(toggled.body.newBadge, { kind: 'days', target: 10, times: 1 });
+  const total = toggled.body.badges.find(a => a.id === 'workout-days-10');
+  assert.equal(total.earned, true);
+  assert.equal(total.earnedTimes, 1);
+  assert.equal(toggled.body.badges.find(a => a.id === 'workout-streak-3').earned, false, 'no streak badge was crossed');
+});

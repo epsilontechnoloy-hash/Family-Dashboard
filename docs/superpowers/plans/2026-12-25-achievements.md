@@ -28,6 +28,10 @@ Review changes: `today`, `kind`, `unit`, `description` and the per-person counts
 
 Earned repeatable items (chore badges, workout streaks) also carry `nextProgress`: how many days of the current live run count toward earning the same target again. A run that already reached the target sits at `0`, because one run earns a target once. Workout day totals and locked items have no `nextProgress`. The Achievements tile shows this line under `Earned ×N` (`5 of 7 days to the next`). `GET /api/chores` now includes `currentStreak` for every person, worked out by `liveChoreStreak` in `backend/choreStreak.js`; the Chores board shows it only for children, beside the next locked badge (`Next: 🏅 30-day streak · 8 of 30 days`). A tick needs no extra field: only the celebration block writes the streak, so the board uses the tick answer's `streak` when the card fires and keeps its current value otherwise.
 
+## Workout badges on the Workouts tab (added after)
+
+The workout rules moved to `backend/workoutStreak.js` (`workoutSummary`, `newWorkoutBadge`), shared by `achievements.js` and the server. `GET /api/workouts` adds `badges` per person, using the same badge items the Achievements tab lists (`workoutBadgesFor`); the Workouts tab shows earned items as chips with their counts and the first locked item as `Next: 🔥 7-day streak · 2 of 7 days`. A tick compares the runs before and after: `POST /api/workouts/toggle` returns the updated `badges` and a `newBadge` (`{ kind: 'streak' | 'days', target, times }`) for the highest target just crossed. The card fires at most once per household day per person, recorded in `workouts.json` under `badgeCelebratedOn`, so an undo and re-tick cannot repeat it. The celebration frame moved to `frontend/src/components/CelebrationShell.jsx` so the Chores board and the Workouts tab use the same dialog, confetti, focus trap and auto-dismiss. Workout cards use their own cheer lines (`WORKOUT_CHEERS` in `celebration.mjs`).
+
 ## Files
 
 - Create `backend/achievements.js` — catalog and calculation.
