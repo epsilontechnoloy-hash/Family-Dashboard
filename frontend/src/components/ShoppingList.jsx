@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import useEscapeToClear from '../hooks/useEscapeToClear';
 import Icon from './Icon';
 import ScreenHeader from './ScreenHeader';
@@ -48,7 +49,13 @@ export default function ShoppingList() {
   }
 
   async function toggle(id) {
-    await api.toggleShoppingItem(id);
+    // The tick only moves once the save lands, so a failed one stays unticked.
+    const saved = await attemptSave(() => api.toggleShoppingItem(id));
+    if (!saved.ok) {
+      setNotice(saved.error);
+      return;
+    }
+    setNotice('');
     setData(prev => ({
       items: prev.items.map(i => i.id !== id ? i : { ...i, checked: !i.checked })
     }));

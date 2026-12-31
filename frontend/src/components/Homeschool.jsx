@@ -3,9 +3,11 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
 import { useScreenSize } from '../hooks/useScreenSize';
 import { addDays, toDateStr, parseDateStr, isSameDate, formatDateRange, getForwardThreeWeekRanges } from '../utils/weekDates';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
 import ScreenHeader from './ScreenHeader';
 import Avatar from './Avatar';
+import SaveError from './SaveError';
 import HomeschoolTemplateModal from './HomeschoolTemplateModal';
 
 const DAYS = [
@@ -69,6 +71,10 @@ export default function Homeschool() {
   const [form, setForm] = useState({ title: '', url: '', type: 'anytime', time: '' });
   const [expandedWeeks, setExpandedWeeks] = useState({ this: true, next: false, after: false });
   const [showTemplate, setShowTemplate] = useState(false);
+  // An activity that failed to save goes back to how it was, and this says why.
+  const [saveError, setSaveError] = useState('');
+  // Activities with a save in flight, so a second tap waits for the first answer.
+  const savingRef = useRef(new Set());
   const titleRef = useRef(null);
   const { isMobile } = useScreenSize();
 
@@ -160,14 +166,21 @@ export default function Homeschool() {
   }
 
   async function toggleActivity(dateKey, activityId) {
-    setData(prev => setPersonDateList(prev, selectedId, dateKey, list =>
-      list.map(a => a.id === activityId ? { ...a, done: !a.done } : a)));
-    try {
-      await api.toggleHomeschoolActivity(selectedId, dateKey, activityId);
-    } catch (err) {
-      console.error(err);
-      refresh();
-    }
+    const key = `${selectedId}:${dateKey}:${activityId}`;
+    if (savingRef.current.has(key)) return;
+    const activity = getList(selectedId, dateKey).find(a => a.id === activityId);
+    if (!activity) return;
+    savingRef.current.add(key);
+    const turn = done => prev => setPersonDateList(prev, selectedId, dateKey, list =>
+      list.map(a => a.id === activityId ? { ...a, done } : a));
+    // A check ticks at once, so a failed save must put it straight back.
+    setData(turn(!activity.done));
+    const saved = await attemptSave(
+      () => api.toggleHomeschoolActivity(selectedId, dateKey, activityId),
+      () => setData(turn(activity.done)),
+    );
+    savingRef.current.delete(key);
+    setSaveError(saved.ok ? '' : saved.error);
   }
 
   async function deleteActivity(dateKey, activityId) {
@@ -215,6 +228,8 @@ export default function Homeschool() {
           <Icon name="clipboard-list" size={16} /> Typical week
         </button>
       </ScreenHeader>
+
+      <SaveError message={saveError} style={{ margin: '0 16px' }} />
 
       <div className="hs-no-print" style={s.tabs}>
         {people.map(p => {

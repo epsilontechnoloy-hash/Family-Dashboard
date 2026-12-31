@@ -4,8 +4,10 @@ import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { accentText } from '../utils/accentColor';
 import { useState, useEffect } from 'react';
 import { api } from '../api';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
 import ScreenHeader from './ScreenHeader';
+import SaveError from './SaveError';
 
 const LIST_COLORS = ['#2563eb', '#059669', '#db2777', '#d97706', '#7c3aed', '#0891b2'];
 
@@ -14,6 +16,8 @@ export default function Tasks({ compact = false }) {
   const [data, setData] = useState(null);
   const [newListName, setNewListName] = useState('');
   const [draft, setDraft] = useState({});
+  // A task that failed to save keeps its old tick, and this says why.
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => { refresh(); }, []);
 
@@ -46,7 +50,13 @@ export default function Tasks({ compact = false }) {
   }
 
   async function toggleTask(listId, taskId) {
-    await api.toggleTask(listId, taskId);
+    // The tick only moves once the save lands, so a failed one stays unticked.
+    const saved = await attemptSave(() => api.toggleTask(listId, taskId));
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
+    setSaveError('');
     setData(prev => ({
       lists: prev.lists.map(l => l.id !== listId ? l : {
         ...l, tasks: l.tasks.map(t => t.id !== taskId ? t : { ...t, done: !t.done })
@@ -66,6 +76,7 @@ export default function Tasks({ compact = false }) {
   if (compact) {
     return (
       <div style={s.compactWrap}>
+        <SaveError message={saveError} />
         {data.lists.length === 0 && <div style={s.empty}>No task lists yet.</div>}
         {data.lists.map(list => {
           const active = list.tasks.filter(t => !t.done);
@@ -104,6 +115,7 @@ export default function Tasks({ compact = false }) {
   return (
     <div style={s.wrap}>
       <ScreenHeader title="Tasks" subtitle="Lists for the household." />
+      <SaveError message={saveError} />
       <div style={s.addListRow}>
         <input
           style={s.addListInput}

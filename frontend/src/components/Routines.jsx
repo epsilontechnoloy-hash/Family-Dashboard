@@ -2,8 +2,10 @@ import { rem } from '../ui/scale';
 import { onActivateKey } from '../ui/keyboard';
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api';
+import { attemptSave } from '../utils/saveRollback.mjs';
 import Icon from './Icon';
 import Avatar from './Avatar';
+import SaveError from './SaveError';
 
 const TIME_ORDER = ['morning', 'afternoon', 'evening', 'bedtime'];
 const TIME_LABELS = {
@@ -131,6 +133,10 @@ export default function Routines() {
   // (except ones already complete-and-past-cutoff, to avoid a flash-open).
   const [expandedIds, setExpandedIds] = useState(null);
   const [timeCutoffs, setTimeCutoffs] = useState(null);
+  // A step that failed to save goes back to how it was, and this says why.
+  const [saveError, setSaveError] = useState('');
+  // Steps with a save in flight, so a second tap waits for the first answer.
+  const savingRef = useRef(new Set());
   // routine:date keys already auto-collapsed, so a manual re-expand sticks
   // instead of the next periodic check immediately re-collapsing it.
   const autoCollapsedRef = useRef(new Set());
@@ -208,19 +214,24 @@ export default function Routines() {
   }
 
   async function toggleStep(routineId, stepId) {
-    setRoutines(prev => prev.map(r => {
-      if (r.id !== routineId) return r;
-      return {
-        ...r,
-        steps: r.steps.map(st => st.id !== stepId ? st : { ...st, done: !st.done, doneAt: !st.done ? new Date().toISOString() : null }),
-      };
-    }));
-    try {
-      await api.toggleRoutineStep(routineId, stepId);
-    } catch (err) {
-      console.error(err);
-      refresh();
-    }
+    const key = `${routineId}:${stepId}`;
+    if (savingRef.current.has(key)) return;
+    const step = (routines || []).find(r => r.id === routineId)?.steps.find(st => st.id === stepId);
+    if (!step) return;
+    savingRef.current.add(key);
+    const turn = (done, doneAt) => prev => prev.map(r => r.id !== routineId ? r : {
+      ...r,
+      steps: r.steps.map(st => st.id !== stepId ? st : { ...st, done, doneAt }),
+    });
+    // A step ticks at once, so a failed save must put it straight back. A
+    // refetch would leave the wrong tick on the wall until the request lands.
+    setRoutines(turn(!step.done, !step.done ? new Date().toISOString() : null));
+    const saved = await attemptSave(
+      () => api.toggleRoutineStep(routineId, stepId),
+      () => setRoutines(turn(step.done, step.doneAt)),
+    );
+    savingRef.current.delete(key);
+    setSaveError(saved.ok ? '' : saved.error);
   }
 
   if (!routines) return <div style={s.empty}>Loading routines…</div>;
@@ -238,6 +249,7 @@ export default function Routines() {
 
   return (
     <div style={s.wrap}>
+      <SaveError message={saveError} />
       {groups.map(group => (
         <div key={group.tod} style={s.section}>
           <div style={s.sectionLabel}>

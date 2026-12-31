@@ -82,11 +82,34 @@ export function makeCelebrationConfetti(count = 28, random = Math.random) {
   return { burst, particles };
 }
 
-// Each child gets their own line, and it moves on with the household day: two
-// kids finishing on the same day don't read the same cheer.
-export function celebrationCheer(seed, dayKey = '') {
+// Workout badges get their own lines: a chore cheer on a workout card would
+// talk about a clean house.
+export const WORKOUT_CHEERS = [
+  'Strong work — keep it going.',
+  'Another workout in the books.',
+  'You showed up and did it.',
+  'That is how streaks are built.',
+  'One more day stronger.',
+  'Great effort today.',
+  'You put in the work.',
+  'Small steps, big wins.',
+  'Your body says thank you.',
+  'Keep moving — nicely done.',
+];
+
+function pickCheer(lines, seed, dayKey) {
   const text = `${seed}-${dayKey}`;
   let hash = 0;
   for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) >>> 0;
-  return CELEBRATION_CHEERS[hash % CELEBRATION_CHEERS.length];
+  return lines[hash % lines.length];
+}
+
+// Each child gets their own line, and it moves on with the household day: two
+// kids finishing on the same day don't read the same cheer.
+export function celebrationCheer(seed, dayKey = '') {
+  return pickCheer(CELEBRATION_CHEERS, seed, dayKey);
+}
+
+export function workoutCheer(seed, dayKey = '') {
+  return pickCheer(WORKOUT_CHEERS, seed, dayKey);
 }
